@@ -2,6 +2,18 @@
 
 All notable changes to RP Forge are listed here. Versions follow [Semantic Versioning](https://semver.org).
 
+## [0.3.34] - 2026-11-28
+
+### Added
+- **What's new.** After an update, a panel shows what was added since the version you last played, even
+  across several updates, newest first:
+  - Each item says what it is and has a button that takes you there. The button fits your setup, for
+    example "Turn on the Whispers window" when it's off and "Open Whispers" when it's on.
+  - Items you haven't read have a dot. Previous and Next step through them.
+  - It doesn't open on a fresh install, waits a few seconds after you log in, and waits until you're out
+    of combat. "Show this after updates" turns it off.
+  - Open it any time with /rpf new or "What's new" in Settings > General (it shows how many are unread).
+
 ## [0.3.33] - 2026-11-28
 
 ### Added

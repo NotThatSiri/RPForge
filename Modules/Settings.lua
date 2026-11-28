@@ -44,10 +44,24 @@ UI.RegisterSettingsPage({
         reset:SetScript("OnClick", function() UI.ResetWindowPosition() end)
         local resetHint = UI.Text(page, "Puts this window back in the middle of the screen (/rpf reset).", 11, "muted")
         resetHint:SetPoint("LEFT", reset, "RIGHT", 14, 0)
+
+        local newLabel = UI.Text(page, "WHAT'S NEW", 10, "muted")
+        newLabel:SetPoint("TOPLEFT", reset, "BOTTOMLEFT", 0, -22)
+        page.whatsNew = UI.Button(page, "What's new", 170, 26)
+        page.whatsNew:SetPoint("TOPLEFT", newLabel, "BOTTOMLEFT", 0, -8)
+        page.whatsNew:SetScript("OnClick", function() if RPF.WhatsNew then RPF.WhatsNew.Show() end end)
+        local newHint = UI.Text(page, "What's been added lately, with a button to try each thing (/rpf new).", 11, "muted")
+        newHint:SetPoint("LEFT", page.whatsNew, "RIGHT", 14, 0)
+        function page.UpdateWhatsNew()
+            local count = RPF.WhatsNew and RPF.WhatsNew.UnreadCount() or 0
+            page.whatsNew.label:SetText(count > 0 and ("What's new (" .. count .. ")") or "What's new")
+        end
+        if RPF.WhatsNew then RPF.WhatsNew.OnUnreadChanged = page.UpdateWhatsNew end
     end,
     onShow = function(page)
         local link = RPF.TRP3Link
         page.trpState:SetText(link and link.Describe() or "")
         page.trpAgain:SetEnabled(link ~= nil and link.TRP3Running())
+        if page.UpdateWhatsNew then page.UpdateWhatsNew() end
     end,
 })
