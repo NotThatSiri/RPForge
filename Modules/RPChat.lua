@@ -892,9 +892,95 @@ end
 -- Send what's in the typing box. Called straight from the Enter key: outside instances the game only
 -- lets addons post Say and Yell from a key press, so every part is sent right now, in order.
 local MyTypingChanged -- defined with the typing indicator below
+-- Game commands typed in the RP chat box ---------------------------------------------------------------
+
+-- "/kneel" -> "KNEEL": the game's emote commands, in every language the client has.
+local emoteTokens
+local function EmoteToken(command)
+    if hash_EmoteTokenList and hash_EmoteTokenList[command:upper()] then return hash_EmoteTokenList[command:upper()] end
+    if not emoteTokens then
+        emoteTokens = {}
+        for i = 1, math.max(MAXEMOTEINDEX or 0, 1000) do
+            local token = _G["EMOTE" .. i .. "_TOKEN"]
+            if token then
+                for j = 1, 10 do
+                    local cmd = _G["EMOTE" .. i .. "_CMD" .. j]
+                    if type(cmd) == "string" then emoteTokens[cmd:lower()] = token end
+                end
+            end
+        end
+    end
+    return emoteTokens[command:lower()]
+end
+
+-- Run a slash command that isn't one of the RP chat's own: emotes (/kneel, /wave Kiri), and other game and
+-- addon commands (/roll, /who, /rpf). Commands only the game itself may run (/cast, /target) are refused
+-- with a hint. Returns true when the text was a command.
+function Chat.RunSlash(text)
+    local command, rest = (text or ""):match("^(/%S+)%s*(.-)%s*$")
+    if not command or command:sub(1, 2) == "//" then return false end
+    local upper = command:upper()
+    local token = EmoteToken(command)
+    if token then
+        local perform = DoEmote or (C_ChatInfo and C_ChatInfo.PerformEmote)
+        if perform then RPF.SafeCall("emote", perform, token, rest ~= "" and rest or nil) end
+        return true
+    end
+    -- One of ours with nothing after it ("/e" and Enter): switch to it. Or one that is turned off.
+    local lower = command:lower() .. " "
+    local mode = PREFIXES[lower]
+    if mode then
+        if GROUP_MODES[mode] and not RPF.db.settings.chatGroup then
+            RPF.Print("turn on \"Party and raid in RP chat\" in Settings > Chat to use " .. command .. " here.")
+        else
+            SwitchMode(mode)
+            if window and window.ShowMode then window.ShowMode() end
+        end
+        return true
+    end
+    for _, list in ipairs({ WHISPER_COMMANDS, REPLY_COMMANDS }) do
+        for _, prefix in ipairs(list) do
+            if prefix == lower then
+                RPF.Print("turn on \"Whispers window\" in Settings > Chat to use " .. command .. " here.")
+                return true
+            end
+        end
+    end
+    if ChatFrame_ImportAllListsToHash then pcall(ChatFrame_ImportAllListsToHash) end
+    if hash_SecureCmdList and hash_SecureCmdList[upper] then
+        RPF.Print(command .. " only works in the game's chat box.")
+        return true
+    end
+    local handler = hash_SlashCmdList and hash_SlashCmdList[upper]
+    if not handler and SlashCmdList then
+        -- Look through the commands addons and the game registered (SLASH_NAME1 = "/roll" ...).
+        for name, fn in pairs(SlashCmdList) do
+            for i = 1, 20 do
+                local cmd = _G["SLASH_" .. name .. i]
+                if not cmd then break end
+                if cmd:upper() == upper then handler = fn break end
+            end
+            if handler then break end
+        end
+    end
+    if handler then
+        RPF.SafeCall(command, handler, rest, nil)
+        return true
+    end
+    RPF.Print("unknown command " .. command .. ". (In the RP chat box: /s, /e, /y, game emotes like /kneel, and "
+        .. "other game commands.)")
+    return true
+end
+
 local function SendFromBox(box)
     local text = box:GetText() or ""
     local command, target, rest = ParseCommand(text, true)
+    -- Any other /command (an emote, /roll ...) runs instead of being said.
+    if not command and Chat.RunSlash(text) then
+        box:SetText("")
+        MyTypingChanged("")
+        return
+    end
     if command == "WHISPER" or command == "REPLY" then
         -- Whispers belong in the Whispers window: it opens on that person, and any text goes to them.
         local to = command == "REPLY" and Chat.ReplyTarget() or target

@@ -67,7 +67,7 @@ UI.RegisterSettingsPage({
         local commandsLabel = UI.Text(page, "COMMANDS IN THE RP CHAT BOX", 10, "muted")
         commandsLabel:SetPoint("TOPLEFT", button, "BOTTOMLEFT", 0, -26)
         local commands = UI.Text(page,
-            "/s say    /e emote    /y yell\n"
+            "/s say    /e emote    /y yell    /kneel, /wave Name and the other game emotes\n"
                 .. "/p party    /ra raid    (with party and raid on)\n"
                 .. "/w Name whisper    /r answer the last whisper    (with the Whispers window on)\n"
                 .. "After /w, names you know show up as you type: Up and Down pick, Tab or Enter takes one. For a "

@@ -2,6 +2,16 @@
 
 All notable changes to RP Forge are listed here. Versions follow [Semantic Versioning](https://semver.org).
 
+## [0.3.38] - 2026-11-28
+
+### Added
+- **Game emotes in the RP chat box.** /kneel, /wave, /bow Name, /dance and every other emote the game
+  has (in your client's language too) do the emote, instead of being said. Other game and addon commands
+  work too (/roll, /who, /rpf ...). Commands only the game may run (/cast, /target, /use) say to use the
+  game's chat box.
+- "/e" (or /s, /y) with nothing after it and Enter switches the box to that mode. /p, /ra, /w and /r while
+  they're turned off say which setting turns them on.
+
 ## [0.3.37] - 2026-11-28
 
 ### Changed

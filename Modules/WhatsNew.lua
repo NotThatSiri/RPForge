@@ -20,12 +20,13 @@ local function Chat() return RPF.GetModule("RPChat") end
 -- Newest first. id: stays the same forever (it remembers that you read it). action(): returns the button's
 -- label and what it does, or nil for no button.
 WhatsNew.NOTES = {
-    { id = "ooc-brackets", version = "0.3.37", title = "OOC brackets and *actions*",
+    { id = "ooc-brackets", version = "0.3.38", title = "OOC, *actions* and emotes",
         body = "Text in single brackets, (like this), now counts as out of character, as well as ((double)). "
             .. "So does a whole line that starts with OOC, such as \"OOC: brb\" or \"[OOC] lag\". The RP chat "
             .. "dims it, and your accent leaves it alone.\n\n"
             .. "*Actions* between stars in what people say or yell now show in the emote colour.\n\n"
-            .. "Item links are never touched.",
+            .. "Game emotes work in the RP chat box: /kneel, /wave, /bow Name and the rest, and other game "
+            .. "commands like /roll too.",
         action = function() return "Open the RP chat", function() local chat = Chat() if chat then chat.Show() end end end },
     { id = "chat-mentions", version = "0.3.35", title = "Names and mentions",
         body = "Names of people in the RP chat now show in their colour: their roleplay name's colour, or their "
