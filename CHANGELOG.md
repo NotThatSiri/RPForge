@@ -2,6 +2,33 @@
 
 All notable changes to RP Forge are listed here. Versions follow [Semantic Versioning](https://semver.org).
 
+## [0.3.32] - 2026-11-28
+
+### Added
+- **More banner backgrounds**, in three sections on the background page:
+  - **Races**: the race pictures, as before.
+  - **Places**: the game's loading screens, including the Scarlet Crusade (Scarlet Monastery), the
+    classic dungeons and raids, the battlegrounds, the Eastern Kingdoms and Kalimdor, and Forever's City of
+    Dalaran and Wetlands excavation.
+  - **Classes**: every class's talent tree pictures (Paladin: Holy, Mage: Frost and so on).
+- Only pictures your client really has are shown, so the list may be shorter than this.
+
+## [0.3.31] - 2026-11-28
+
+### Fixed
+- A new character, or one without a profile, no longer takes over another character's profile. It now has
+  **no profile** until you make one or choose one, and others see only its character name.
+
+### Added
+- The profile page says when a character has no profile, with **New profile** and **Use a profile...**
+  buttons.
+- **No profile** in the profile menu, to stop using a profile on this character. A character that already
+  got another one's profile by mistake can choose it there.
+
+### Changed
+- Deleting a profile leaves the characters that used it with no profile, and the last profile can now be
+  deleted too.
+
 ## [0.3.30] - 2026-11-25
 
 ### Fixed

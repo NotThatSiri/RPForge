@@ -1,7 +1,8 @@
 -- RP Forge: roleplay profiles.
 --
 -- Profiles belong to the account (RPForgeDB.profiles), so any character can use any profile.
--- Each character remembers which one it uses (RPForgeCharDB.activeProfile).
+-- Each character remembers which one it uses (RPForgeCharDB.activeProfile), or none: a new character
+-- starts with no profile until you choose or make one, and then shows only its character name.
 -- Every change goes through this file and sends "PROFILE_CHANGED", so sharing can react to it later.
 local _, RPF = ...
 
@@ -57,8 +58,9 @@ function Profiles.GetActive()
     return Profiles.Get(RPF.char.activeProfile)
 end
 
+-- Use this profile on this character, or no profile with id nil.
 function Profiles.SetActive(id)
-    if not Store()[id] then return false end
+    if id ~= nil and not Store()[id] then return false end
     RPF.char.activeProfile = id
     Changed(id)
     return true
@@ -136,16 +138,13 @@ function Profiles.Rename(id, name)
     return true
 end
 
--- Delete a profile. The last one can't be deleted. Characters using it move to another profile.
+-- Delete a profile. Characters that used it have no profile afterwards.
 function Profiles.Delete(id)
     if not Profiles.Get(id) then return false end
-    local count = 0
-    for _ in pairs(Store()) do count = count + 1 end
-    if count <= 1 then return false end
     Store()[id] = nil
     if RPF.char.activeProfile == id then
-        RPF.char.activeProfile = Profiles.List()[1].id
-        Changed(RPF.char.activeProfile)
+        RPF.char.activeProfile = nil
+        Changed(nil)
     end
     return true
 end
@@ -195,17 +194,11 @@ function Profiles.FullName(profile)
     return name
 end
 
--- Make sure there is at least one profile and that this character uses one.
--- Done at login: the character's name isn't always known while saved data loads.
+-- At login. A character without a profile keeps none (it isn't given another character's profile), and
+-- one whose profile was deleted has none from now on.
 RPF.OnEvent("PLAYER_LOGIN", function()
     RPF.db.profiles = RPF.db.profiles or {}
-    if not next(Store()) then
-        local first = Profiles.Create(UnitName("player"))
-        RPF.char.activeProfile = first.id
-    end
-    if not Profiles.GetActive() then
-        RPF.char.activeProfile = Profiles.List()[1].id
-    end
+    if RPF.char.activeProfile and not Profiles.GetActive() then RPF.char.activeProfile = nil end
     -- "Epithet" became "Full title" during 0.2.0: move anything typed there.
     for _, profile in pairs(Store()) do
         if profile.fields.epithet then
