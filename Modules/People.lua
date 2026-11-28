@@ -295,7 +295,7 @@ local function RenderMine()
     RenderInto(mine, MyFields(), usingTRP3 and "Your Total RP 3 profile, as others see it" or "Your profile, as others see it",
         Sharing.MergedName("player"))
     mine.edit.label:SetText(usingTRP3 and "Edit in Total RP 3" or "Edit profile")
-    mine.switcher.label:SetText("Profile: " .. (active and active.name or "?"))
+    mine.switcher.label:SetText("Profile: " .. (active and active.name or "none"))
     mine.switcher:SetShown(not usingTRP3)
 end
 

@@ -37,7 +37,7 @@ StaticPopupDialogs.RPFORGE_PROFILE_NAME = {
 }
 
 StaticPopupDialogs.RPFORGE_PROFILE_DELETE = {
-    text = "Delete the profile \"%s\"? This can't be undone.",
+    text = "Delete the profile \"%s\"? This can't be undone. Characters using it will have no profile.",
     button1 = DELETE or "Delete",
     button2 = CANCEL or "Cancel",
     timeout = 0,
@@ -72,7 +72,8 @@ local function RefreshHeader()
     page.fullName:SetText(name)
     local fullTitle = Profiles.GetField("fullTitle", profile)
     page.fullTitle:SetText((fullTitle and fullTitle ~= "") and ("< " .. fullTitle .. " >") or "")
-    page.switcher.label:SetText("Profile: " .. (profile and profile.name or "?"))
+    page.switcher.label:SetText("Profile: " .. (profile and profile.name or "none"))
+    if page.ShowNone then page.ShowNone(profile == nil) end
 end
 
 -- Put the active profile's values into every box. Only when the profile changes, never while typing.
@@ -102,31 +103,36 @@ local function Setter(key)
     end
 end
 
--- The menu behind the "Profile: ..." button: switch profiles, or make, copy, rename and delete them.
+-- Make a new, empty profile and use it on this character. It's named after the character at first.
+local function NewProfile()
+    AskName("Name the new profile:", UnitName("player") or "", function(name)
+        Profiles.SetActive(Profiles.Create(name).id)
+    end)
+end
+
+-- The menu behind the "Profile: ..." button: switch profiles (or use none), or make, copy, rename and
+-- delete them.
 local function ShowProfileMenu(owner)
-    if not Profiles.GetActive() then return end
     local active = Profiles.GetActive()
-    local list = Profiles.List()
     local items = {}
-    for _, profile in ipairs(list) do
+    for _, profile in ipairs(Profiles.List()) do
         local id = profile.id
-        items[#items + 1] = { profile.name, function() Profiles.SetActive(id) end, checked = id == active.id }
+        items[#items + 1] = { profile.name, function() Profiles.SetActive(id) end, checked = active ~= nil and id == active.id }
     end
+    items[#items + 1] = { "No profile", function() Profiles.SetActive(nil) end, checked = active == nil }
     items[#items + 1] = "-"
-    items[#items + 1] = { "New profile...", function()
-        AskName("Name the new profile:", "", function(name) Profiles.SetActive(Profiles.Create(name).id) end)
-    end }
+    items[#items + 1] = { "New profile...", NewProfile }
     items[#items + 1] = { "Copy this profile...", function()
         AskName("Name the copy:", active.name .. " copy", function(name)
             Profiles.SetActive(Profiles.Create(name, active.id).id)
         end)
-    end }
+    end, disabled = active == nil }
     items[#items + 1] = { "Rename this profile...", function()
         AskName("Rename the profile:", active.name, function(name) Profiles.Rename(active.id, name) end)
-    end }
+    end, disabled = active == nil }
     items[#items + 1] = { "Delete this profile...", function()
         StaticPopup_Show("RPFORGE_PROFILE_DELETE", active.name, nil, { callback = function() Profiles.Delete(active.id) end })
-    end, disabled = #list <= 1 }
+    end, disabled = active == nil }
     UI.ShowMenu(owner, items)
 end
 
@@ -652,6 +658,36 @@ UI.RegisterPage({
         BuildTraits(page.tabs.traits, width)
         BuildVoice(page.tabs.voice, width)
         ShowTab("identity")
+
+        -- No profile on this character: a short note with buttons instead of the tabs.
+        local none = CreateFrame("Frame", nil, frame)
+        none:SetPoint("TOPLEFT", MARGIN, -80)
+        none:SetPoint("BOTTOMRIGHT", -MARGIN, 20)
+        none:Hide()
+        local noneTitle = UI.Text(none, "This character has no profile yet", 16, "accent")
+        noneTitle:SetPoint("TOPLEFT", 0, -10)
+        local noneText = UI.Text(none, "Others see only your character's name. Make a new profile for this character, "
+            .. "or use one you already have.", 12, "text")
+        noneText:SetPoint("TOPLEFT", noneTitle, "BOTTOMLEFT", 0, -8)
+        noneText:SetPoint("RIGHT", none, "RIGHT", 0, 0)
+        noneText:SetJustifyH("LEFT")
+        local create = UI.Button(none, "New profile", 150, 28, "primary")
+        create:SetPoint("TOPLEFT", noneText, "BOTTOMLEFT", 0, -16)
+        create:SetScript("OnClick", NewProfile)
+        local choose = UI.Button(none, "Use a profile...", 150, 28)
+        choose:SetPoint("LEFT", create, "RIGHT", 10, 0)
+        choose:SetScript("OnClick", function(self) ShowProfileMenu(self) end)
+        choose:SetEnabled(#Profiles.List() > 0)
+        function page.ShowNone(isNone)
+            none:SetShown(isNone)
+            choose:SetEnabled(#Profiles.List() > 0)
+            for _, b in ipairs(page.tabButtons) do b:SetShown(not isNone) end
+            if isNone then
+                for _, tab in pairs(page.tabs) do tab:Hide() end
+            else
+                ShowTab(page.currentTab or "identity")
+            end
+        end
     end,
     onShow = function()
         RefreshHeader()

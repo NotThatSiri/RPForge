@@ -2,6 +2,22 @@
 
 All notable changes to RP Forge are listed here. Versions follow [Semantic Versioning](https://semver.org).
 
+## [0.3.31] - 2026-11-28
+
+### Fixed
+- A new character, or one without a profile, no longer takes over another character's profile. It now has
+  **no profile** until you make one or choose one, and others see only its character name.
+
+### Added
+- The profile page says when a character has no profile, with **New profile** and **Use a profile...**
+  buttons.
+- **No profile** in the profile menu, to stop using a profile on this character. A character that already
+  got another one's profile by mistake can choose it there.
+
+### Changed
+- Deleting a profile leaves the characters that used it with no profile, and the last profile can now be
+  deleted too.
+
 ## [0.3.30] - 2026-11-25
 
 ### Fixed

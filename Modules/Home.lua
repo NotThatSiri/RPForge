@@ -67,7 +67,8 @@ local function RefreshHome()
     end
     for i = shown + 1, #home.impressions do home.impressions[i]:Hide() end
     home.impressionsLabel:SetShown(shown > 0)
-    for _, b in ipairs(home.statusRow.buttons) do b:SetEnabled(not usingTRP3) end
+    -- Status needs a profile to keep it in (or Total RP 3, which has its own).
+    for _, b in ipairs(home.statusRow.buttons) do b:SetEnabled(not usingTRP3 and profile ~= nil) end
     home.fullTitle:SetText((f.fullTitle and f.fullTitle ~= "") and ("< " .. f.fullTitle .. " >") or "")
     local race = (f.race and f.race ~= "") and f.race or UnitRace("player")
     local class = (f.class and f.class ~= "") and f.class or UnitClass("player")
