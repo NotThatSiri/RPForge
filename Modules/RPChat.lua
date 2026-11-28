@@ -1621,7 +1621,7 @@ local cursorAnchor
 local function AtCursor()
     if not cursorAnchor then
         cursorAnchor = CreateFrame("Frame", nil, UIParent)
-        cursorAnchor:SetSize(200, 1)
+        cursorAnchor:SetSize(1, 1) -- the menu takes the width its items need
     end
     local x, y = GetCursorPosition()
     local scale = UIParent:GetEffectiveScale()

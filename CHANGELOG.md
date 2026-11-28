@@ -2,6 +2,13 @@
 
 All notable changes to RP Forge are listed here. Versions follow [Semantic Versioning](https://semver.org).
 
+## [0.3.41] - 2026-11-28
+
+### Fixed
+- Long items in menus ran out past the menu's edge, for example "Conversation with Sigoblanc Fireheart
+  and Nala'thira Luneth" in the message menu. Menus now grow to fit their longest item (up to a limit;
+  anything longer ends in "...").
+
 ## [0.3.40] - 2026-11-28
 
 ### Added

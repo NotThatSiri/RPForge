@@ -296,6 +296,9 @@ function UI.ShowMenu(owner, items)
     UI.Backdrop(menu, "panel", "border")
     for _, row in ipairs(menu.rows) do row:Hide() end
 
+    -- As wide as the owner (at least 180), or wider to fit the longest item, up to MENU_MAX_WIDTH; longer
+    -- items end in "...".
+    local MENU_MAX_WIDTH = 420
     local y, width = -4, math.max(owner:GetWidth(), 180)
     for i, item in ipairs(items) do
         local row = menu.rows[i]
@@ -303,6 +306,9 @@ function UI.ShowMenu(owner, items)
             row = CreateFrame("Button", nil, menu, UI.BACKDROP_TEMPLATE)
             row.label = UI.Text(row, "", 12, "text")
             row.label:SetPoint("LEFT", 12, 0)
+            row.label:SetPoint("RIGHT", -12, 0)
+            row.label:SetJustifyH("LEFT")
+            row.label:SetWordWrap(false)
             row.line = row:CreateTexture(nil, "ARTWORK")
             row.line:SetTexture(UI.WHITE)
             row.line:SetHeight(1)
@@ -336,6 +342,9 @@ function UI.ShowMenu(owner, items)
             row.line:Hide()
             row.label:SetText((item.checked and "> " or "") .. item[1])
             UI.SetTextColor(row.label, item.disabled and "muted" or (item.checked and "accent" or "text"))
+            local label = row.label
+            local textWidth = label.GetUnboundedStringWidth and label:GetUnboundedStringWidth() or label:GetStringWidth()
+            width = math.max(width, math.min(MENU_MAX_WIDTH, math.ceil(textWidth) + 26))
             y = y - 24
         end
         row:Show()
