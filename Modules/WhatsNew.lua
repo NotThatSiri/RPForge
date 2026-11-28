@@ -20,6 +20,23 @@ local function Chat() return RPF.GetModule("RPChat") end
 -- Newest first. id: stays the same forever (it remembers that you read it). action(): returns the button's
 -- label and what it does, or nil for no button.
 WhatsNew.NOTES = {
+    { id = "chat-mentions", version = "0.3.35", title = "Names and mentions",
+        body = "Names of people in the RP chat now show in their colour: their roleplay name's colour, or their "
+            .. "class colour.\n\n"
+            .. "When someone says one of your names, it stands out, the message is marked, and a sound plays. "
+            .. "While the RP chat is closed, the RP button gets a dot.\n\n"
+            .. "Your names are your first name, your roleplay name and your nicknames. You can write your own "
+            .. "list and pick the sound in Settings > Chat.",
+        action = function() return "Open chat settings", function() UI.OpenSettings("chat") end end },
+    { id = "chat-log", version = "0.3.35", title = "Message menu, chat log and Group only",
+        body = "Right-click a message for a menu: copy it, see only that person's messages, see their "
+            .. "conversation with whoever they had targeted, whisper them, or open their profile.\n\n"
+            .. "The chat log shows one person's messages, or a few people's: \"+ Add person\" puts more in. It "
+            .. "can search, and show what others said to them too. /rpf log Name opens it.\n\n"
+            .. "\"Everyone\" in the RP chat's title switches to \"Group only\": just you and your party or raid.",
+        action = function()
+            return "Open the chat log", function() if RPF.ChatLog then RPF.ChatLog.Open() end end
+        end },
     { id = "whats-new", version = "0.3.34", title = "What's new",
         body = "This panel. After an update it shows what was added since you last played, even if you skipped a "
             .. "few updates. Each item has a button that takes you to it.\n\n"

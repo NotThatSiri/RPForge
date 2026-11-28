@@ -20,6 +20,10 @@ local ACCOUNT_DEFAULTS = {
         chatGroup = false,  -- RP chat also shows party and raid messages
         chatWhispers = false, -- RP chat also shows whispers (sent and received)
         chatButton = true,  -- an "RP" button on the game's chat that opens the RP chat
+        chatGroupOnly = false, -- RP chat: show only you and your party or raid
+        chatHighlight = true, -- RP chat: names in their colour, yours marked
+        mentionSoundOn = true, -- a sound when someone in the RP chat says one of your names
+        mentionSound = "bell", -- which one (Modules\Mentions.lua)
     },
     profiles = {}, -- roleplay profiles, shared by all characters (Modules\Profiles.lua)
     people = {},   -- profiles heard from other players (Modules\Sharing.lua)

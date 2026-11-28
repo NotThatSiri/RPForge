@@ -1,8 +1,11 @@
--- RP Forge: Settings > Chat (the RP chat window, the typing indicator and the button on the game's chat).
+-- RP Forge: Settings > Chat (the RP chat window, the typing indicator, the button on the game's chat,
+-- names and mentions, and clearing the logs). Two columns: the chat on the left, names and logs on the right.
 local _, RPF = ...
 local UI = RPF.UI
 
 local function ChatModule() return RPF.GetModule("RPChat") end
+local LEFT = 440    -- width of the left column
+local RIGHT_X = 470 -- where the right column starts
 
 UI.RegisterSettingsPage({
     key = "chat",
@@ -17,20 +20,18 @@ UI.RegisterSettingsPage({
         end)
         page.chatStyle:SetPoint("TOPLEFT", layoutLabel, "BOTTOMLEFT", 0, -8)
         local layoutHint = UI.Text(page, 'Game: Kiri says: Well met.     Story: Kiri: "Well met."', 11, "muted")
-        layoutHint:SetPoint("LEFT", page.chatStyle, "RIGHT", 14, 0)
+        layoutHint:SetPoint("TOPLEFT", page.chatStyle, "BOTTOMLEFT", 0, -7)
 
         local typing = UI.Toggle(page, "Typing indicator",
-            "Shows \"Kiri is typing...\" when RP Forge users near you or in your group are writing: in the RP chat, "
-                .. "or in a small bar under the chat while it's closed. Lets them see when you type too (RP chat, say, "
-                .. "emote, party and raid; never whispers).",
+            "Shows \"Kiri is typing...\" when RP Forge users near you or in your group write, and lets them see "
+                .. "when you do (never in whispers).",
             function() return RPF.db.settings.typingIndicator ~= false end,
             function(on) RPF.db.settings.typingIndicator = on end)
-        typing:SetPoint("TOPLEFT", page.chatStyle, "BOTTOMLEFT", 0, -22)
-        typing:SetPoint("RIGHT", page, "RIGHT", 0, 0)
+        typing:SetPoint("TOPLEFT", layoutHint, "BOTTOMLEFT", 0, -16)
+        typing:SetPoint("RIGHT", page, "LEFT", LEFT, 0)
 
         local group = UI.Toggle(page, "Party and raid in RP chat",
-            "The RP chat window also shows what your party and raid write, and you can write to them from it with "
-                .. "/p and /ra.",
+            "The RP chat also shows what your party and raid write, and /p and /ra write to them.",
             function() return RPF.db.settings.chatGroup == true end,
             function(on)
                 RPF.db.settings.chatGroup = on
@@ -38,11 +39,11 @@ UI.RegisterSettingsPage({
                 if chat and chat.UpdateMode then chat.UpdateMode() end
             end)
         group:SetPoint("TOPLEFT", typing, "BOTTOMLEFT", 0, -16)
-        group:SetPoint("RIGHT", page, "RIGHT", 0, 0)
+        group:SetPoint("RIGHT", page, "LEFT", LEFT, 0)
 
         local whispers = UI.Toggle(page, "Whispers window",
-            "Whispers you get and send go to a Whispers window, one tab per person. /w Name and /r in the RP chat "
-                .. "open it. New whispers put a dot on the RP button.",
+            "Whispers go to their own window, a tab per person. /w Name and /r open it; new ones put a dot on "
+                .. "the RP button.",
             function() return RPF.db.settings.chatWhispers == true end,
             function(on)
                 RPF.db.settings.chatWhispers = on
@@ -50,7 +51,7 @@ UI.RegisterSettingsPage({
                 if chat and chat.UpdateMode then chat.UpdateMode() end
             end)
         whispers:SetPoint("TOPLEFT", group, "BOTTOMLEFT", 0, -16)
-        whispers:SetPoint("RIGHT", page, "RIGHT", 0, 0)
+        whispers:SetPoint("RIGHT", page, "LEFT", LEFT, 0)
 
         local button = UI.Toggle(page, "RP button on the chat",
             "A small \"RP\" button above the General chat tab that opens and closes the RP chat.",
@@ -61,25 +62,87 @@ UI.RegisterSettingsPage({
                 if chat and chat.UpdateChatButton then chat.UpdateChatButton() end
             end)
         button:SetPoint("TOPLEFT", whispers, "BOTTOMLEFT", 0, -16)
-        button:SetPoint("RIGHT", page, "RIGHT", 0, 0)
+        button:SetPoint("RIGHT", page, "LEFT", LEFT, 0)
 
         local commandsLabel = UI.Text(page, "COMMANDS IN THE RP CHAT BOX", 10, "muted")
         commandsLabel:SetPoint("TOPLEFT", button, "BOTTOMLEFT", 0, -26)
         local commands = UI.Text(page,
             "/s say    /e emote    /y yell\n"
                 .. "/p party    /ra raid    (with party and raid on)\n"
-                .. "/w Name whisper    /r answer the last whisper    (open the Whispers window, with it on)\n"
-                .. "After /w, names you know show up as you type: Up and Down pick, Tab or Enter takes one. For a name\n"
-                .. "it doesn't know, type the whole name (first and last) and press Enter.\n"
-                .. "The box stays on what you picked until you switch again.", 11, "text")
+                .. "/w Name whisper    /r answer the last whisper    (with the Whispers window on)\n"
+                .. "After /w, names you know show up as you type: Up and Down pick, Tab or Enter takes one. For a "
+                .. "name it doesn't know, type the whole name (first and last) and press Enter.\n"
+                .. "The box stays on what you picked until you switch again.\n"
+                .. "Right-click a message for more: copy it, see only that person's messages, whisper them or open "
+                .. "their profile. /rpf log opens the chat log.", 11, "text")
         commands:SetPoint("TOPLEFT", commandsLabel, "BOTTOMLEFT", 0, -6)
-        commands:SetPoint("RIGHT", page, "RIGHT", 0, 0)
+        commands:SetPoint("RIGHT", page, "LEFT", LEFT, 0)
         commands:SetJustifyH("LEFT")
         commands:SetSpacing(4)
 
+        -- Right column: names and mentions.
+        local M = RPF.Mentions
+        local mentionsLabel = UI.Text(page, "NAMES AND MENTIONS", 10, "muted")
+        mentionsLabel:SetPoint("TOPLEFT", RIGHT_X, -4)
+        local highlight = UI.Toggle(page, "Highlight names",
+            "Names of people in the RP chat show in their colour. Your names stand out, and a message that "
+                .. "mentions you is marked.",
+            function() return M.HighlightOn() end,
+            function(on)
+                RPF.db.settings.chatHighlight = on
+                RPF.Send("MENTIONS_CHANGED")
+            end)
+        highlight:SetPoint("TOPLEFT", mentionsLabel, "BOTTOMLEFT", 0, -10)
+        highlight:SetPoint("RIGHT", page, "RIGHT", 0, 0)
+        local sound = UI.Toggle(page, "Sound when you're mentioned",
+            "Plays when someone in the RP chat says one of your names. While the RP chat is closed, the RP "
+                .. "button gets a dot.",
+            function() return M.SoundOn() end,
+            function(on) RPF.db.settings.mentionSoundOn = on end)
+        sound:SetPoint("TOPLEFT", highlight, "BOTTOMLEFT", 0, -16)
+        sound:SetPoint("RIGHT", page, "RIGHT", 0, 0)
+        local choices = {}
+        for _, choice in ipairs(M.SOUNDS) do choices[#choices + 1] = { choice.key, choice.label } end
+        page.sound = UI.Segmented(page, choices, 96, function(value)
+            RPF.db.settings.mentionSound = value
+            M.PlaySound(value, true)
+        end)
+        page.sound:SetPoint("TOPLEFT", sound, "BOTTOMLEFT", 28, -6)
+
+        local namesLabel = UI.Text(page, "YOUR NAMES (THIS CHARACTER)", 10, "muted")
+        namesLabel:SetPoint("TOPLEFT", page.sound, "BOTTOMLEFT", -28, -22)
+        page.namesKind = UI.Text(page, "", 10, "muted")
+        page.namesKind:SetPoint("LEFT", namesLabel, "RIGHT", 8, 0)
+        page.names = UI.EditBox(page, 320, 24, function(text)
+            M.SetNames(text)
+            if page.UpdateNames then page.UpdateNames() end
+        end)
+        page.names:SetPoint("TOPLEFT", namesLabel, "BOTTOMLEFT", 0, -8)
+        page.names:SetMaxLetters(200)
+        local reset = UI.Button(page, "Automatic", 100, 24)
+        reset:SetPoint("LEFT", page.names, "RIGHT", 8, 0)
+        reset:SetScript("OnClick", function()
+            M.SetNames(nil)
+            page.UpdateNames()
+        end)
+        reset:HookScript("OnEnter", function(self)
+            GameTooltip:SetOwner(self, "ANCHOR_TOP")
+            GameTooltip:AddLine("Go back to the automatic list: your first name, your roleplay name and "
+                .. "nicknames, kept up to date with your profile.", 0.9, 0.9, 0.9, true)
+            GameTooltip:Show()
+        end)
+        reset:HookScript("OnLeave", function() GameTooltip:Hide() end)
+        local namesHint = UI.Text(page, "Separate with commas. A message with any of these mentions you.", 10, "muted")
+        namesHint:SetPoint("TOPLEFT", page.names, "BOTTOMLEFT", 0, -6)
+        function page.UpdateNames()
+            page.names:SetText(M.NamesText())
+            page.names:SetCursorPosition(0)
+            page.namesKind:SetText(M.IsAutomatic() and "automatic" or "your own list")
+        end
+
         -- Clearing asks once more in a small menu, so it can't happen by accident.
         local logsLabel = UI.Text(page, "LOGS", 10, "muted")
-        logsLabel:SetPoint("TOPLEFT", commands, "BOTTOMLEFT", 0, -22)
+        logsLabel:SetPoint("TOPLEFT", page.names, "BOTTOMLEFT", 0, -40)
         local clearChat = UI.Button(page, "Clear RP chat log", 160, 26)
         clearChat:SetPoint("TOPLEFT", logsLabel, "BOTTOMLEFT", 0, -8)
         clearChat:SetScript("OnClick", function(self)
@@ -95,10 +158,18 @@ UI.RegisterSettingsPage({
                 if RPF.Whispers then RPF.Whispers.ClearAll() end
             end } })
         end)
-        local logsHint = UI.Text(page, "Or /rpf clearchat. Each whisper tab can be cleared too (right-click it).", 11, "muted")
-        logsHint:SetPoint("TOPLEFT", clearChat, "BOTTOMLEFT", 0, -8)
+        local openLog = UI.Button(page, "Open the chat log", 160, 26)
+        openLog:SetPoint("TOPLEFT", clearChat, "BOTTOMLEFT", 0, -10)
+        openLog:SetScript("OnClick", function() if RPF.ChatLog then RPF.ChatLog.Open() end end)
+        local logsHint = UI.Text(page, "Or /rpf clearchat. Each whisper tab can be cleared too (right-click it). "
+            .. "The chat log shows one person's messages, or a few people's, and can search.", 11, "muted")
+        logsHint:SetPoint("TOPLEFT", openLog, "BOTTOMLEFT", 0, -8)
+        logsHint:SetPoint("RIGHT", page, "RIGHT", 0, 0)
+        logsHint:SetJustifyH("LEFT")
     end,
     onShow = function(page)
         page.chatStyle:SetValue(RPF.db.settings.chatStyle == "story" and "story" or "game")
+        page.sound:SetValue(RPF.Mentions.SoundKey())
+        page.UpdateNames()
     end,
 })

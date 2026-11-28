@@ -2,6 +2,38 @@
 
 All notable changes to RP Forge are listed here. Versions follow [Semantic Versioning](https://semver.org).
 
+## [0.3.35] - 2026-11-28
+
+### Added
+- **Names in colour.** Names of people in the RP chat show in their colour (their roleplay name's colour,
+  or their class colour): first names, roleplay names and nicknames of people in the chat and your group.
+  Other people's names count only when written with a capital, so "will" isn't Will.
+- **Mentions.** When someone says one of your names, it shows in the accent colour, the message gets an
+  accent band, and a sound plays (Bell, Warning, Ready check or Map ping; at most one every few seconds).
+  While the RP chat is closed, the RP button gets a dot and says how many times you were mentioned.
+  - Your names (per character) are your first name, your roleplay name and your nicknames, kept up to
+    date with your profile. You can write your own list instead, phrases too ("Old Tom"); "Automatic"
+    goes back.
+  - Settings > Chat has a new right-hand column: Highlight names, Sound when you're mentioned, the
+    sound, and your names.
+- **Message menu.** Right-click a message for: Copy message, Messages from (name), Conversation with
+  (both of them, when they had someone targeted), Whisper (name) and View profile. Left-click stays
+  free for links.
+- **Chat log window.** Shows one person's messages from the RP chat log, or a few people's:
+  - "+ Add person" puts more people in, from those in the log; click a name to take them out. With
+    nobody picked it shows everyone.
+  - "Messages to them too" also shows what others said with them targeted. A search box keeps only
+    messages with those words.
+  - New messages that fit appear as they come. /rpf log, /rpf log Name, or "Open the chat log" in
+    Settings > Chat.
+- **Group only.** "Everyone" in the RP chat's title switches to "Group only": just you and the people in
+  your party or raid. It follows people joining and leaving.
+
+### Changed
+- The RP chat log keeps the last 1000 messages (was 200), so the chat log window can look further back.
+  The windows still show the last 200.
+- Settings > Chat: shorter hints, and the log buttons moved to the right-hand column.
+
 ## [0.3.34] - 2026-11-28
 
 ### Added
