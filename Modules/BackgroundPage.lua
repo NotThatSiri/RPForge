@@ -1,4 +1,5 @@
--- RP Forge: picking the Home banner's background. A scrolling grid of previews, one per race picture.
+-- RP Forge: picking the Home banner's background. A scrolling grid of previews in three sections: races,
+-- places (loading screens) and classes (talent trees). Only pictures the client has are shown.
 local _, RPF = ...
 local UI = RPF.UI
 local Profiles = RPF.Profiles
@@ -24,7 +25,7 @@ local function Card(parent, width, choice)
     if thumb.SetClipsChildren then thumb:SetClipsChildren(true) end
     local art = Backgrounds.CreateArt(thumb)
     thumb:SetScript("OnSizeChanged", function() Backgrounds.Fit(art, thumb) end)
-    Backgrounds.Apply(art, choice.file)
+    Backgrounds.Apply(art, choice.art)
     Backgrounds.Fit(art, thumb)
 
     card.label = UI.Text(card, choice.name, 11, "text", "CENTER")
@@ -61,7 +62,7 @@ UI.RegisterPage({
 
         local heading = UI.Text(frame, "Banner background", 20, "accent")
         heading:SetPoint("TOPLEFT", 28, -24)
-        local hint = UI.Text(frame, "Pictures from the game itself. Your choice is saved with this profile.", 11, "muted")
+        local hint = UI.Text(frame, "Pictures from the game itself: races, places and classes. Your choice is saved with this profile.", 11, "muted")
         hint:SetPoint("TOPLEFT", heading, "BOTTOMLEFT", 0, -6)
         local done = UI.Button(frame, "Done", 90, 26, "primary")
         done:SetPoint("TOPRIGHT", -28, -24)
@@ -79,19 +80,37 @@ UI.RegisterPage({
         content:SetWidth(width)
         local cardWidth = math.floor((width - GAP * (COLUMNS - 1)) / COLUMNS)
 
+        -- key: what is saved (nil = always your own race); art: what the card shows.
         local own = Backgrounds.PlayerRace()
-        local choices = { { key = nil, file = own, name = "Your own race (" .. Backgrounds.RaceName(own) .. ")" } }
+        local raceChoices = { { key = nil, art = own, name = "Your own race (" .. Backgrounds.RaceName(own) .. ")" } }
         for _, race in ipairs(Backgrounds.Races()) do
-            choices[#choices + 1] = { key = race.file, file = race.file, name = race.name }
+            raceChoices[#raceChoices + 1] = { key = race.file, art = race.file, name = race.name }
         end
-        for i, choice in ipairs(choices) do
-            local card = Card(content, cardWidth, choice)
-            local column, row = (i - 1) % COLUMNS, math.floor((i - 1) / COLUMNS)
-            card:SetPoint("TOPLEFT", column * (cardWidth + GAP), -row * (THUMB_HEIGHT + LABEL_HEIGHT + GAP))
-            page.cards[i] = card
+        local placeChoices, classChoices = {}, {}
+        for _, place in ipairs(Backgrounds.Places()) do
+            placeChoices[#placeChoices + 1] = { key = place.key, art = place.key, name = place.name }
         end
-        local rows = math.ceil(#choices / COLUMNS)
-        content:SetHeight(rows * (THUMB_HEIGHT + LABEL_HEIGHT + GAP))
+        for _, class in ipairs(Backgrounds.Classes()) do
+            classChoices[#classChoices + 1] = { key = class.key, art = class.key, name = class.name }
+        end
+
+        local y = 0
+        for _, section in ipairs({ { "RACES", raceChoices }, { "PLACES", placeChoices }, { "CLASSES", classChoices } }) do
+            local choices = section[2]
+            if #choices > 0 then
+                local label = UI.Text(content, section[1], 10, "muted")
+                label:SetPoint("TOPLEFT", 0, -y)
+                y = y + 20
+                for i, choice in ipairs(choices) do
+                    local card = Card(content, cardWidth, choice)
+                    local column, row = (i - 1) % COLUMNS, math.floor((i - 1) / COLUMNS)
+                    card:SetPoint("TOPLEFT", column * (cardWidth + GAP), -(y + row * (THUMB_HEIGHT + LABEL_HEIGHT + GAP)))
+                    page.cards[#page.cards + 1] = card
+                end
+                y = y + math.ceil(#choices / COLUMNS) * (THUMB_HEIGHT + LABEL_HEIGHT + GAP) + 10
+            end
+        end
+        content:SetHeight(y)
     end,
     onShow = RefreshCards,
 })

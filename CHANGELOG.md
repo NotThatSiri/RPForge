@@ -2,6 +2,17 @@
 
 All notable changes to RP Forge are listed here. Versions follow [Semantic Versioning](https://semver.org).
 
+## [0.3.32] - 2026-11-28
+
+### Added
+- **More banner backgrounds**, in three sections on the background page:
+  - **Races**: the race pictures, as before.
+  - **Places**: the game's loading screens, including the Scarlet Crusade (Scarlet Monastery), the
+    classic dungeons and raids, the battlegrounds, the Eastern Kingdoms and Kalimdor, and Forever's City of
+    Dalaran and Wetlands excavation.
+  - **Classes**: every class's talent tree pictures (Paladin: Holy, Mage: Frost and so on).
+- Only pictures your client really has are shown, so the list may be shorter than this.
+
 ## [0.3.31] - 2026-11-28
 
 ### Fixed
