@@ -2,7 +2,8 @@
 --
 -- A window of its own that shows only Say, Emote and Yell from people nearby (your normal chat is left
 -- alone). Each message shows the speaker's portrait in a round frame, their roleplay name in its colour
--- and the time. Speech inside emotes is coloured like Say, and ((OOC)) text is dimmed.
+-- and the time. Speech inside emotes is coloured like Say, and OOC text is dimmed: (OOC), ((OOC)) and lines
+-- that start with OOC.
 -- Two layouts (Settings > Chat): game style ("Kiri says: ...") or story style (Kiri: "...").
 -- Whispers have their own window (Whispers.lua), which uses the same message rows.
 -- The last messages are kept per character, so the window survives a reload.
@@ -76,15 +77,36 @@ local function Readable(r, g, b)
     return r, g, b
 end
 
--- Speech in "quotes" gets the Say colour; ((OOC)) is dimmed. Text keeps any links it already has.
-local function Decorate(text, kind)
+-- Speech in "quotes" gets the Say colour. OOC is dimmed: the whole line when it starts with OOC ("OOC: brb"),
+-- otherwise anything in (brackets) or ((double brackets)), and a bracket left open runs to the end.
+-- Text keeps any links it already has.
+-- Dim (brackets) in plain text (not inside links: item names can have brackets).
+local function DimBrackets(text)
+    local out, pos = {}, 1
+    local function Plain(s)
+        s = s:gsub("(%b())", OOCColor() .. "%1|r")
+        return (s:gsub("(%([^)]*)$", OOCColor() .. "%1|r"))
+    end
+    while true do
+        local a, b = text:find("|H.-|h.-|h", pos)
+        if not a then break end
+        out[#out + 1] = Plain(text:sub(pos, a - 1))
+        out[#out + 1] = text:sub(a, b)
+        pos = b + 1
+    end
+    out[#out + 1] = Plain(text:sub(pos))
+    return table.concat(out)
+end
+
+-- ooc: the whole line is out of character.
+local function Decorate(text, kind, ooc)
+    if ooc then return OOCColor() .. text .. "|r" end
     local sayHex = Hex(TypeColor("SAY"))
     if kind == "EMOTE" or kind == "TEXT_EMOTE" then
         text = text:gsub('(".-")', sayHex .. "%1|r")
         text = text:gsub("(\226\128\156.-\226\128\157)", sayHex .. "%1|r") -- “curly quotes”
     end
-    text = text:gsub("(%(%(.-%)%))", OOCColor() .. "%1|r")
-    return text
+    return DimBrackets(text)
 end
 
 local function Style()
@@ -242,10 +264,12 @@ local function Body(msg, view)
     if msg.language and msg.language ~= "" and msg.language ~= GetDefaultLanguage("player") then
         text = "[" .. msg.language .. "] " .. text
     end
-    if Style() == "story" and (msg.kind == "SAY" or msg.kind == "YELL") then
+    -- A line that starts with OOC is dimmed whole, and isn't put in story quotes.
+    local ooc = RPF.Accents and RPF.Accents.IsOOC and RPF.Accents.IsOOC(msg.text) or false
+    if Style() == "story" and (msg.kind == "SAY" or msg.kind == "YELL") and not ooc then
         text = '"' .. text .. '"'
     end
-    text = Decorate(text, msg.kind)
+    text = Decorate(text, msg.kind, ooc)
     -- Names in their colour; yours (not in your own messages or whispers) in the accent colour.
     local mentioned = false
     if Mentions.HighlightOn() then

@@ -73,6 +73,7 @@ UI.RegisterSettingsPage({
                 .. "After /w, names you know show up as you type: Up and Down pick, Tab or Enter takes one. For a "
                 .. "name it doesn't know, type the whole name (first and last) and press Enter.\n"
                 .. "The box stays on what you picked until you switch again.\n"
+                .. "(OOC), ((OOC)) and lines that start with OOC are dimmed, and your accent leaves them alone.\n"
                 .. "Right-click a message for more: copy it, see only that person's messages, whisper them or open "
                 .. "their profile. /rpf log opens the chat log.", 11, "text")
         commands:SetPoint("TOPLEFT", commandsLabel, "BOTTOMLEFT", 0, -6)

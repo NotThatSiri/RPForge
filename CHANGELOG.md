@@ -2,6 +2,16 @@
 
 All notable changes to RP Forge are listed here. Versions follow [Semantic Versioning](https://semver.org).
 
+## [0.3.36] - 2026-11-28
+
+### Changed
+- **OOC in single brackets.** (Like this) now counts as out of character, as well as ((double)), nested
+  brackets, and a bracket left open to the end ("wait (brb"). So does a whole line that starts with OOC:
+  "OOC: brb", "[OOC] lag", "(ooc) gtg", "ooc - one sec".
+  - The RP chat dims it (in story style, an OOC line gets no quotes), and accents leave it alone, also
+    while you type.
+  - Brackets inside item links are left alone.
+
 ## [0.3.35] - 2026-11-28
 
 ### Added

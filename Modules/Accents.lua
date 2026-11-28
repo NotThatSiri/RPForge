@@ -1,7 +1,8 @@
 -- RP Forge: accents.
 --
 -- An accent changes the words you post from the RP chat box: all of Say and Yell, and only the words in
--- "quotes" in an emote. *Actions*, ((OOC)), links and colour codes are never changed.
+-- "quotes" in an emote. *Actions*, (OOC) and ((OOC)), lines starting with OOC, links and colour codes are
+-- never changed.
 -- Each profile picks one accent and a strength (Light, Medium or Strong) on the Voice tab of the
 -- profile editor: profile.persona.accent = { key = "dwarven", strength = 1..3 }.
 --
@@ -298,9 +299,10 @@ local function ApplyPlain(c, text)
     return (text:gsub("\001(%d+)\002", function(i) return parked[tonumber(i)] end))
 end
 
--- Parts never changed: ((OOC)), *actions*, links, colour codes and textures.
+-- Parts never changed: (OOC) and ((OOC)) (also nested, or left open to the end), *actions*, links, colour
+-- codes and textures.
 local PROTECTED = {
-    "%(%(.-%)%)", "%(%(.*$", "%*.-%*", "%*[^*]*$", "|H.-|h.-|h", "|c%x%x%x%x%x%x%x%x", "|r", "|T.-|t", "|A.-|a",
+    "%b()", "%(%(.-%)%)", "%(%(.*$", "%([^)]*$", "%*.-%*", "%*[^*]*$", "|H.-|h.-|h", "|c%x%x%x%x%x%x%x%x", "|r", "|T.-|t", "|A.-|a",
 }
 
 local function ApplyProtected(c, text)
@@ -521,12 +523,20 @@ function Accents.ShowMenu(owner, withStrength)
     UI.ShowMenu(owner, items)
 end
 
+-- A whole line that's out of character: it starts with OOC ("OOC: brb", "[OOC] lag", "(ooc) gtg", "ooc - one
+-- sec"). Such lines keep no accent, and the RP chat dims them.
+function Accents.IsOOC(text)
+    if type(text) ~= "string" then return false end
+    local lower = text:lower()
+    return lower:match("^%s*[%[%(]?%s*ooc%f[^%a]") ~= nil
+end
+
 -- Change text with an accent. mode: "SAY", "YELL" or "EMOTE" (emotes: only "quoted" words).
 -- accent and strength default to the active profile's, and then only while In Character.
 -- who ("lad" or "lass") stands in for your target's gender, for trying the accent out.
 function Accents.Apply(text, mode, accent, strength, who)
     if not accent then accent, strength = Accents.Current() end
-    if not accent or not text or text == "" then return text end
+    if not accent or not text or text == "" or Accents.IsOOC(text) then return text end
     local c = Compile(accent, strength or 1)
     ladLass = c.ladLass and (who or TargetLadLass()) or nil
     if mode == "EMOTE" then
