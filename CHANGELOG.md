@@ -2,6 +2,21 @@
 
 All notable changes to RP Forge are listed here. Versions follow [Semantic Versioning](https://semver.org).
 
+## [0.3.33] - 2026-11-28
+
+### Added
+- **Make your own accent.** "Make your own..." on the Voice tab (or in the accent menu) starts an empty
+  accent, or a copy of one of your faction's accents, and opens the accent editor:
+  - Give it a name, and add changes. Each change has a strength (Light, Medium or Strong: the lowest one
+    that uses it), a kind (a word or phrase, a word ending like "ing" -> "in'", or a word beginning), what
+    you write and what it becomes.
+  - "Friend becomes lad or lass" works like Dwarven's.
+  - Try it at the bottom shows your text with the accent, at the strength you pick, as you edit.
+  - Everything is saved as you type. Delete accent removes it.
+- Your accents are kept for the whole account: any character can use them, whatever its race or faction.
+  Like the others, they only change your words while you are In Character. They're listed in the accent
+  menu with "Edit ..." for the one you use.
+
 ## [0.3.32] - 2026-11-28
 
 ### Added

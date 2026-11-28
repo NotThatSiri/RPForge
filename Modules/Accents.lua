@@ -10,6 +10,10 @@
 --   from      lower case. A word ("you"), a phrase ("thank you"), or with `where` a word ending ("end",
 --             as in "ing" -> "in'") or beginning ("start")
 --   to        what it becomes; capitals follow the original ("You" -> "Ye", "YOU" -> "YE")
+--
+-- You can make your own accents too (Voice tab > Make your own, edited in AccentEditor.lua). They are kept
+-- for the whole account in RPForgeDB.customAccents, look like the built-in ones with custom = true, and can
+-- be used by any character, whatever its race or faction (still only while In Character).
 local _, RPF = ...
 
 local Accents = {}
@@ -130,12 +134,42 @@ Accents.LIST = {
 Accents.BY_KEY = {}
 for _, accent in ipairs(Accents.LIST) do Accents.BY_KEY[accent.key] = accent end
 
+-- Your own accents ---------------------------------------------------------------------------------------
+
+Accents.MAX_RULES = 300
+
+local function CustomStore()
+    if not RPF.db then return {} end
+    RPF.db.customAccents = RPF.db.customAccents or {}
+    return RPF.db.customAccents
+end
+
+-- A built-in accent or one of yours, by key.
+function Accents.Get(key)
+    if type(key) ~= "string" then return nil end
+    return Accents.BY_KEY[key] or CustomStore()[key]
+end
+
+-- Your own accents, sorted by name.
+function Accents.Customs()
+    local list = {}
+    for _, accent in pairs(CustomStore()) do list[#list + 1] = accent end
+    table.sort(list, function(a, b) return (a.name or ""):lower() < (b.name or ""):lower() end)
+    return list
+end
+
 Accents.SAMPLE = 'Hello, friend! I don\'t think you\'re going to like this, but my little brother is coming ' ..
     'with us. Yes, the old one. *grins* ((brb))'
 
 -- Rules -> lookups --------------------------------------------------------------------------------------
 
 local compiled = {}
+
+-- Call after changing one of your accents: its rules are read again, and pages showing it update.
+function Accents.Changed(key)
+    for strength = 1, 3 do compiled[tostring(key) .. strength] = nil end
+    if RPF.Send then RPF.Send("ACCENT_CHANGED", key) end
+end
 
 -- "thank you" -> a pattern matching it in any capitals, as whole words.
 local function PhrasePattern(phrase)
@@ -157,9 +191,10 @@ local function Compile(accent, strength)
     local id = accent.key .. strength
     if compiled[id] then return compiled[id] end
     local c = { words = {}, phrases = {}, ends = {}, starts = {}, beginnings = {}, longest = 0 }
-    for _, rule in ipairs(accent.rules) do
-        local level, from, to, where = rule[1], rule[2], rule[3], rule[4]
-        if level <= strength then
+    for _, rule in ipairs(accent.rules or {}) do
+        local level, from, to, where = tonumber(rule[1]) or 1, rule[2] or "", rule[3] or "", rule[4]
+        -- (A change you haven't filled in yet does nothing.)
+        if level <= strength and from ~= "" then
             if where == "end" then
                 c.ends[#c.ends + 1] = { from, to }
             elseif where == "start" then
@@ -330,14 +365,16 @@ function Accents.SetShowAllRaces(on)
     local persona = Persona()
     if not persona then return end
     persona.accentAllRaces = on and true or nil
-    -- Turning it off drops an accent that isn't for your race.
-    local accent = persona.accent and Accents.BY_KEY[persona.accent.key]
-    if not on and accent and not Accents.MatchesRace(accent) then persona.accent = nil end
+    -- Turning it off drops a built-in accent that isn't for your race (your own accents stay).
+    local accent = persona.accent and Accents.Get(persona.accent.key)
+    if not on and accent and not accent.custom and not Accents.MatchesRace(accent) then persona.accent = nil end
     RPF.Profiles.PersonaChanged()
 end
 
--- Can you pick this accent? Only your faction's, and only your race's unless the toggle is on.
+-- Can you pick this accent? Your own accents always; built-in ones only for your faction, and only your
+-- race's unless the toggle is on.
 function Accents.Available(accent)
+    if accent.custom then return true end
     local faction = type(UnitFactionGroup) == "function" and UnitFactionGroup("player") or nil
     if faction and accent.side ~= faction then return false end
     return Accents.ShowAllRaces() or Accents.MatchesRace(accent)
@@ -347,7 +384,7 @@ end
 function Accents.Chosen()
     local persona = Persona()
     local choice = persona and persona.accent
-    local accent = choice and Accents.BY_KEY[choice.key]
+    local accent = choice and Accents.Get(choice.key)
     if not accent or not Accents.Available(accent) then return nil end
     return accent, math.max(1, math.min(3, tonumber(choice.strength) or 1))
 end
@@ -383,6 +420,60 @@ function Accents.SetStrength(strength)
     RPF.Profiles.PersonaChanged()
 end
 
+-- Make a new accent of your own: empty, or a copy of another one. Returns it.
+function Accents.CreateCustom(copyFrom)
+    local store = CustomStore()
+    local source = Accents.Get(copyFrom)
+    local key, n = nil, 0
+    repeat
+        n = n + 1
+        key = "custom" .. time() .. "-" .. n
+    until not store[key]
+    local accent = { key = key, custom = true, name = source and (source.name .. " (mine)") or "My accent", rules = {} }
+    if source then
+        for _, rule in ipairs(source.rules or {}) do accent.rules[#accent.rules + 1] = { rule[1], rule[2], rule[3], rule[4] } end
+        if source.ladLass then
+            accent.ladLass = {}
+            for word in pairs(source.ladLass) do accent.ladLass[word] = true end
+        end
+    else
+        accent.rules[1] = { 1, "", "" }
+    end
+    store[key] = accent
+    return accent
+end
+
+-- Delete one of your accents. Profiles that used it have no accent afterwards.
+function Accents.DeleteCustom(key)
+    local store = CustomStore()
+    if not store[key] then return end
+    store[key] = nil
+    Accents.Changed(key)
+end
+
+-- The "Make your own" menu: start empty, or copy one of your faction's accents (or one of yours).
+function Accents.ShowMakeMenu(owner)
+    local UI = RPF.UI
+    local function Make(from)
+        local accent = Accents.CreateCustom(from)
+        if RPF.Profiles.GetActive() then Accents.Set(accent.key) end
+        if UI.OpenAccentEditor then UI.OpenAccentEditor(accent.key) end
+    end
+    local items = { { "Start empty", function() Make(nil) end }, "-" }
+    local faction = type(UnitFactionGroup) == "function" and UnitFactionGroup("player") or nil
+    for _, accent in ipairs(Accents.LIST) do
+        if not faction or accent.side == faction then
+            local key = accent.key
+            items[#items + 1] = { "Copy " .. accent.name, function() Make(key) end }
+        end
+    end
+    for _, accent in ipairs(Accents.Customs()) do
+        local key = accent.key
+        items[#items + 1] = { "Copy " .. accent.name, function() Make(key) end }
+    end
+    UI.ShowMenu(owner, items)
+end
+
 -- The accent menu, used by the RP chat window and the Voice tab. withStrength adds the strengths and a
 -- link to the Voice tab.
 function Accents.ShowMenu(owner, withStrength)
@@ -398,9 +489,23 @@ function Accents.ShowMenu(owner, withStrength)
             items[#items + 1] = { accent.name, function() Accents.Set(key) end, checked = current == accent }
         end
     end
-    if not any then
+    local customs = Accents.Customs()
+    if not any and #customs == 0 then
         items[#items + 1] = "-"
         items[#items + 1] = { "No accent for your race", nil, disabled = true }
+    end
+    if #customs > 0 then
+        items[#items + 1] = "-"
+        for _, accent in ipairs(customs) do
+            local key = accent.key
+            items[#items + 1] = { accent.name, function() Accents.Set(key) end, checked = current == accent }
+        end
+    end
+    items[#items + 1] = "-"
+    items[#items + 1] = { "Make your own accent...", function() Accents.ShowMakeMenu(owner) end }
+    if current and current.custom then
+        local key = current.key
+        items[#items + 1] = { "Edit " .. current.name .. "...", function() UI.OpenAccentEditor(key) end }
     end
     if withStrength then
         items[#items + 1] = "-"
@@ -411,7 +516,6 @@ function Accents.ShowMenu(owner, withStrength)
         end
     end
     if withStrength or not any then
-        items[#items + 1] = "-"
         items[#items + 1] = { "Voice settings...", function() UI.OpenProfile("voice") end }
     end
     UI.ShowMenu(owner, items)

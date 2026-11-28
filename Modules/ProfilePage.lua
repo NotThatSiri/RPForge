@@ -498,6 +498,7 @@ local function FillVoice()
     if not page.accentButton then return end
     local accent, strength = Accents.Chosen()
     page.accentButton.label:SetText(accent and accent.name or "No accent")
+    page.ownAccent.label:SetText((accent and accent.custom) and "Edit this accent" or "Make your own...")
     page.strength:SetValue(accent and strength or 0)
     for _, b in ipairs(page.strength.buttons) do b:SetEnabled(accent ~= nil) end
     page.allRaces:Refresh()
@@ -528,9 +529,16 @@ local function BuildVoice(frame, width)
     page.accentButton = UI.Button(frame, "No accent", 200, 26)
     page.accentButton:SetPoint("TOPLEFT", label, "BOTTOMLEFT", 0, -8)
     page.accentButton:SetScript("OnClick", function(self) Accents.ShowMenu(self) end)
+    -- Make your own accent, or edit the one chosen when it is yours.
+    page.ownAccent = UI.Button(frame, "Make your own...", 140, 26)
+    page.ownAccent:SetPoint("LEFT", page.accentButton, "RIGHT", 8, 0)
+    page.ownAccent:SetScript("OnClick", function(self)
+        local accent = Accents.Chosen()
+        if accent and accent.custom then UI.OpenAccentEditor(accent.key) else Accents.ShowMakeMenu(self) end
+    end)
 
     local strengthLabel = UI.Text(frame, "STRENGTH", 10, "muted")
-    strengthLabel:SetPoint("TOPLEFT", 230, 0)
+    strengthLabel:SetPoint("TOPLEFT", 380, 0)
     page.strength = UI.Segmented(frame, Accents.STRENGTHS, 90, function(value) Accents.SetStrength(value) end)
     page.strength:SetPoint("TOPLEFT", strengthLabel, "BOTTOMLEFT", 0, -8)
 
@@ -715,6 +723,14 @@ RPF.AddCommand("profile", "Edit your roleplay profile", function() UI.OpenProfil
 
 -- Keep the page up to date: the header always; the boxes only when another profile is chosen,
 -- so typing is never interrupted.
+-- One of your accents was edited: the Voice tab's name and Try it follow.
+RPF.Listen("ACCENT_CHANGED", function()
+    if page and page:IsVisible() and page.FillVoice then
+        page.tryVoice = nil
+        page.FillVoice()
+    end
+end)
+
 RPF.Listen("PROFILE_CHANGED", function()
     if not page or not page:IsVisible() then return end
     RefreshHeader()
