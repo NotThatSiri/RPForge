@@ -77,13 +77,22 @@ local function Readable(r, g, b)
     return r, g, b
 end
 
--- Speech in "quotes" gets the Say colour. OOC is dimmed: the whole line when it starts with OOC ("OOC: brb"),
--- otherwise anything in (brackets) or ((double brackets)), and a bracket left open runs to the end.
--- Text keeps any links it already has.
--- Dim (brackets) in plain text (not inside links: item names can have brackets).
-local function DimBrackets(text)
+-- Speech in "quotes" gets the Say colour, and *actions* the Emote colour. OOC is dimmed: the whole line
+-- when it starts with OOC ("OOC: brb"), otherwise anything in (brackets) or ((double brackets)). A * or (
+-- left open runs to the end. Links are kept as they are (item names can have brackets).
+local function PaintPlain(text)
     local out, pos = {}, 1
+    local emoteHex = Hex(TypeColor("EMOTE"))
     local function Plain(s)
+        -- An odd * out: from the last one to the end is an action still going.
+        local open = ""
+        local _, stars = s:gsub("%*", "")
+        if stars % 2 == 1 then
+            local at = s:match(".*()%*")
+            open = emoteHex .. s:sub(at) .. "|r"
+            s = s:sub(1, at - 1)
+        end
+        s = s:gsub("(%*[^%*]+%*)", emoteHex .. "%1|r") .. open
         s = s:gsub("(%b())", OOCColor() .. "%1|r")
         return (s:gsub("(%([^)]*)$", OOCColor() .. "%1|r"))
     end
@@ -106,7 +115,7 @@ local function Decorate(text, kind, ooc)
         text = text:gsub('(".-")', sayHex .. "%1|r")
         text = text:gsub("(\226\128\156.-\226\128\157)", sayHex .. "%1|r") -- “curly quotes”
     end
-    return DimBrackets(text)
+    return PaintPlain(text)
 end
 
 local function Style()

@@ -2,6 +2,13 @@
 
 All notable changes to RP Forge are listed here. Versions follow [Semantic Versioning](https://semver.org).
 
+## [0.3.37] - 2026-11-28
+
+### Changed
+- **\*Actions\* in the emote colour.** In the RP chat, text between stars in say, yell, party, raid and
+  whispers ("Well met. \*bows\*") shows in the emote colour, also inside quoted speech in an emote. A
+  star left open ("\*waves") runs to the end. Item links are left alone.
+
 ## [0.3.36] - 2026-11-28
 
 ### Changed
