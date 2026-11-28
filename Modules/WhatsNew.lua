@@ -257,6 +257,25 @@ function WhatsNew.UnreadCount()
     return count
 end
 
+-- Lines: the versions grouped by their first two numbers (0.3.38 is on the 0.3 line), each a milestone.
+local LINE_NAMES = { ["0.1"] = "Foundation", ["0.2"] = "Profile & Persona", ["0.3"] = "Chat & Session Log" }
+local function Line(version) return tostring(version):match("^(%d+%.%d+)") or tostring(version) end
+WhatsNew.Line = Line
+
+-- Every line that has items, newest first.
+local function Lines()
+    local list, seen = {}, {}
+    for _, note in ipairs(WhatsNew.NOTES) do
+        local line = Line(note.version)
+        if not seen[line] then
+            seen[line] = true
+            list[#list + 1] = line
+        end
+    end
+    table.sort(list, function(a, b) return Newer(a, b) end)
+    return list
+end
+
 -- The panel ----------------------------------------------------------------------------------------------
 
 local panel
@@ -302,6 +321,7 @@ local function Select(index)
     panel.next:SetEnabled(index < #shown)
     panel.position:SetText(index .. " of " .. #shown)
     Paint()
+    if panel.PaintTabs then panel.PaintTabs() end
     if WhatsNew.OnUnreadChanged then WhatsNew.OnUnreadChanged() end
 end
 
@@ -341,9 +361,15 @@ local function Build()
     close:SetScript("OnClick", function() panel:Hide() end)
     UI.Divider(box, -96, 28)
 
+    -- Above the list: tabs for New (after an update), All, and each line (0.3, 0.2, 0.1 ...).
+    panel.tabs = {}
+    panel.tabArea = CreateFrame("Frame", nil, box)
+    panel.tabArea:SetPoint("TOPLEFT", 28, -108)
+    panel.tabArea:SetSize(250, 24)
+
     -- Left: the list, grouped by version.
     local list = UI.Panel(box, "panel", "border")
-    list:SetPoint("TOPLEFT", 28, -112)
+    list:SetPoint("TOPLEFT", 28, -138)
     list:SetPoint("BOTTOMLEFT", 28, 64)
     list:SetWidth(250)
     local scroll = CreateFrame("ScrollFrame", nil, list, "UIPanelScrollFrameTemplate")
@@ -357,7 +383,7 @@ local function Build()
 
     -- Right: the selected item.
     local right = CreateFrame("Frame", nil, box)
-    right:SetPoint("TOPLEFT", list, "TOPRIGHT", 24, -4)
+    right:SetPoint("TOPLEFT", box, "TOPLEFT", 302, -112)
     right:SetPoint("BOTTOMRIGHT", -28, 64)
     panel.title = UI.Text(right, "", 18, "accent")
     panel.title:SetPoint("TOPLEFT", 0, 0)
@@ -397,15 +423,15 @@ local function Build()
 end
 
 -- Fill the list: notes newer than `since` are marked new and come first; with onlyNew, only those.
-local function Fill(since, onlyNew)
+local function Fill(since, onlyNew, line)
     shown = {}
     local read = Read()
     local installedAt = RPF.db.whatsNewSince
     for _, note in ipairs(WhatsNew.NOTES) do
         local isNew = since == nil and true or Newer(note.version, since)
         if installedAt and not Newer(note.version, installedAt) then isNew = false end
-        if isNew or not onlyNew then
-            note.isNew = isNew and not read[note.id]
+        note.isNew = isNew and not read[note.id]
+        if (isNew or not onlyNew) and (not line or Line(note.version) == line) then
             shown[#shown + 1] = note
         end
     end
@@ -467,34 +493,123 @@ local function Fill(since, onlyNew)
 end
 
 -- Open the panel. since: the version you came from (after an update), or nil for everything.
+local view = { since = nil, tab = "all" } -- what the panel shows now
+
+-- The first item not read yet in the list, or the first one.
+local function FirstUnread()
+    for i, note in ipairs(shown) do
+        if note.isNew then return i end
+    end
+    return 1
+end
+
+local function PaintTabs()
+    for _, tab in ipairs(panel.tabs) do
+        tab.style = tab.key == view.tab and "primary" or nil
+        tab:Refresh()
+        -- A dot on a line with items you haven't read.
+        local unread, read = false, Read()
+        for _, note in ipairs(WhatsNew.NOTES) do
+            if note.isNew and not read[note.id] and (tab.key == "all" or tab.key == "new" or Line(note.version) == tab.key) then unread = true end
+        end
+        tab.dot:SetShown(unread and tab.key ~= "all")
+    end
+end
+
+-- Switch tab: "new", "all" or a line ("0.3").
+local function ShowTab(key)
+    view.tab = key
+    if key == "new" then
+        Fill(view.since, true)
+        if #shown == 0 then
+            view.tab = "all"
+            Fill(view.since, false)
+        end
+    elseif key == "all" then
+        Fill(view.since, false)
+    else
+        Fill(view.since, false, key)
+    end
+    PaintTabs()
+    Select(FirstUnread())
+end
+WhatsNew.ShowTab = function(key) if panel and panel:IsShown() then ShowTab(key) end end
+
+local function BuildTabs(withNew)
+    for _, tab in ipairs(panel.tabs) do tab:Hide() end
+    local keys = {}
+    if withNew then keys[#keys + 1] = "new" end
+    keys[#keys + 1] = "all"
+    for _, line in ipairs(Lines()) do keys[#keys + 1] = line end
+    local gap = 4
+    local width = math.floor((250 - gap * (#keys - 1)) / #keys)
+    for i, key in ipairs(keys) do
+        local tab = panel.tabs[i]
+        if not tab then
+            tab = UI.Button(panel.tabArea, "", width, 22)
+            tab.dot = tab:CreateTexture(nil, "OVERLAY")
+            tab.dot:SetTexture("Interface\\CHARACTERFRAME\\TempPortraitAlphaMask")
+            tab.dot:SetSize(6, 6)
+            tab.dot:SetPoint("TOPRIGHT", -4, -4)
+            local a = UI.Color("accent")
+            tab.dot:SetVertexColor(a[1], a[2], a[3], 1)
+            tab:SetScript("OnClick", function(self) ShowTab(self.key) end)
+            tab:HookScript("OnEnter", function(self)
+                if not self.tip then return end
+                GameTooltip:SetOwner(self, "ANCHOR_TOP")
+                GameTooltip:AddLine(self.tip, 0.9, 0.9, 0.9, true)
+                GameTooltip:Show()
+            end)
+            tab:HookScript("OnLeave", function() GameTooltip:Hide() end)
+            panel.tabs[i] = tab
+        end
+        tab.key = key
+        tab:SetWidth(width)
+        tab:ClearAllPoints()
+        tab:SetPoint("LEFT", panel.tabArea, "LEFT", (i - 1) * (width + gap), 0)
+        if key == "new" then
+            tab.label:SetText("New")
+            tab.tip = "What came since you last played."
+        elseif key == "all" then
+            tab.label:SetText("All")
+            tab.tip = "Everything RP Forge can do."
+        else
+            tab.label:SetText(key)
+            tab.tip = "Version " .. key .. (LINE_NAMES[key] and (": " .. LINE_NAMES[key]) or "")
+        end
+        tab:Show()
+    end
+end
+
+-- Open the panel. since: the version you came from (after an update), or nil for everything.
 function WhatsNew.Show(since)
     if panel and panel.themeKey ~= UI.themeKey then
         panel:Hide()
         panel = nil
     end
     if not panel then Build() end
+    panel.PaintTabs = PaintTabs
+    view.since = since
+    -- After an update there's a New tab (unless everything is new: then All says it).
+    local withNew = since ~= nil and since ~= "0"
+    BuildTabs(withNew)
     Fill(since, since ~= nil)
-    if #shown == 0 then Fill(nil, false) end
-    panel.heading:SetText("RP Forge " .. RPF.VERSION)
     local count = #shown
+    panel.heading:SetText("RP Forge " .. RPF.VERSION)
     if since == "0" then
+        Fill(nil, false)
+        count = #shown
         panel.sub:SetText("Everything RP Forge can do, newest first: " .. count .. " things to look at.")
-    elseif since then
+    elseif since and count > 0 then
         panel.sub:SetText("Since you last played (" .. since .. "): " .. count .. (count == 1 and " new thing" or " new things") .. ".")
     else
+        withNew = false
+        BuildTabs(false)
         panel.sub:SetText("Everything RP Forge can do, newest first. Items with a dot are new to you.")
-    end
-    -- Start on the first one you haven't read.
-    local first = 1
-    for i, note in ipairs(shown) do
-        if note.isNew then
-            first = i
-            break
-        end
     end
     panel.auto:Refresh()
     panel:Show()
-    Select(first)
+    ShowTab(withNew and "new" or "all")
 end
 
 function WhatsNew.Hide()

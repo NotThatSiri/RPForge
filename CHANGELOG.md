@@ -2,6 +2,13 @@
 
 All notable changes to RP Forge are listed here. Versions follow [Semantic Versioning](https://semver.org).
 
+## [0.3.40] - 2026-11-28
+
+### Added
+- **Tabs in What's new:** All, and one for each line, 0.3, 0.2 and 0.1 (point at one to see its
+  milestone: Chat & Session Log, Profile & Persona, Foundation). After an update a New tab comes first
+  and is open. A dot on a tab means it has items you haven't read. New lines get their tab by themselves.
+
 ## [0.3.39] - 2026-11-28
 
 ### Changed
