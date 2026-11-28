@@ -2,6 +2,17 @@
 
 All notable changes to RP Forge are listed here. Versions follow [Semantic Versioning](https://semver.org).
 
+## [0.3.39] - 2026-11-28
+
+### Changed
+- **What's new covers everything.** The panel now lists every feature RP Forge has, from the first
+  version: the RP Forge window and themes, your profile and banner, sharing with other RP addons, the
+  People page, the RP chat, accents and the rest. 32 items in all, each with a button that takes you there
+  where it can.
+- The first time What's new shows after an update, all of it counts as new, so everyone gets the whole
+  tour. After that, each update shows what came since the version you came from, and older items you
+  didn't open stop counting as new.
+
 ## [0.3.38] - 2026-11-28
 
 ### Added

@@ -4,6 +4,8 @@
 -- updates, newest first. Each item says what it is in a few lines and has a button that takes you to it
 -- (the button fits your setup: "Turn on" when the feature is off, "Open" when it's on). Items you've read
 -- lose their "new" mark.
+-- The list has everything RP Forge can do, from the first version. The first time it shows after an update,
+-- all of it counts as new, so everyone starts with the whole tour; after that, only what came since.
 -- It never opens on a fresh install, waits a few seconds after login and until you're out of combat, and
 -- can be turned off (the toggle in the panel). /rpf new or Settings > General opens it any time.
 --
@@ -110,6 +112,116 @@ WhatsNew.NOTES = {
         body = "A small \"RP\" button above your General chat tab opens and closes the RP chat. It can be turned off "
             .. "on the Chat tab in Settings.",
         action = nil },
+    { id = "accents", version = "0.3.13", title = "Accents",
+        body = "Give your character an accent on the Voice tab of your profile, at Light, Medium or Strong. It "
+            .. "changes what you say and yell from the RP chat, and the words in \"quotes\" when you emote. "
+            .. "*Actions*, OOC and links are left alone, and capitals are kept.\n\n"
+            .. "You see it as you type: each word changes once you finish it. Try it on the Voice tab shows "
+            .. "your own text with the accent. The RP chat shows your accent above the box; click it to change it.",
+        action = function() return "Open the Voice tab", function() UI.OpenProfile("voice") end end },
+    { id = "typing-indicator", version = "0.3.11", title = "Typing indicator",
+        body = "\"Kiri is typing...\" shows above the RP chat box while an RP Forge user near you writes, and goes "
+            .. "away when they post or stop. They see the same when you type.\n\n"
+            .. "It only goes to RP Forge users you can see or heard recently, and never in whispers. It can be "
+            .. "turned off on the Chat tab in Settings.",
+        action = function() return "Open chat settings", function() UI.OpenSettings("chat") end end },
+    { id = "chat-targets", version = "0.3.5", title = "Who people are talking to",
+        body = "The RP chat shows whom a message was aimed at: \"Kiri -> Bram says: ...\", with roleplay names "
+            .. "when known. For other players this works when the game can see them (target, mouseover, group "
+            .. "or nameplates).\n\n"
+            .. "Messages in a row from the same person stay together under one name and portrait. Point at one "
+            .. "to see its time.",
+        action = function() return "Open the RP chat", function() local chat = Chat() if chat then chat.Show() end end end },
+    { id = "chat-typing-box", version = "0.3.3", title = "Writing in the RP chat",
+        body = "Write straight into the box at the bottom of the RP chat. Start with /s, /e or /y to switch "
+            .. "between Say, Emote and Yell, like the game's chat; the box takes that chat colour and stays on it.\n\n"
+            .. "Enter sends and Shift+Enter starts a new line. Long posts are split between words into several "
+            .. "messages marked (1/3), (2/3), (3/3), and a counter shows how many it will be.",
+        action = function() return "Open the RP chat", function() local chat = Chat() if chat then chat.Show() end end end },
+    { id = "portrait-shape", version = "0.3.2", title = "Portrait shape",
+        body = "Your portrait on Home can be round, in a thin ring of the theme's colour, or square, a close-up "
+            .. "that fills the frame. Choose it in Settings > Appearance.",
+        action = function() return "Open Appearance", function() UI.OpenSettings("appearance") end end },
+    { id = "rp-chat", version = "0.3.0", title = "The RP chat window",
+        body = "A chat window just for roleplay: Say, Emote and Yell from people nearby, without trade, guild "
+            .. "or system messages. Your normal chat stays as it is.\n\n"
+            .. "Each message shows the speaker's portrait, their roleplay name in its colour, and the time. "
+            .. "Speech in emotes is coloured like Say. Pick game style (Kiri says: Well met.) or story style "
+            .. "(Kiri: \"Well met.\") in Settings > Chat.\n\n"
+            .. "Open it with /rpf chat, the RP button by your chat, or a key under Key Bindings > AddOns.",
+        action = function() return "Open the RP chat", function() local chat = Chat() if chat then chat.Show() end end end },
+    { id = "my-profile", version = "0.2.11", title = "See your profile as others do",
+        body = "The Profile page in the side menu shows your own profile the way other players see it, with Edit "
+            .. "profile and your profile switcher at the top.",
+        action = function() return "Open your profile", function() UI.OpenWindow("myprofile") end end },
+    { id = "people", version = "0.2.10", title = "People and their profiles",
+        body = "The People page lists everyone whose roleplay profile RP Forge has heard, most recent first, with "
+            .. "their icon, name, title, race, class and status. Search by name, title or race, and click "
+            .. "someone to read their whole profile: details, first impressions, traits, appearance, history and "
+            .. "their theme tune.\n\n"
+            .. "It works for profiles from RP Forge, Total RP 3, MyRolePlay and XRP, and keeps them for later, "
+            .. "even when they're offline. /rpf view opens your target's profile.",
+        action = function() return "Open People", function() UI.OpenWindow("people") end end },
+    { id = "theme-tune", version = "0.2.9", title = "Theme tune",
+        body = "Pick a song from the game's music as your character's theme tune, on the Persona tab. Choose... "
+            .. "opens a searchable list of every track; Play previews it. Others can play it from your profile, "
+            .. "in RP Forge or Total RP 3.",
+        action = function() return "Open the Persona tab", function() UI.OpenProfile("persona") end end },
+    { id = "traits", version = "0.2.6", title = "Traits",
+        body = "Up to ten traits on the Traits tab, such as Brave or Cautious: your own or from a list of common "
+            .. "pairs. They show as dots, like a tabletop character sheet: click a dot towards the side that fits "
+            .. "your character.",
+        action = function() return "Open the Traits tab", function() UI.OpenProfile("traits") end end },
+    { id = "persona", version = "0.2.6", title = "Icon, name colour and first impressions",
+        body = "On the Persona tab: a profile icon from the game's icons (search by name), a colour for your "
+            .. "roleplay name (with your class colours to pick from), and up to five first impressions: what "
+            .. "people notice about your character.\n\n"
+            .. "Home shows your first impressions under your banner, and Total RP 3 users see them too.",
+        action = function() return "Open the Persona tab", function() UI.OpenProfile("persona") end end },
+    { id = "trp3-choice", version = "0.2.5", title = "Total RP 3: keep it or move over",
+        body = "If you have Total RP 3, RP Forge asks once what you'd like: keep Total RP 3 for your profile (Home "
+            .. "then shows it), or move your profiles into RP Forge. Moving copies them all and turns Total RP 3 "
+            .. "off; its saved data is kept.\n\n"
+            .. "Settings > General shows your choice, with Choose again.",
+        action = function() return "Open Settings", function() UI.OpenSettings("general") end end },
+    { id = "sharing", version = "0.2.4", title = "Profiles shared with other RP addons",
+        body = "Players using Total RP 3, MyRolePlay or XRP see your RP Forge profile, and you see theirs.\n\n"
+            .. "Player tooltips show their roleplay name, full title, status (In character, Looking for RP, Out "
+            .. "of character) and what they're doing.",
+        action = nil },
+    { id = "home-banner", version = "0.2.1", title = "Your banner on Home",
+        body = "Home opens with your character's banner: portrait, roleplay name, full title, race, class and "
+            .. "guild, over a picture from the game. Change background picks another.\n\n"
+            .. "Under it: your status (In character, Looking for RP, Out of character) and what you're doing "
+            .. "right now. Click either to change it.",
+        action = function() return "Open Home", function() UI.OpenWindow("home") end end },
+    { id = "profiles", version = "0.2.0", title = "Your roleplay profile",
+        body = "Write your character's profile: names and titles, nickname, pronouns, race, class, age, height, "
+            .. "eyes, birthplace, home and house; your status, what you're doing and an OOC note; appearance and "
+            .. "history. Everything saves as you type.\n\n"
+            .. "Make as many profiles as you like, and copy, rename or delete them. All your characters can use "
+            .. "them, and each remembers its own.",
+        action = function() return "Open your profile", function() UI.OpenProfile() end end },
+    { id = "bug-reports", version = "0.1.3", title = "Bug reports",
+        body = "/rpf bug (or Report a bug on the About page) opens everything a bug report needs: versions, "
+            .. "settings, other addons and recent errors. Copy it into the bug report form on GitHub.\n\n"
+            .. "When something goes wrong, RP Forge says so once in chat.",
+        action = function() return "Open a bug report", function() if RPF.OpenBugReport then RPF.OpenBugReport() end end end },
+    { id = "minimap-button", version = "0.1.2", title = "Minimap button",
+        body = "The anvil by your minimap opens RP Forge; right-click it for Settings. Drag it around the "
+            .. "minimap, or hide it with /rpf minimap.",
+        action = nil },
+    { id = "window-and-themes", version = "0.1.2", title = "The RP Forge window and themes",
+        body = "/rpf opens the RP Forge window, with a side menu for its pages. Drag it by the title bar; Escape "
+            .. "closes it, and /rpf reset brings it back to the middle.\n\n"
+            .. "Three looks: Parchment (warm paper and ink), Forge (charcoal and embers) and Arcane (slate blue "
+            .. "and teal), in Settings > Appearance.",
+        action = function() return "Choose a theme", function() UI.OpenSettings("appearance") end end },
+    { id = "who-and-updates", version = "0.1.1", title = "Who's around, and updates",
+        body = "/rpf who (or Who's around? on Home) lists the RP Forge users near you, in your guild and group, "
+            .. "and their versions.\n\n"
+            .. "When someone has a newer RP Forge, you're told once, so you know to update.",
+        action = function() return "Who's around?", function() if SlashCmdList and SlashCmdList.RPFORGE then SlashCmdList.RPFORGE("who") end end end },
 }
 
 -- Versions ---------------------------------------------------------------------------------------------
@@ -364,11 +476,13 @@ function WhatsNew.Show(since)
     Fill(since, since ~= nil)
     if #shown == 0 then Fill(nil, false) end
     panel.heading:SetText("RP Forge " .. RPF.VERSION)
-    if since then
-        local count = #shown
+    local count = #shown
+    if since == "0" then
+        panel.sub:SetText("Everything RP Forge can do, newest first: " .. count .. " things to look at.")
+    elseif since then
         panel.sub:SetText("Since you last played (" .. since .. "): " .. count .. (count == 1 and " new thing" or " new things") .. ".")
     else
-        panel.sub:SetText("What's been added lately. Items with a dot are new to you.")
+        panel.sub:SetText("Everything RP Forge can do, newest first. Items with a dot are new to you.")
     end
     -- Start on the first one you haven't read.
     local first = 1
@@ -396,10 +510,17 @@ RPF.Listen("UPDATED", function(previous)
 end)
 
 -- The version you started from: items up to it are never "new". A fresh install starts at its own
--- version (nothing pops up); someone updating starts at the version they came from. (UPDATED comes just
--- before DATA_READY.)
+-- version (nothing pops up). The first update that has What's new starts at the beginning ("0"), so the
+-- whole list is new. Each later update starts at the version you came from, so what you didn't open from
+-- before stops counting as new. (UPDATED comes just before DATA_READY.)
+local BEGINNING = "0"
 RPF.Listen("DATA_READY", function()
-    if not RPF.db.whatsNewSince then RPF.db.whatsNewSince = pendingSince or RPF.VERSION end
+    if not RPF.db.whatsNewSince then
+        if pendingSince then pendingSince = BEGINNING end
+        RPF.db.whatsNewSince = pendingSince or RPF.VERSION
+    elseif pendingSince then
+        RPF.db.whatsNewSince = pendingSince
+    end
 end)
 
 local waitingForCombat = false
