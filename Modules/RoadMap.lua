@@ -20,7 +20,7 @@ local MAX_POINTS = 600  -- the path is thinned to at most this many points
 
 local PIN_COLOURS = {
     person = "accent", quest = "good", group = "good", death = "bad", level = "warn", item = "warn",
-    zone = "text", place = "text", dungeon = "accent", stay = "accent", flight = "text", gear = "warn",
+    zone = "text", place = "text", dungeon = "accent", stay = "accent", flight = "text", gear = "warn", note = "accent",
 }
 
 -- The map's name: "Elwynn Forest".
@@ -102,22 +102,29 @@ function RoadMap.Areas(mapID)
 end
 
 -- The maps a day touched, most used first: { { map, count } }.
+-- A map counts when something happened on it, or you walked there a while (a minute of path): a flight
+-- crossing a corner of a zone (path noted before 0.4.30) doesn't make it a map of the day.
+local MIN_PATH_POINTS = 12
 function RoadMap.MapsOf(trail, events)
-    local count, list = {}, {}
+    local count, points, pins, list = {}, {}, {}, {}
     local Zone = RPF.Road.ZoneOf
     for _, p in ipairs(trail or {}) do
         local zone = Zone(p[2])
         count[zone] = (count[zone] or 0) + 1
+        points[zone] = (points[zone] or 0) + 1
     end
     for _, e in ipairs(events or {}) do
         if e.map and e.x then
             local zone = Zone(e.map)
             count[zone] = (count[zone] or 0) + 3
+            pins[zone] = (pins[zone] or 0) + 1
         end
     end
     for map, n in pairs(count) do
         -- (Points noted on a continent's map, before 0.4.21, are left out.)
-        if RPF.Road.IsZoneMap(map) then list[#list + 1] = { map = map, count = n } end
+        if RPF.Road.IsZoneMap(map) and ((pins[map] or 0) > 0 or (points[map] or 0) >= MIN_PATH_POINTS) then
+            list[#list + 1] = { map = map, count = n }
+        end
     end
     table.sort(list, function(a, b) return a.count > b.count end)
     return list
@@ -386,9 +393,26 @@ end
 RoadMap.MAX_ZOOM = 10
 
 -- The large map: a window over the game with the same map, bigger. Drag to move around, mouse wheel to
--- zoom, Escape or X to close.
+-- zoom, Escape or X to close. opts (optional):
+--   onPick(map, x, y)  pick a spot: a click (not a drag) on the map calls it and closes the window
+--   dayKey             a road day: right-click a spot to add an event there (RoadEditor.lua)
 local large
-function RoadMap.OpenLarge(mapID, trail, events, view, title)
+local HINT = "Drag to move around, mouse wheel to zoom."
+
+-- Where the cursor is on the map now, as x and y from 0 to 1, or nil when it's off the map.
+local function CursorOnMap(snap)
+    if not snap.fullW or not snap.holder:GetLeft() then return nil end
+    local cx, cy = GetCursorPosition()
+    local scale = snap.holder:GetEffectiveScale()
+    cx, cy = cx / scale, cy / scale
+    local x = (cx - snap.holder:GetLeft()) / snap.fullW
+    local y = (snap.holder:GetTop() - cy) / snap.fullH
+    if x < 0 or x > 1 or y < 0 or y > 1 then return nil end
+    return math.floor(x * 1000 + 0.5) / 1000, math.floor(y * 1000 + 0.5) / 1000
+end
+RoadMap.CursorOnMap = CursorOnMap
+
+function RoadMap.OpenLarge(mapID, trail, events, view, title, opts)
     if not large then
         large = CreateFrame("Frame", "RPForgeRoadMap", UIParent, UI.BACKDROP_TEMPLATE)
         large:SetSize(940, 680)
@@ -400,23 +424,39 @@ function RoadMap.OpenLarge(mapID, trail, events, view, title)
         tinsert(UISpecialFrames, "RPForgeRoadMap")
         large.title = UI.Text(large, "", 15, "accent")
         large.title:SetPoint("TOPLEFT", 16, -12)
-        local hint = UI.Text(large, "Drag to move around, mouse wheel to zoom.", 10, "muted")
-        hint:SetPoint("LEFT", large.title, "RIGHT", 14, 0)
+        large.hint = UI.Text(large, HINT, 10, "muted")
+        large.hint:SetPoint("LEFT", large.title, "RIGHT", 14, 0)
         large.close = UI.Button(large, "X", 26, 24)
         large.close:SetPoint("TOPRIGHT", -10, -8)
         large.close:SetScript("OnClick", function() large:Hide() end)
         large.snap = RoadMap.New(large)
         large.snap:SetPoint("TOP", 0, -40)
         local snap = large.snap
-        snap.dragFrom = false
+        snap.dragFrom, snap.moved = false, 0
         snap:EnableMouse(true)
         snap:EnableMouseWheel(true)
         snap:SetScript("OnMouseDown", function(self, button)
             if button ~= "LeftButton" then return end
             local x, y = GetCursorPosition()
-            self.dragFrom = { x, y }
+            self.dragFrom, self.moved = { x, y }, 0
         end)
-        snap:SetScript("OnMouseUp", function(self) self.dragFrom = false end)
+        snap:SetScript("OnMouseUp", function(self, button)
+            local wasClick = self.moved < 5
+            self.dragFrom = false
+            local map = self.args and self.args[1]
+            if button == "LeftButton" and wasClick and large.onPick and map then
+                local x, y = CursorOnMap(self)
+                if x then
+                    local pick = large.onPick
+                    large.onPick = nil
+                    large:Hide()
+                    RPF.SafeCall("map pick", pick, map, x, y)
+                end
+            elseif button == "RightButton" and large.dayKey and map and RPF.RoadEditor then
+                local x, y = CursorOnMap(self)
+                if x then RPF.RoadEditor.Open(nil, large.dayKey, { map = map, x = x, y = y }) end
+            end
+        end)
         snap:SetScript("OnHide", function(self) self.dragFrom = false end)
         snap:SetScript("OnUpdate", function(self)
             if not self.dragFrom then return end
@@ -424,13 +464,20 @@ function RoadMap.OpenLarge(mapID, trail, events, view, title)
             local scale = self:GetEffectiveScale()
             local dx, dy = (x - self.dragFrom[1]) / scale, (y - self.dragFrom[2]) / scale
             if dx ~= 0 or dy ~= 0 then
+                self.moved = self.moved + math.abs(dx) + math.abs(dy)
                 self:Pan(dx, dy)
                 self.dragFrom = { x, y }
             end
         end)
         snap:SetScript("OnMouseWheel", function(self, delta) self:ZoomBy(delta > 0 and 1.25 or 0.8) end)
+        large:SetScript("OnHide", function() large.onPick = nil end)
     end
+    opts = opts or {}
+    large.onPick = opts.onPick
+    large.dayKey = opts.dayKey
     large.title:SetText(title or RoadMap.Name(mapID) or "")
+    large.hint:SetText(opts.onPick and "Click where it happened. Drag to move around, mouse wheel to zoom."
+        or (opts.dayKey and (HINT .. " Right-click a spot to add an event there.")) or HINT)
     large:Show()
     large:Raise()
     large.snap:Draw(mapID, trail, events, 920, 630, false, view)
@@ -438,13 +485,15 @@ function RoadMap.OpenLarge(mapID, trail, events, view, title)
 end
 
 -- Make a snapshot open the large map when clicked: the whole zone, to zoom in from with the mouse wheel.
-function RoadMap.ClickToEnlarge(snap, title)
+-- dayKey (optional, a function): the road day it shows, so a right-click there can add an event.
+function RoadMap.ClickToEnlarge(snap, title, dayKey)
     snap:EnableMouse(true)
     snap:SetScript("OnMouseUp", function(self, button)
         if button ~= "LeftButton" or not self.args then return end
         local a = self.args
         local v = self.view
-        RoadMap.OpenLarge(a[1], a[2], a[3], nil, type(title) == "function" and title() or title)
+        RoadMap.OpenLarge(a[1], a[2], a[3], nil, type(title) == "function" and title() or title,
+            { dayKey = dayKey and dayKey() or nil })
     end)
     snap:SetScript("OnEnter", function(self)
         GameTooltip:SetOwner(self, "ANCHOR_TOP")

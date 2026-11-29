@@ -96,19 +96,24 @@ end
 -- What you did: tasks, levels, falls, finds, gear.
 local function DeedSentences(events)
     local deeds = {}
-    local took, done, left, deaths, level, finds, gear = 0, 0, 0, 0, nil, {}, {}
+    local took, done, left, deaths, level, finds, gear, notes = 0, 0, 0, 0, nil, {}, {}, {}
     for _, e in ipairs(events) do
         if e.kind == "quest" then
             if e.how == "done" then done = done + 1 elseif e.how == "left" then left = left + 1 else took = took + 1 end
         elseif e.kind == "death" then deaths = deaths + 1
         elseif e.kind == "level" then level = math.max(level or 0, e.level or 0)
         elseif e.kind == "item" then finds[#finds + 1] = e.link or e.name
-        elseif e.kind == "gear" then gear[#gear + 1] = e end
+        elseif e.kind == "gear" then gear[#gear + 1] = e
+        elseif e.kind == "note" and e.text then notes[#notes + 1] = e.text end
     end
     local quests = {}
     if took > 0 then quests[#quests + 1] = "took on " .. (took == 1 and "a task" or (Number(took) .. " tasks")) end
     if done > 0 then quests[#quests + 1] = "saw " .. (done == 1 and "one" or Number(done)) .. " through" end
     if left > 0 then quests[#quests + 1] = "laid " .. (left == 1 and "one" or Number(left)) .. " aside" end
+    -- Your own events, in your own words.
+    for _, text in ipairs(notes) do
+        deeds[#deeds + 1] = text:find("[%.!%?]$") and text or (text .. ".")
+    end
     if #quests > 0 then deeds[#deeds + 1] = "I " .. List(quests) .. "." end
     if level then deeds[#deeds + 1] = "I grew stronger, and reached level " .. level .. "." end
     if deaths > 0 then deeds[#deeds + 1] = "I fell " .. Times(deaths, "once") .. ", and rose again." end
@@ -444,7 +449,7 @@ local function Build()
     R.photos, R.captions = {}, {}
     for i = 1, STAYS_SHOWN do
         local photo = Photo(R, 240, 160)
-        RPF.RoadMap.ClickToEnlarge(photo.snap, function() return photo.title end)
+        RPF.RoadMap.ClickToEnlarge(photo.snap, function() return photo.title end, function() return shownDay end)
         photo:SetPoint("TOPLEFT", 34, -92 - (i - 1) * 186)
         local cap = CreateFrame("Frame", nil, R)
         cap:SetPoint("TOPLEFT", photo, "TOPRIGHT", 14, -2)
@@ -581,8 +586,19 @@ local function RenderLeft()
             row = { time = Text(L.happenedBody, "", 10, "muted"), text = Text(L.happenedBody, "", 12, "text") }
             row.text:SetJustifyH("LEFT")
             row.text:SetWordWrap(true)
+            -- Click a line to change or remove it.
+            row.button = CreateFrame("Button", nil, L.happenedBody)
+            row.button:SetPoint("TOPLEFT", row.time, "TOPLEFT", 0, 2)
+            row.button:SetPoint("BOTTOMRIGHT", row.text, "BOTTOMRIGHT", 0, -2)
+            row.button:SetScript("OnEnter", function() Paint(row.text, "accent") end)
+            row.button:SetScript("OnLeave", function() Paint(row.text, "text") end)
+            row.button:SetScript("OnClick", function(self)
+                if self.event and RPF.RoadEditor then RPF.RoadEditor.Open(self.event, shownDay) end
+            end)
             L.happenedRows[i] = row
         end
+        row.button.event = event
+        row.button:Show()
         local where = event.where ~= lastWhere and event.where or nil
         lastWhere = event.where
         row.time:SetText(date("%H:%M", event.at or 0))
@@ -599,6 +615,7 @@ local function RenderLeft()
     for i = #events + 1, #L.happenedRows do
         L.happenedRows[i].time:Hide()
         L.happenedRows[i].text:Hide()
+        L.happenedRows[i].button:Hide()
     end
     L.happenedBody:SetWidth(width)
     L.happenedBody:SetHeight(h + 6)

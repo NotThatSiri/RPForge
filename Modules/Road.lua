@@ -13,6 +13,9 @@
 --   person    wrote someone into your Journal (how = "added"), or ran into someone in it ("met")
 --   flight    took a flight (from, to)
 --   gear      put on a piece of gear you hadn't worn before (new, old: item links)
+--   note      an event you wrote yourself (text)
+-- Any event can be edited (RoadEditor.lua): text replaces how it reads; at, where and map/x/y move it;
+-- edited = true marks it. Events can be removed.
 --
 -- Each event also notes where on the map it happened (map = uiMapID, x and y from 0 to 1), and while you
 -- travel RP Forge notes your path, a point every few steps: road.trails["2026-11-29"] = { { t, map, x, y } }.
@@ -61,6 +64,10 @@ local function Store()
 end
 
 function Road.On() return RPF.db.settings.journalRoad ~= false end
+
+-- On a flight path now. Nothing about places is noted in the air: not the path, stays or discoveries
+-- (flying over a farm isn't coming upon it), only the flight itself.
+function Road.Flying() return UnitOnTaxi ~= nil and UnitOnTaxi("player") == true end
 
 -- Where you are on the map: uiMapID, x, y (x and y rounded, 0 to 1). nil inside places without a map
 -- position, or when the game hides it.
@@ -150,6 +157,7 @@ end
 -- In your character's voice, first person.
 
 function Road.Line(event)
+    if type(event.text) == "string" and event.text ~= "" then return event.text end
     local kind = event.kind
     if kind == "quest" then
         local title = event.title or "a task"
@@ -259,6 +267,15 @@ function Road.Days()
         day.events[#day.events + 1] = event
         day.at = math.max(day.at, event.at or 0)
     end
+    -- In time order; things from the same moment keep the order they happened in.
+    for _, day in ipairs(days) do
+        local order = {}
+        for i, e in ipairs(day.events) do order[e] = i end
+        table.sort(day.events, function(a, b)
+            if (a.at or 0) ~= (b.at or 0) then return (a.at or 0) < (b.at or 0) end
+            return order[a] < order[b]
+        end)
+    end
     table.sort(days, function(a, b) return a.at > b.at end)
     return days
 end
@@ -351,7 +368,7 @@ end
 -- First visits. The first time RP Forge runs for a character, where you stand doesn't count as new.
 local function CheckPlace()
     local road = Store()
-    if not road then return end
+    if not road or Road.Flying() then return end
     local dungeon = InDungeon()
     if dungeon then
         if road.lastDungeon ~= dungeon or time() - (road.lastDungeonAt or 0) > SAME_DUNGEON then
@@ -364,24 +381,74 @@ local function CheckPlace()
     local zone = GetRealZoneText and Plain(GetRealZoneText())
     local sub = GetSubZoneText and Plain(GetSubZoneText())
     if type(zone) ~= "string" or zone == "" then return end
-    local seeding = not road.seeded
-    if not road.visited[zone] then
-        road.visited[zone] = true
-        if not seeding then Road.Record("zone", { name = zone, where = zone }) end
-    end
-    if type(sub) == "string" and sub ~= "" and sub ~= zone then
-        local key = sub .. ", " .. zone
-        if not road.visited[key] then
-            road.visited[key] = true
-            if not seeding then Road.Record("place", { name = sub, where = key }) end
-        end
-    end
+    -- (New places come from the game's "Discovered ..." message, below; this only follows where you are.)
+    road.visited[zone] = true
     road.seeded = true
     if type(sub) == "string" and sub ~= "" and sub ~= zone then Road.Visit(sub, zone) else Road.Visit(zone, zone) end
 end
 Road.CheckPlace = CheckPlace
 
 RPF.OnEvent("PLAYER_ENTERING_WORLD", function() C_Timer.After(2, CheckPlace) end)
+
+-- Discoveries --------------------------------------------------------------------------------------------------
+-- The game says "Discovered Goldshire" (with experience, below the top level) the first time a character
+-- ever reaches a place, also before RP Forge was installed. That's the only "first time" RP Forge
+-- trusts: a level 37 walking back into Elwynn Forest discovers nothing, so nothing is written.
+
+local discoverPatterns
+local function DiscoverPatterns()
+    if discoverPatterns then return discoverPatterns end
+    discoverPatterns = {}
+    for _, key in ipairs({ "ERR_ZONE_EXPLORED_XP", "ERR_ZONE_EXPLORED" }) do
+        local format = _G[key]
+        if type(format) == "string" and format ~= "" then
+            local pattern = format:gsub("([%(%)%.%+%-%*%?%[%]%^%$])", "%%%1"):gsub("%%s", "(.+)"):gsub("%%d", "%%d+")
+            discoverPatterns[#discoverPatterns + 1] = "^" .. pattern .. "$"
+        end
+    end
+    if #discoverPatterns == 0 then discoverPatterns = { "^Discovered (.+): %d+ experience gained$", "^Discovered (.+)$" } end
+    return discoverPatterns
+end
+
+-- The zone you're in, from its map (never a building's name): its name, and how many of its areas you've
+-- explored (the game's count). nil when the map isn't a zone's (a continent's, as on flights).
+local function ZoneNow()
+    if not (C_Map and C_Map.GetBestMapForUnit and C_Map.GetMapInfo and C_MapExplorationInfo
+        and C_MapExplorationInfo.GetExploredMapTextures) then return nil end
+    local ok, map = pcall(C_Map.GetBestMapForUnit, "player")
+    map = ok and Plain(map) or nil
+    if not map then return nil end
+    local zone = Road.ZoneOf(map)
+    local okInfo, info = pcall(C_Map.GetMapInfo, zone)
+    if not okInfo or not info or info.mapType ~= ZONE or type(info.name) ~= "string" then return nil end
+    local okAreas, areas = pcall(C_MapExplorationInfo.GetExploredMapTextures, zone)
+    if not okAreas or type(areas) ~= "table" then return nil end
+    local n = 0
+    for _, area in ipairs(areas) do if not area.isShownByMouseOver then n = n + 1 end end
+    return info.name, n
+end
+
+-- A "Discovered ..." message: the place, and the zone too when it's the first place you found there.
+function Road.Discovered(message)
+    message = Plain(message)
+    if type(message) ~= "string" then return end
+    local name
+    for _, pattern in ipairs(DiscoverPatterns()) do
+        name = message:match(pattern)
+        if name then break end
+    end
+    if not name or Road.Flying() then return end
+    local mapZone, explored = ZoneNow()
+    local zone = mapZone or (GetRealZoneText and Plain(GetRealZoneText()))
+    if type(zone) ~= "string" or zone == "" then zone = name end
+    -- The first place you find in a zone: the zone is new too.
+    if mapZone and explored <= 1 then
+        Road.Record("zone", { name = mapZone, where = mapZone })
+    end
+    if name ~= zone then Road.Record("place", { name = name, where = name .. ", " .. zone }) end
+end
+
+RPF.OnEvent("UI_INFO_MESSAGE", function(_, message) Road.Discovered(message) end)
 RPF.OnEvent("ZONE_CHANGED_NEW_AREA", CheckPlace)
 RPF.OnEvent("ZONE_CHANGED", CheckPlace)
 RPF.OnEvent("ZONE_CHANGED_INDOORS", CheckPlace)
@@ -420,7 +487,15 @@ function Road.Loot(text)
     text = Plain(text)
     if type(text) ~= "string" or not IsMine(text) then return end
     local link = text:match("|c%x+|Hitem:.-|h.-|h|r") or text:match("|Hitem:.-|h.-|h")
-    if not link or Quality(link) < NOTABLE_QUALITY then return end
+    if not link then return end
+    -- Remember that you got it (for new gear: only what you got is new).
+    local road = Store()
+    local id = tonumber(link:match("item:(%d+)"))
+    if road and id then
+        road.acquired = road.acquired or {}
+        road.acquired[id] = time()
+    end
+    if Quality(link) < NOTABLE_QUALITY then return end
     local count = tonumber(text:match("|h|r?x(%d+)") or text:match("x(%d+)%.?%s*$"))
     Road.Record("item", { link = link, name = link:match("|h%[(.-)%]|h"), count = count })
 end
@@ -558,7 +633,7 @@ end
 
 function Road.SampleTrail()
     local road = Store()
-    if not road or not Road.On() then return end
+    if not road or not Road.On() or Road.Flying() then return end
     if IsInInstance then
         local inside = IsInInstance()
         if inside then return end
@@ -640,6 +715,8 @@ function Road.Tick()
         current = nil
         Road.Visit(place, zone)
     end
+    -- In the air: the stay before ends at take-off (a new one starts after landing).
+    if Road.Flying() then current = nil end
     if current then
         current.last = now
         if not current.x then current.map, current.x, current.y = Road.Position() end
@@ -816,6 +893,16 @@ RPF.OnEvent("PLAYER_ENTERING_WORLD", function()
     end)
 end)
 
+-- What you got long ago is forgotten (a month), so the list stays small.
+RPF.Listen("DATA_READY", function()
+    local road = Store()
+    if not road or not road.acquired then return end
+    local oldest = time() - 30 * 86400
+    for id, at in pairs(road.acquired) do
+        if at < oldest then road.acquired[id] = nil end
+    end
+end)
+
 RPF.OnEvent("PLAYER_EQUIPMENT_CHANGED", function(slot)
     local road = Store()
     slot = tonumber(Plain(slot))
@@ -830,5 +917,61 @@ RPF.OnEvent("PLAYER_EQUIPMENT_CHANGED", function(slot)
     local oldId = ItemId(old)
     if oldId then road.gearSeen[oldId] = true end
     if seen or Quality(link) < GEAR_QUALITY then return end
+    -- Only gear you got since RP Forge has been there: an old helm from your bags isn't new.
+    if not (road.acquired and road.acquired[id]) then return end
     Road.Record("gear", { new = link, old = old })
 end)
+
+-- Editing your road -----------------------------------------------------------------------------------------------
+
+local function Changed(event) RPF.Send("ROAD_CHANGED", event) end
+
+-- Where an event is in the list, or nil.
+function Road.IndexOf(event)
+    for i, e in ipairs(Road.Events()) do
+        if e == event then return i end
+    end
+    return nil
+end
+
+-- Put an event in the list by its time (the list is in the order things happened).
+local function Insert(event)
+    local events = Road.Events()
+    local at = event.at or 0
+    local i = #events
+    while i > 0 and (events[i].at or 0) > at do i = i - 1 end
+    table.insert(events, i + 1, event)
+end
+
+-- An event of your own: { at, text, where, map, x, y }.
+function Road.AddNote(fields)
+    local road = Store()
+    if not road then return nil end
+    local event = { kind = "note", custom = true, at = fields.at or time(), text = fields.text, where = fields.where,
+        map = fields.map, x = fields.x, y = fields.y }
+    Insert(event)
+    Changed(event)
+    return event
+end
+
+-- Change an event: any of at, text, where, map, x, y. (A changed time moves it in the list.)
+function Road.Update(event, fields)
+    local index = Road.IndexOf(event)
+    if not index then return end
+    for key, value in pairs(fields) do
+        if value == false then event[key] = nil else event[key] = value end
+    end
+    event.edited = true
+    if fields.at then
+        table.remove(Road.Events(), index)
+        Insert(event)
+    end
+    Changed(event)
+end
+
+function Road.Remove(event)
+    local index = Road.IndexOf(event)
+    if not index then return end
+    table.remove(Road.Events(), index)
+    Changed(event)
+end

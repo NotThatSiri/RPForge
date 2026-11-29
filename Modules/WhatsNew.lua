@@ -22,6 +22,15 @@ local function Chat() return RPF.GetModule("RPChat") end
 -- Newest first. id: stays the same forever (it remembers that you read it). action(): returns the button's
 -- label and what it does, or nil for no button.
 WhatsNew.NOTES = {
+    { id = "road-editor", version = "0.4.29", title = "Edit your road",
+        body = "Your road is yours to tell. Click anything on it, in the Diary's road list or the book's What "
+            .. "happened, to change what it says, when, where, or its dot on the map, or to remove it.\n\n"
+            .. "Add events of your own with \"+ Add an event\" on a road day: \"Lit a candle for Bram at the "
+            .. "chapel.\" Place them on the map with a click, or right-click a spot on a road day's large map to "
+            .. "add one right there. The book tells them in your own words.\n\n"
+            .. "Your road also guesses less: places count as new only when the game says you discovered them, "
+            .. "and gear only when you got it since RP Forge was there.",
+        action = function() return "Open your Diary", function() UI.OpenWindow("diary") end end },
     { id = "home-journal", version = "0.4.24", title = "Your Journal on Home",
         body = "Home now has three Journal cards under the RP Forge card: the people from your Journal you saw "
             .. "this week (click one to see what you've done together), today's Diary with a button to write, "
