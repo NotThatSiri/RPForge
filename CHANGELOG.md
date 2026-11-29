@@ -2,6 +2,29 @@
 
 All notable changes to RP Forge are listed here. Versions follow [Semantic Versioning](https://semver.org).
 
+## [0.4.0] - 2026-11-29
+
+The start of the Journal milestone: the people you meet and choose to remember.
+
+### Added
+- **Your Journal.** A new Journal section in the side menu. Its People page lists only the people you add,
+  most recently seen first, with their roleplay name, race, class, title and guild. Each of your
+  characters has its own Journal, kept only on your computer.
+- **Add to Journal and Inspect** in the game's right-click menus on players: in the world, portraits,
+  party and raid frames, names in chat, and the friends and guild lists. The RP chat's message menu has
+  them too, and a profile page has an Add to Journal (or Remove) button. /rpf add adds your target.
+- When you add someone, RP Forge notes what the game tells about them (class, race, level, guild) and
+  keeps it up to date whenever you see them, with when and where you last did.
+- **When they're nearby:** a small card pops up when someone in your Journal comes near (their nameplate,
+  pointing at them, targeting them) or joins your group, with when and where you last saw them. Click it
+  to open their profile. At most once every half hour for each person, never in the first seconds after
+  logging in, and it can be turned off at the top of the People page.
+
+### Changed
+- The People page no longer lists everyone RP Forge has heard: only the people you add. RP Forge still
+  remembers the profiles it hears, so tooltips and Inspect work for anyone.
+- The RP chat message menu's "View profile" is now Inspect, with Add to Journal next to it.
+
 ## [0.3.41] - 2026-11-28
 
 ### Fixed

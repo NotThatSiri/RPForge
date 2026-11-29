@@ -22,6 +22,20 @@ local function Chat() return RPF.GetModule("RPChat") end
 -- Newest first. id: stays the same forever (it remembers that you read it). action(): returns the button's
 -- label and what it does, or nil for no button.
 WhatsNew.NOTES = {
+    { id = "journal-people", version = "0.4.0", title = "Your Journal: people",
+        body = "The start of the Journal: the people you meet and want to remember. The People page now lists only "
+            .. "the people you add, so it's yours rather than everyone RP Forge has heard.\n\n"
+            .. "Right-click someone (in the world, their portrait, their name in chat, or a message in the RP chat) "
+            .. "and choose Add to Journal, or target them and type /rpf add. Inspect, in the same menus, opens "
+            .. "anyone's profile.\n\n"
+            .. "Each Journal is your character's own. More is coming: how you know them, what you did together, and "
+            .. "your own road.",
+        action = function() return "Open your Journal", function() UI.OpenWindow("people") end end },
+    { id = "journal-nearby", version = "0.4.0", title = "When they're nearby",
+        body = "When someone in your Journal comes near or joins your group, a small card pops up with when and "
+            .. "where you last saw them. Click it to open their profile.\n\n"
+            .. "At most once every half hour for each person. Turn it off at the top of the People page.",
+        action = function() return "Open your Journal", function() UI.OpenWindow("people") end end },
     { id = "ooc-brackets", version = "0.3.38", title = "OOC, *actions* and emotes",
         body = "Text in single brackets, (like this), now counts as out of character, as well as ((double)). "
             .. "So does a whole line that starts with OOC, such as \"OOC: brb\" or \"[OOC] lag\". The RP chat "
@@ -154,13 +168,11 @@ WhatsNew.NOTES = {
         body = "The Profile page in the side menu shows your own profile the way other players see it, with Edit "
             .. "profile and your profile switcher at the top.",
         action = function() return "Open your profile", function() UI.OpenWindow("myprofile") end end },
-    { id = "people", version = "0.2.10", title = "People and their profiles",
-        body = "The People page lists everyone whose roleplay profile RP Forge has heard, most recent first, with "
-            .. "their icon, name, title, race, class and status. Search by name, title or race, and click "
-            .. "someone to read their whole profile: details, first impressions, traits, appearance, history and "
-            .. "their theme tune.\n\n"
-            .. "It works for profiles from RP Forge, Total RP 3, MyRolePlay and XRP, and keeps them for later, "
-            .. "even when they're offline. /rpf view opens your target's profile.",
+    { id = "people", version = "0.2.10", title = "Reading profiles",
+        body = "Open anyone's roleplay profile: details, first impressions, traits, appearance, history and their "
+            .. "theme tune. It works for profiles from RP Forge, Total RP 3, MyRolePlay and XRP, and keeps them for "
+            .. "later, even when they're offline.\n\n"
+            .. "Right-click someone and choose Inspect, or target them and type /rpf view.",
         action = function() return "Open People", function() UI.OpenWindow("people") end end },
     { id = "theme-tune", version = "0.2.9", title = "Theme tune",
         body = "Pick a song from the game's music as your character's theme tune, on the Persona tab. Choose... "
@@ -258,7 +270,7 @@ function WhatsNew.UnreadCount()
 end
 
 -- Lines: the versions grouped by their first two numbers (0.3.38 is on the 0.3 line), each a milestone.
-local LINE_NAMES = { ["0.1"] = "Foundation", ["0.2"] = "Profile & Persona", ["0.3"] = "Chat & Session Log" }
+local LINE_NAMES = { ["0.1"] = "Foundation", ["0.2"] = "Profile & Persona", ["0.3"] = "Chat", ["0.4"] = "Journal" }
 local function Line(version) return tostring(version):match("^(%d+%.%d+)") or tostring(version) end
 WhatsNew.Line = Line
 
