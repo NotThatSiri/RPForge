@@ -22,6 +22,14 @@ local function Chat() return RPF.GetModule("RPChat") end
 -- Newest first. id: stays the same forever (it remembers that you read it). action(): returns the button's
 -- label and what it does, or nil for no button.
 WhatsNew.NOTES = {
+    { id = "together", version = "0.4.23", title = "Together",
+        body = "Everyone in your Journal now has a Together tab on their page, next to Profile and Journal.\n\n"
+            .. "At a glance: when and where you first met, when you last saw them, how many days you've spent "
+            .. "in a group and for how long. Below that, what you did together, day by day: time grouped, "
+            .. "places you stayed together, running into them, groups you joined, tasks you saw through and "
+            .. "dungeons you went into while they were with you, how much they spoke in the RP chat, and your "
+            .. "Diary entries about them (click one to open it).",
+        action = function() return "Open your Journal", function() UI.OpenWindow("people") end end },
     { id = "relationship-share", version = "0.4.22", title = "Share a relationship",
         body = "A relationship has two sides, and now the other player can write theirs. Click \"Send to them\" "
             .. "on a relationship: if they use RP Forge, they get what you wrote between your names, the type, "

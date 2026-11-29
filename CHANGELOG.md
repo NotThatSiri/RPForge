@@ -2,6 +2,21 @@
 
 All notable changes to RP Forge are listed here. Versions follow [Semantic Versioning](https://semver.org).
 
+## [0.4.23] - 2026-11-29
+
+Journal part 6: Together.
+
+### Added
+- **Together**, a third tab on the page of everyone in your Journal (Profile | Journal | Together):
+  - **At a glance:** first met (the day and where), last seen, days spent in a group together, and the
+    time together in all.
+  - **What we did together**, by day, newest first: time in a group together, places you stayed
+    together, running into them, writing them into your Journal, joining groups with them and parting
+    ways, tasks you saw through, dungeons you went into and levels you reached while they were with
+    you, how much they spoke in the RP chat, and your Diary entries about them (click one to open it).
+  - It's worked out from what RP Forge already notes, so nothing new is saved. The RP chat part
+    covers what the chat log still has (its last 1000 messages).
+
 ## [0.4.22] - 2026-11-29
 
 Finishes Journal part 3: sharing relationships between RP Forge users.

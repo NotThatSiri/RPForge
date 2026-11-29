@@ -218,7 +218,7 @@ end
 
 local viewer -- the "person" page's viewer
 local viewing -- whose profile is shown (an MSP name such as "Kiri Stormcrest")
-local tab = "profile" -- "profile" (their roleplay profile) or "journal" (what you know about them)
+local tab = "profile" -- "profile" (their roleplay profile), "journal" (what you know) or "together"
 local Journal = RPF.Journal
 
 -- The Journal side of someone's page: how you know them, connections, notes, tags, alts. Only for
@@ -353,7 +353,9 @@ local function ShowTab()
     viewer.tabs:SetValue(tab)
     viewer.scroll:SetShown(tab == "profile")
     viewer.pane:SetShown(tab == "journal")
+    viewer.together:SetShown(tab == "together")
     if tab == "journal" then RenderJournalPane() end
+    if tab == "together" then RPF.Together.Show(viewer.together, viewing) end
 end
 
 local function RenderProfile()
@@ -404,7 +406,7 @@ UI.RegisterPage({
             return v.journal
         end)
         -- Profile | Journal, for people in your Journal.
-        viewer.tabs = UI.Segmented(frame, { { "profile", "Profile" }, { "journal", "Journal" } }, 90, function(key)
+        viewer.tabs = UI.Segmented(frame, { { "profile", "Profile" }, { "journal", "Journal" }, { "together", "Together" } }, 80, function(key)
             tab = key
             ShowTab()
         end)
@@ -416,9 +418,10 @@ UI.RegisterPage({
         UI.Tooltip(viewer.relation, "Relationship", "What your characters are to each other, the opinions they show and "
             .. "really hold, and its story. Opens on the Relationships page.")
         -- The "last seen" line stops before the buttons.
-        viewer.seen:SetPoint("TOPRIGHT", frame, "TOPRIGHT", -354, -92)
+        viewer.seen:SetPoint("TOPRIGHT", frame, "TOPRIGHT", -414, -92)
         viewer.seen:SetWordWrap(false)
         BuildJournalPane(frame)
+        viewer.together = RPF.Together.BuildPane(frame)
     end,
     onShow = function()
         Journal.RequestGuild()
@@ -684,3 +687,8 @@ RPF.Listen("JOURNAL_CHANGED", RefreshPeople)
 RPF.Listen("DIARY_CHANGED", function()
     if viewer and viewer.pane and viewer.pane:IsVisible() then RenderJournalPane() end
 end)
+local function RefreshTogether()
+    if viewer and viewer.together and viewer.together:IsVisible() and viewing then RPF.Together.Show(viewer.together, viewing) end
+end
+RPF.Listen("ROAD_CHANGED", RefreshTogether)
+RPF.Listen("DIARY_CHANGED", RefreshTogether)
