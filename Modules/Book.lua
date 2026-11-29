@@ -5,30 +5,17 @@
 -- the map for each place you stayed, with when, how long and who was with you. Click a snapshot to open it
 -- large.
 --
--- Our own design: the pages are the game's parchment art, the headings the game's book font, and the
--- cover, page shading, photo frames and tape are drawn in code. No image files of our own.
+-- It uses RP Forge's own look (the window theme's colours, panels and text), like every other window.
 local _, RPF = ...
 local UI = RPF.UI
 
 local Book = {}
 RPF.Book = Book
 
--- Ink on parchment: fixed colours, whatever the window theme.
-local INK = { 0.22, 0.14, 0.07 }
-local FADED = { 0.46, 0.36, 0.24 }
-local RED = { 0.56, 0.13, 0.08 }
-local PAPER = { 0.92, 0.86, 0.72 }
-local COVER = { 0.20, 0.12, 0.07 }
-local TITLE_FONT = "Fonts\\MORPHEUS.TTF"
-
 local WIDTH, HEIGHT = 1040, 690
 local PAGE_W = (WIDTH - 36) / 2
 local DAYS_SHOWN = 7
 local STAYS_SHOWN = 3
-local PAPER_TEXTURES = {
-    "Interface\\AdventureMap\\AdventureMapParchmentTile",
-    "Interface\\QuestFrame\\QuestBG",
-}
 
 local book
 local shownDay       -- the day key shown
@@ -172,106 +159,24 @@ end
 
 -- Drawing helpers ----------------------------------------------------------------------------------------------
 
-local function Ink(parent, text, size, colour, font, justify)
-    local fs = parent:CreateFontString(nil, "OVERLAY")
-    fs:SetFont(font or UI.FONT, size or 12, "")
-    local c = colour or INK
-    fs:SetTextColor(c[1], c[2], c[3], 1)
-    fs:SetJustifyH(justify or "LEFT")
-    fs:SetText(text or "")
-    return fs
+local function Link(parent, text, width, onClick)
+    local b = CreateFrame("Button", nil, parent)
+    b:SetSize(width or 90, 18)
+    b.label = UI.Text(b, text, 11, "muted")
+    b.label:SetPoint("LEFT")
+    b:SetScript("OnClick", onClick)
+    b:SetScript("OnEnter", function(self) UI.SetTextColor(self.label, "accent") end)
+    b:SetScript("OnLeave", function(self) UI.SetTextColor(self.label, "muted") end)
+    return b
 end
 
-local function Solid(parent, layer, colour, alpha)
-    local t = parent:CreateTexture(nil, layer or "BACKGROUND")
-    t:SetTexture(UI.WHITE)
-    t:SetVertexColor(colour[1], colour[2], colour[3], alpha or 1)
-    return t
-end
-
--- A shadow fading from one edge: side "LEFT", "RIGHT", "TOP" or "BOTTOM".
-local function Shade(parent, side, size, alpha)
-    local t = parent:CreateTexture(nil, "BORDER")
-    t:SetTexture(UI.WHITE)
-    if side == "LEFT" or side == "RIGHT" then
-        t:SetPoint("TOP" .. side)
-        t:SetPoint("BOTTOM" .. side)
-        t:SetWidth(size)
-    else
-        t:SetPoint(side .. "LEFT")
-        t:SetPoint(side .. "RIGHT")
-        t:SetHeight(size)
-    end
-    local dark = { r = 0.25, g = 0.15, b = 0.05, a = alpha }
-    local clear = { r = 0.25, g = 0.15, b = 0.05, a = 0 }
-    if t.SetGradient and CreateColor then
-        -- Gradients run left to right, or bottom to top: dark at the edge the shadow comes from.
-        local from, to
-        if side == "LEFT" or side == "BOTTOM" then from, to = dark, clear else from, to = clear, dark end
-        local orientation = (side == "LEFT" or side == "RIGHT") and "HORIZONTAL" or "VERTICAL"
-        pcall(t.SetGradient, t, orientation, CreateColor(from.r, from.g, from.b, from.a), CreateColor(to.r, to.g, to.b, to.a))
-    else
-        t:SetVertexColor(0.25, 0.15, 0.05, alpha / 2)
-    end
-    return t
-end
-
-local function Page(parent, left)
-    local page = CreateFrame("Frame", nil, parent)
-    page:SetSize(PAGE_W, HEIGHT - 28)
-    local bg = page:CreateTexture(nil, "BACKGROUND")
-    bg:SetAllPoints()
-    local file
-    for _, path in ipairs(PAPER_TEXTURES) do
-        if UI.Backgrounds and UI.Backgrounds.Exists and UI.Backgrounds.Exists(path) then file = path break end
-    end
-    if file then
-        bg:SetTexture(file, "REPEAT", "REPEAT")
-        bg:SetHorizTile(true)
-        bg:SetVertTile(true)
-        bg:SetVertexColor(1, 0.97, 0.9, 1)
-    else
-        bg:SetTexture(UI.WHITE)
-        bg:SetVertexColor(PAPER[1], PAPER[2], PAPER[3], 1)
-    end
-    -- The fold in the middle is darker, the outer edges a little.
-    Shade(page, left and "RIGHT" or "LEFT", 46, 0.38)
-    Shade(page, left and "LEFT" or "RIGHT", 14, 0.18)
-    Shade(page, "TOP", 10, 0.15)
-    Shade(page, "BOTTOM", 10, 0.18)
-    return page
-end
-
--- A strip of tape: a pale, slightly see-through band, turned a little.
-local function Tape(parent, angle)
-    local t = parent:CreateTexture(nil, "OVERLAY", nil, 7)
-    t:SetTexture(UI.WHITE)
-    t:SetVertexColor(0.95, 0.91, 0.78, 0.75)
-    t:SetSize(52, 16)
-    if t.SetRotation then t:SetRotation(math.rad(angle)) end
-    return t
-end
-
--- A photo of the map: a pale frame with a soft shadow, tape on two corners.
+-- A snapshot of the map in a plain frame.
 local function Photo(parent, w, h)
-    local photo = CreateFrame("Frame", nil, parent, UI.BACKDROP_TEMPLATE)
-    photo:SetSize(w + 12, h + 12)
-    local shadow = Solid(photo, "BACKGROUND", { 0, 0, 0 }, 0.25)
-    shadow:SetPoint("TOPLEFT", 3, -3)
-    shadow:SetPoint("BOTTOMRIGHT", 3, -3)
-    local frame = Solid(photo, "BORDER", { 0.97, 0.94, 0.86 }, 1)
-    frame:SetAllPoints()
+    local photo = UI.Panel(parent, "panelAlt", "border")
+    photo:SetSize(w + 10, h + 10)
     photo.snap = RPF.RoadMap.New(photo)
-    photo.snap:SetPoint("TOPLEFT", 6, -6)
+    photo.snap:SetPoint("TOPLEFT", 5, -5)
     photo.w, photo.h = w, h
-    -- The tape lies over the map (and its pins), so it gets a layer of its own above them.
-    local over = CreateFrame("Frame", nil, photo)
-    over:SetAllPoints()
-    over:SetFrameLevel(photo.snap:GetFrameLevel() + 20)
-    local tapeLeft = Tape(over, 35)
-    tapeLeft:SetPoint("CENTER", photo, "TOPLEFT", 6, -4)
-    local tapeRight = Tape(over, -35)
-    tapeRight:SetPoint("CENTER", photo, "TOPRIGHT", -6, -4)
     return photo
 end
 
@@ -292,92 +197,74 @@ local function Build()
     book:SetScript("OnDragStart", function(self) self:StartMoving() end)
     book:SetScript("OnDragStop", function(self) self:StopMovingOrSizing() end)
     tinsert(UISpecialFrames, "RPForgeBook")
-    -- The cover: dark leather with a lighter stitched edge.
-    local cover = Solid(book, "BACKGROUND", COVER, 1)
-    cover:SetAllPoints()
-    local edge = CreateFrame("Frame", nil, book, UI.BACKDROP_TEMPLATE)
-    edge:SetPoint("TOPLEFT", 5, -5)
-    edge:SetPoint("BOTTOMRIGHT", -5, 5)
-    edge:SetBackdrop({ edgeFile = UI.WHITE, edgeSize = 1 })
-    edge:SetBackdropBorderColor(0.55, 0.40, 0.22, 0.8)
+    UI.Backdrop(book, "window", "border")
 
-    book.left = Page(book, true)
+    -- Two pages side by side, in the window's own colours.
+    book.left = UI.Panel(book, "panel", "border")
+    book.left:SetSize(PAGE_W, HEIGHT - 28)
     book.left:SetPoint("TOPLEFT", 14, -14)
-    book.right = Page(book, false)
+    book.right = UI.Panel(book, "panel", "border")
+    book.right:SetSize(PAGE_W, HEIGHT - 28)
     book.right:SetPoint("TOPRIGHT", -14, -14)
 
-    book.close = CreateFrame("Button", nil, book)
-    book.close:SetSize(22, 22)
-    book.close:SetPoint("TOPRIGHT", book.right, "TOPRIGHT", -10, -8)
-    book.close.label = Ink(book.close, "x", 16, FADED, TITLE_FONT, "CENTER")
-    book.close.label:SetPoint("CENTER")
+    book.close = UI.Button(book, "X", 26, 24)
+    book.close:SetPoint("TOPRIGHT", book.right, "TOPRIGHT", -10, -10)
     book.close:SetScript("OnClick", function() book:Hide() end)
-    book.close:SetScript("OnEnter", function(self) self.label:SetTextColor(RED[1], RED[2], RED[3]) end)
-    book.close:SetScript("OnLeave", function(self) self.label:SetTextColor(FADED[1], FADED[2], FADED[3]) end)
 
     -- Left page.
     local L = book.left
-    L.name = Ink(L, "", 28, INK, TITLE_FONT)
-    L.name:SetPoint("TOPLEFT", 34, -28)
-    L.name:SetPoint("RIGHT", -30, 0)
+    L.name = UI.Text(L, "", 22, "accent")
+    L.name:SetPoint("TOPLEFT", 28, -24)
+    L.name:SetPoint("RIGHT", -28, 0)
     L.name:SetWordWrap(false)
-    L.sub = Ink(L, "", 12, FADED)
-    L.sub:SetPoint("TOPLEFT", L.name, "BOTTOMLEFT", 2, -4)
-    local rule = Solid(L, "ARTWORK", INK, 0.25)
-    rule:SetHeight(1)
-    rule:SetPoint("TOPLEFT", 34, -84)
-    rule:SetPoint("TOPRIGHT", -40, -84)
+    L.sub = UI.Text(L, "", 12, "muted")
+    L.sub:SetPoint("TOPLEFT", L.name, "BOTTOMLEFT", 0, -6)
+    UI.Divider(L, -74, 28)
+    L.daysTitle = UI.Text(L, "DAYS", 10, "muted")
+    L.daysTitle:SetPoint("TOPLEFT", 28, -86)
 
     L.days = {}
     for i = 1, DAYS_SHOWN do
         local row = CreateFrame("Button", nil, L)
         row:SetHeight(20)
-        row:SetPoint("TOPLEFT", 34, -94 - (i - 1) * 21)
-        row:SetPoint("RIGHT", L, "RIGHT", -40, 0)
-        row.mark = Solid(row, "ARTWORK", RED, 1)
-        row.mark:SetSize(6, 6)
+        row:SetPoint("TOPLEFT", 28, -102 - (i - 1) * 21)
+        row:SetPoint("RIGHT", L, "RIGHT", -28, 0)
+        row.mark = row:CreateTexture(nil, "ARTWORK")
+        row.mark:SetTexture(UI.WHITE)
+        local a = UI.Color("accent")
+        row.mark:SetVertexColor(a[1], a[2], a[3], 1)
+        row.mark:SetSize(3, 14)
         row.mark:SetPoint("LEFT", 0, 0)
-        if row.mark.SetRotation then row.mark:SetRotation(math.rad(45)) end
-        row.text = Ink(row, "", 14, INK, TITLE_FONT)
-        row.text:SetPoint("LEFT", 14, 0)
-        row.note = Ink(row, "", 10, FADED)
-        row.note:SetPoint("LEFT", row.text, "RIGHT", 8, -1)
+        row.text = UI.Text(row, "", 13, "text")
+        row.text:SetPoint("LEFT", 10, 0)
+        row.note = UI.Text(row, "", 10, "muted")
+        row.note:SetPoint("LEFT", row.text, "RIGHT", 8, 0)
         row:SetScript("OnClick", function(self)
             shownDay = self.day
             stayPage = 1
             Render()
         end)
-        row:SetScript("OnEnter", function(self) if self.day ~= shownDay then self.text:SetTextColor(RED[1], RED[2], RED[3]) end end)
-        row:SetScript("OnLeave", function(self) if self.day ~= shownDay then self.text:SetTextColor(INK[1], INK[2], INK[3]) end end)
+        row:SetScript("OnEnter", function(self) if self.day ~= shownDay then UI.SetTextColor(self.text, "accent") end end)
+        row:SetScript("OnLeave", function(self) if self.day ~= shownDay then UI.SetTextColor(self.text, "text") end end)
         L.days[i] = row
     end
-    local function Arrow(text, onClick)
-        local b = CreateFrame("Button", nil, L)
-        b:SetSize(70, 18)
-        b.label = Ink(b, text, 11, FADED)
-        b.label:SetPoint("CENTER")
-        b:SetScript("OnClick", onClick)
-        b:SetScript("OnEnter", function(self) self.label:SetTextColor(RED[1], RED[2], RED[3]) end)
-        b:SetScript("OnLeave", function(self) self.label:SetTextColor(FADED[1], FADED[2], FADED[3]) end)
-        return b
-    end
-    L.newer = Arrow("< newer", function() dayPage = math.max(1, dayPage - 1); Render() end)
-    L.newer:SetPoint("TOPLEFT", 30, -94 - DAYS_SHOWN * 21)
-    L.older = Arrow("older >", function() dayPage = dayPage + 1; Render() end)
-    L.older:SetPoint("TOPRIGHT", -40, -94 - DAYS_SHOWN * 21)
+    L.newer = Link(L, "< newer", 70, function() dayPage = math.max(1, dayPage - 1); Render() end)
+    L.older = Link(L, "older >", 70, function() dayPage = dayPage + 1; Render() end)
+    L.older.label:ClearAllPoints()
+    L.older.label:SetPoint("RIGHT")
 
-    L.summary = Ink(L, "", 13, INK)
-    L.summary:SetPoint("TOPLEFT", 34, -260)
-    L.summary:SetWidth(PAGE_W - 80)
+    L.dayTitle = UI.Text(L, "THE DAY", 10, "muted")
+    L.summary = UI.Text(L, "", 12, "text")
+    L.summary:SetWidth(PAGE_W - 56)
     L.summary:SetSpacing(4)
     L.summary:SetWordWrap(true)
 
-    L.ownTitle = Ink(L, "IN MY OWN WORDS", 10, FADED)
+    L.ownTitle = UI.Text(L, "IN MY OWN WORDS", 10, "muted")
     L.entries = {}
     for i = 1, 4 do
         local row = CreateFrame("Button", nil, L)
         row:SetHeight(18)
-        row.text = Ink(row, "", 13, RED, TITLE_FONT)
+        row.text = UI.Text(row, "", 12, "accent")
         row.text:SetPoint("LEFT")
         row.text:SetPoint("RIGHT")
         row.text:SetWordWrap(false)
@@ -389,7 +276,7 @@ local function Build()
         end)
         L.entries[i] = row
     end
-    L.write = Arrow("+ write about this day", function()
+    L.write = Link(L, "+ Write about this day", 170, function()
         local day = shownDay
         book:Hide()
         local id = RPF.Diary.Write()
@@ -398,42 +285,46 @@ local function Build()
             RPF.Diary.Set(id, "when", info and info.at or time())
         end
     end)
-    L.write:SetWidth(170)
 
     -- Right page.
     local R = book.right
-    R.date = Ink(R, "", 20, INK, TITLE_FONT, "RIGHT")
-    R.date:SetPoint("TOPRIGHT", -44, -28)
+    R.date = UI.Text(R, "", 16, "accent")
+    R.date:SetPoint("TOPLEFT", 28, -24)
+    R.date:SetPoint("RIGHT", -50, 0)
+    R.date:SetWordWrap(false)
+    R.staysTitle = UI.Text(R, "WHERE I STAYED", 10, "muted")
+    R.staysTitle:SetPoint("TOPLEFT", 28, -52)
     R.photos, R.captions = {}, {}
     for i = 1, STAYS_SHOWN do
-        local photo = Photo(R, 250, 167)
+        local photo = Photo(R, 240, 160)
         RPF.RoadMap.ClickToEnlarge(photo.snap, function() return photo.title end)
+        photo:SetPoint("TOPLEFT", 28, -70 - (i - 1) * 186)
         local cap = CreateFrame("Frame", nil, R)
-        cap:SetSize(PAGE_W - 330, 150)
-        cap.place = Ink(cap, "", 17, INK, TITLE_FONT)
+        cap:SetPoint("TOPLEFT", photo, "TOPRIGHT", 14, -2)
+        cap:SetPoint("RIGHT", R, "RIGHT", -24, 0)
+        cap:SetHeight(160)
+        cap.place = UI.Text(cap, "", 14, "accent")
         cap.place:SetPoint("TOPLEFT")
         cap.place:SetPoint("RIGHT")
-        cap.when = Ink(cap, "", 11, FADED)
+        cap.place:SetWordWrap(true)
+        cap.when = UI.Text(cap, "", 11, "muted")
         cap.when:SetPoint("TOPLEFT", cap.place, "BOTTOMLEFT", 0, -4)
         cap.when:SetPoint("RIGHT")
-        cap.with = Ink(cap, "", 12, RED)
+        cap.with = UI.Text(cap, "", 11, "text")
         cap.with:SetPoint("TOPLEFT", cap.when, "BOTTOMLEFT", 0, -8)
         cap.with:SetPoint("RIGHT")
         cap.with:SetSpacing(3)
         R.photos[i], R.captions[i] = photo, cap
     end
-    R.none = Ink(R, "", 13, FADED, nil, "CENTER")
-    R.none:SetPoint("CENTER", 0, 20)
-    R.none:SetWidth(PAGE_W - 120)
-    R.more = Arrow("more places >", function() stayPage = stayPage + 1; Render() end)
-    R.more:SetParent(R)
-    R.more:ClearAllPoints()
-    R.more:SetPoint("BOTTOMRIGHT", -40, 16)
-    R.more:SetWidth(110)
-    R.back = Arrow("< back", function() stayPage = math.max(1, stayPage - 1); Render() end)
-    R.back:SetParent(R)
-    R.back:ClearAllPoints()
-    R.back:SetPoint("BOTTOMLEFT", 40, 16)
+    R.none = UI.Text(R, "", 12, "muted")
+    R.none:SetPoint("TOPLEFT", 28, -72)
+    R.none:SetWidth(PAGE_W - 56)
+    R.more = Link(R, "more places >", 110, function() stayPage = stayPage + 1; Render() end)
+    R.more:SetPoint("BOTTOMRIGHT", -24, 14)
+    R.more.label:ClearAllPoints()
+    R.more.label:SetPoint("RIGHT")
+    R.back = Link(R, "< back", 70, function() stayPage = math.max(1, stayPage - 1); Render() end)
+    R.back:SetPoint("BOTTOMLEFT", 28, 14)
     book:Hide()
 end
 
@@ -447,7 +338,8 @@ local function Who()
     local race = UnitRace and UnitRace("player") or ""
     local class = UnitClass and UnitClass("player") or ""
     local level = UnitLevel and UnitLevel("player") or ""
-    return tostring(name):gsub("|c%x%x%x%x%x%x%x%x", ""):gsub("|r", ""), strtrim("Level " .. tostring(level) .. " " .. tostring(race) .. " " .. tostring(class))
+    return (tostring(name):gsub("|c%x%x%x%x%x%x%x%x", ""):gsub("|r", "")),
+        strtrim("Level " .. tostring(level) .. " " .. tostring(race) .. " " .. tostring(class))
 end
 
 local function RenderLeft()
@@ -456,29 +348,43 @@ local function RenderLeft()
     L.name:SetText(name)
     L.sub:SetText(sub)
 
+    -- The days, then the day written out right under them.
     local days = Book.Days()
     local pages = math.max(1, math.ceil(#days / DAYS_SHOWN))
     dayPage = math.max(1, math.min(pages, dayPage))
+    local y = 102
     for i, row in ipairs(L.days) do
         local item = days[(dayPage - 1) * DAYS_SHOWN + i]
         row:SetShown(item ~= nil)
         if item then
             row.day = item.day
             row.text:SetText(RPF.Diary.LongDate(item.at))
-            local today = item.day == RPF.Diary.DayKey(time())
-            row.note:SetText(today and "so far" or "")
+            row.note:SetText(item.day == RPF.Diary.DayKey(time()) and "so far" or "")
             local shown = item.day == shownDay
             row.mark:SetShown(shown)
-            local c = shown and RED or INK
-            row.text:SetTextColor(c[1], c[2], c[3], 1)
+            UI.SetTextColor(row.text, shown and "accent" or "text")
+            y = 102 + i * 21
         end
     end
-    L.newer:SetShown(dayPage > 1)
-    L.older:SetShown(dayPage < pages)
+    local paged = pages > 1
+    L.newer:SetShown(paged and dayPage > 1)
+    L.older:SetShown(paged and dayPage < pages)
+    L.newer:ClearAllPoints()
+    L.newer:SetPoint("TOPLEFT", 28, -(y + 2))
+    L.older:ClearAllPoints()
+    L.older:SetPoint("TOPRIGHT", -28, -(y + 2))
+    if paged then y = y + 22 end
 
-    -- The day, written out.
-    L.summary:SetText(shownDay and table.concat(Book.Summary(shownDay), "\n\n") or "Nothing written yet: your road fills these pages as you travel.")
-    local y = 260 + L.summary:GetStringHeight() + 18
+    y = y + 16
+    L.dayTitle:ClearAllPoints()
+    L.dayTitle:SetPoint("TOPLEFT", 28, -y)
+    y = y + 18
+    L.summary:ClearAllPoints()
+    L.summary:SetPoint("TOPLEFT", 28, -y)
+    L.summary:SetText(shownDay and table.concat(Book.Summary(shownDay), "\n\n")
+        or "Nothing written yet: your road fills these pages as you travel.")
+    y = y + L.summary:GetStringHeight() + 22
+
     -- What you wrote that day.
     local entries = {}
     for _, item in ipairs(RPF.Diary.All()) do
@@ -486,7 +392,7 @@ local function RenderLeft()
     end
     table.sort(entries, function(a, b) return (a.entry.when or 0) < (b.entry.when or 0) end)
     L.ownTitle:ClearAllPoints()
-    L.ownTitle:SetPoint("TOPLEFT", 34, -y)
+    L.ownTitle:SetPoint("TOPLEFT", 28, -y)
     L.ownTitle:SetShown(#entries > 0)
     if #entries > 0 then y = y + 18 end
     for i, row in ipairs(L.entries) do
@@ -495,11 +401,10 @@ local function RenderLeft()
         row.id = item and item.id
         if item then
             local e = item.entry
-            local title = e.title or (e.text and e.text:match("^%s*([^\n]+)")) or "Untitled"
-            row.text:SetText(title)
+            row.text:SetText(e.title or (e.text and e.text:match("^%s*([^\n]+)")) or "Untitled")
             row:ClearAllPoints()
-            row:SetPoint("TOPLEFT", 34, -y)
-            row:SetPoint("RIGHT", L, "RIGHT", -40, 0)
+            row:SetPoint("TOPLEFT", 28, -y)
+            row:SetPoint("RIGHT", L, "RIGHT", -28, 0)
             y = y + 20
         end
     end
@@ -511,14 +416,15 @@ end
 local function RenderRight()
     local R = book.right
     local Road = RPF.Road
-    R.date:SetText(shownDay and RPF.Diary.LongDate((Road.Day(shownDay) or {}).at or time()) or "")
     local info = shownDay and Road.Day(shownDay)
-    if shownDay and not info then
+    local when = info and info.at
+    if shownDay and not when then
         -- A day with only Diary entries: its date from them.
         for _, item in ipairs(RPF.Diary.All()) do
-            if RPF.Diary.DayKey(item.entry.when or 0) == shownDay then R.date:SetText(RPF.Diary.LongDate(item.entry.when)) break end
+            if RPF.Diary.DayKey(item.entry.when or 0) == shownDay then when = item.entry.when break end
         end
     end
+    R.date:SetText(when and RPF.Diary.LongDate(when) or "")
     local stays = shownDay and Road.Stays(shownDay) or {}
     local trail = shownDay and Road.Trail(shownDay) or {}
     local events = info and info.events or {}
@@ -530,17 +436,7 @@ local function RenderRight()
         photo:SetShown(stay ~= nil)
         cap:SetShown(stay ~= nil)
         if stay then
-            -- Alternate sides, like photos pasted in by hand.
-            local top = -72 - (i - 1) * 200
-            photo:ClearAllPoints()
-            cap:ClearAllPoints()
-            if i % 2 == 1 then
-                photo:SetPoint("TOPLEFT", 40, top)
-                cap:SetPoint("TOPLEFT", photo, "TOPRIGHT", 20, -10)
-            else
-                photo:SetPoint("TOPRIGHT", -48, top)
-                cap:SetPoint("TOPRIGHT", photo, "TOPLEFT", -20, -10)
-            end
+            -- The map close up on that stay: the path walked and what happened while you were there.
             local finish = stay.t + stay.seconds + 60
             local points, pins = {}, {}
             for _, p in ipairs(trail) do
@@ -549,16 +445,9 @@ local function RenderRight()
             for _, e in ipairs(events) do
                 if (e.at or 0) >= stay.t - 60 and (e.at or 0) <= finish then pins[#pins + 1] = e end
             end
-            if stay.map and stay.x then
-                -- The stay itself, as a pin-less point, so the close-up centres on it.
-                points[#points + 1] = { stay.t, stay.map, stay.x, stay.y }
-            end
+            if stay.map and stay.x then points[#points + 1] = { stay.t, stay.map, stay.x, stay.y } end
             photo.title = stay.place .. (stay.zone ~= stay.place and (", " .. stay.zone) or "")
-            if stay.map then
-                photo.snap:Draw(stay.map, points, pins, photo.w, photo.h, true)
-            else
-                photo.snap:Draw(nil, {}, {}, photo.w, photo.h, true)
-            end
+            photo.snap:Draw(stay.map, points, pins, photo.w, photo.h, true)
             cap.place:SetText(stay.place)
             cap.when:SetText((stay.zone ~= stay.place and (stay.zone .. "\n") or "") .. "From " .. date("%H:%M", stay.t)
                 .. ", " .. Road.Duration(stay.seconds))
@@ -568,10 +457,9 @@ local function RenderRight()
             end
             if #stay.with > 4 then lines[#lines + 1] = "and " .. (#stay.with - 4) .. " more" end
             cap.with:SetText(table.concat(lines, "\n"))
-            local align = i % 2 == 1 and "LEFT" or "RIGHT"
-            cap.place:SetJustifyH(align); cap.when:SetJustifyH(align); cap.with:SetJustifyH(align)
         end
     end
+    R.staysTitle:SetShown(#stays > 0)
     R.none:SetShown(#stays == 0)
     R.none:SetText(shownDay and "No stays noted this day.\n\nPlaces you spend a few minutes in show here, with a "
         .. "snapshot of the map." or "")

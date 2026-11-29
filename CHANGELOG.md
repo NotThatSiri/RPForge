@@ -2,6 +2,14 @@
 
 All notable changes to RP Forge are listed here. Versions follow [Semantic Versioning](https://semver.org).
 
+## [0.4.16] - 2026-11-29
+
+### Changed
+- The Book now uses RP Forge's own look, the window theme's colours, panels and text, like every other
+  window. The parchment pages, book font, shading and tape were hard to read (seen in game).
+- The day written out now follows right under the list of days, instead of far below it.
+- Captions next to the snapshots stay inside the page, and wrap when a place name is long.
+
 ## [0.4.15] - 2026-11-29
 
 ### Added

@@ -26,7 +26,7 @@ WhatsNew.NOTES = {
         body = "Your road can now be read as a book. On the left page, each day is written out in your "
             .. "character's voice: \"I stayed forty minutes at Darkshire. Later, Beggar's Haunt and Raven Hill. "
             .. "I travelled with Kiri for an hour...\", followed by what you wrote in your Diary that day.\n\n"
-            .. "On the right page, every place you stayed has a snapshot of the map taped in, with when, how "
+            .. "On the right page, every place you stayed has a snapshot of the map, with when, how "
             .. "long, and who was with you. Click a snapshot to open it large.\n\n"
             .. "Open it with the Book button in the Diary, Open as a book on a road day, or /rpf book.",
         action = function() return "Open the book", function() if RPF.Book then RPF.Book.Open() end end end },
