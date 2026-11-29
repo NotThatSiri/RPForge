@@ -41,6 +41,13 @@ end
 -- 5e: (score - 10) / 2, rounded down. 14 -> +2, 9 -> -1.
 function Sheet.Modifier(score) return math.floor(((tonumber(score) or 10) - 10) / 2) end
 
+-- An ability's modifier with your effects (Effects.lua): Blessed makes Wisdom +2 more.
+function Sheet.AbilityMod(key)
+    local sheet = Sheet.Data()
+    if not sheet then return 0 end
+    return Sheet.Modifier(sheet.abilities[key]) + (RPF.Effects and RPF.Effects.AbilityBonus(key) or 0)
+end
+
 -- "+2", "0", "-1".
 function Sheet.Signed(n) return (n > 0 and "+" or "") .. n end
 
@@ -60,7 +67,7 @@ end
 function Sheet.SkillBonus(key)
     local sheet, skill = Sheet.Data(), Sheet.Skill(key)
     if not sheet or not skill then return 0 end
-    return Sheet.Modifier(sheet.abilities[skill[3]]) + (sheet.skills[key] and sheet.proficiency or 0)
+    return Sheet.AbilityMod(skill[3]) + (sheet.skills[key] and sheet.proficiency or 0)
 end
 
 function Sheet.SetScore(key, score)
@@ -98,7 +105,7 @@ function Sheet.Check(key, hidden)
     local skill = Sheet.Skill(key)
     if skill then return RPF.Dice.Roll(D20(Sheet.SkillBonus(key)), skill[2], hidden) end
     if sheet.abilities[key] then
-        return RPF.Dice.Roll(D20(Sheet.Modifier(sheet.abilities[key])), Sheet.AbilityName(key), hidden)
+        return RPF.Dice.Roll(D20(Sheet.AbilityMod(key)), Sheet.AbilityName(key), hidden)
     end
     return nil, "There's no skill or ability called \"" .. tostring(key) .. "\"."
 end
@@ -127,7 +134,10 @@ local function Render()
     for _, box in ipairs(page.abilities) do
         local score = sheet.abilities[box.key]
         box.score:SetText(tostring(score))
-        box.mod:SetText(Sheet.Signed(Sheet.Modifier(score)))
+        -- With effects: the modifier in their colour (better or worse).
+        local base, mod = Sheet.Modifier(score), Sheet.AbilityMod(box.key)
+        box.mod:SetText(Sheet.Signed(mod))
+        UI.SetTextColor(box.mod, mod > base and "good" or (mod < base and "bad" or "accent"))
     end
     page.prof:SetText(Sheet.Signed(sheet.proficiency))
     for _, row in ipairs(page.skills) do
@@ -139,6 +149,12 @@ local function Render()
     end
     if not page.notes.edit:HasFocus() then page.notes:SetValue(sheet.notes) end
     if page.health and RPF.Health then RPF.Health.RenderPanel(page.health) end
+    -- Effects on you now, with the time left.
+    local parts = {}
+    for _, e in ipairs(RPF.Effects and RPF.Effects.List() or {}) do
+        parts[#parts + 1] = e.name .. " " .. UI.ColorCode("muted") .. RPF.Effects.LeftText(e) .. "|r"
+    end
+    page.effects:SetText(#parts > 0 and (UI.ColorCode("muted") .. "Effects:|r " .. table.concat(parts, ", ")) or "")
 end
 
 local function AbilityBox(parent, key, name)
@@ -168,7 +184,7 @@ local function AbilityBox(parent, key, name)
         UI.Backdrop(self, "panelAlt", "accent")
         GameTooltip:SetOwner(self, "ANCHOR_RIGHT")
         GameTooltip:AddLine(name .. " check", 1, 1, 1)
-        GameTooltip:AddLine("Click to roll " .. D20(Sheet.Modifier(Sheet.Data().abilities[key])) .. ". Shift-click for a hidden roll.", 0.8, 0.8, 0.8, true)
+        GameTooltip:AddLine("Click to roll " .. D20(Sheet.AbilityMod(key)) .. ". Shift-click for a hidden roll.", 0.8, 0.8, 0.8, true)
         GameTooltip:Show()
     end)
     box:SetScript("OnLeave", function(self) UI.Backdrop(self, "panel", "border"); GameTooltip:Hide() end)
@@ -225,28 +241,36 @@ UI.RegisterPage({
         page = frame
         local heading = UI.Text(frame, "Character sheet", 20, "accent")
         heading:SetPoint("TOPLEFT", 28, -24)
-        local hint = UI.Text(frame, "Click an ability or a skill to roll a check. Shift-click for a hidden roll.", 11, "muted")
+        local hint = UI.Text(frame, "Click an ability or skill to roll. Shift-click: hidden.", 11, "muted")
         hint:SetPoint("TOPLEFT", heading, "BOTTOMLEFT", 0, -6)
         local dice = UI.Button(frame, "Dice roller", 110, 24)
         dice:SetPoint("TOPRIGHT", -28, -24)
         dice:SetScript("OnClick", function() if RPF.Dice then RPF.Dice.Toggle() end end)
+        local effects = UI.Button(frame, "Effects", 90, 24)
+        effects:SetPoint("RIGHT", dice, "LEFT", -8, 0)
+        effects:SetScript("OnClick", function() if RPF.Effects then RPF.Effects.Toggle() end end)
+        UI.Tooltip(effects, "Effects", "Put effects on yourself, such as Bleeding or Blessed, or make your own.")
+        page.effects = UI.Text(frame, "", 11, "text", "RIGHT")
+        page.effects:SetPoint("TOPRIGHT", -28, -54)
+        page.effects:SetWidth(380)
+        page.effects:SetWordWrap(false)
 
-        -- Abilities: two columns of three.
+        -- Abilities: two columns of three, under health.
         local abilitiesLabel = UI.Text(frame, "ABILITIES", 10, "muted")
-        abilitiesLabel:SetPoint("TOPLEFT", 28, -74)
+        abilitiesLabel:SetPoint("TOPLEFT", 28, -176)
         page.abilities = {}
         for i, a in ipairs(Sheet.ABILITIES) do
             local box = AbilityBox(frame, a[1], a[2])
             local col, row = (i - 1) % 2, math.floor((i - 1) / 2)
-            box:SetPoint("TOPLEFT", 28 + col * 160, -92 - row * 80)
+            box:SetPoint("TOPLEFT", 28 + col * 160, -192 - row * 80)
             page.abilities[i] = box
         end
 
         -- Proficiency bonus.
         local profLabel = UI.Text(frame, "PROFICIENCY BONUS", 10, "muted")
-        profLabel:SetPoint("TOPLEFT", 28, -336)
+        profLabel:SetPoint("TOPLEFT", 28, -436)
         local profMinus = UI.Button(frame, "-", 26, 22)
-        profMinus:SetPoint("TOPLEFT", 28, -352)
+        profMinus:SetPoint("TOPLEFT", 28, -452)
         profMinus:SetScript("OnClick", function() Sheet.SetProficiency(Sheet.Data().proficiency - 1) end)
         page.prof = UI.Text(frame, "+2", 16, "accent", "CENTER")
         page.prof:SetPoint("LEFT", profMinus, "RIGHT", 6, 0)
@@ -256,10 +280,10 @@ UI.RegisterPage({
         profPlus:SetScript("OnClick", function() Sheet.SetProficiency(Sheet.Data().proficiency + 1) end)
         UI.Tooltip(profPlus, "Proficiency bonus", "Added to the skills your character is trained in. +2 at the start; 5e raises it with level.")
 
-        -- Health (Health.lua).
+        -- Health (Health.lua), at the top.
         if RPF.Health then
             page.health = RPF.Health.BuildPanel(frame)
-            page.health:SetPoint("TOPLEFT", 28, -388)
+            page.health:SetPoint("TOPLEFT", 28, -76)
         end
 
         -- Notes.
@@ -267,7 +291,7 @@ UI.RegisterPage({
             local sheet = Sheet.Data()
             if sheet then sheet.notes = strtrim(text) ~= "" and text or nil end
         end)
-        page.notes:SetPoint("TOPLEFT", 28, -488)
+        page.notes:SetPoint("TOPLEFT", 28, -490)
         page.notes:SetPoint("BOTTOMRIGHT", frame, "BOTTOMLEFT", 338, 16)
 
         -- Skills.
@@ -286,6 +310,7 @@ UI.RegisterPage({
 
 RPF.Listen("SHEET_CHANGED", function() if page and page:IsVisible() then Render() end end)
 RPF.Listen("HEALTH_CHANGED", function() if page and page:IsVisible() then Render() end end)
+RPF.Listen("EFFECTS_CHANGED", function() if page and page:IsVisible() then Render() end end)
 
 -- /rpf check perception (or an ability: /rpf check str).
 RPF.AddCommand("check", "Roll a check from your sheet: /rpf check perception (or str, dex...)", function(rest)

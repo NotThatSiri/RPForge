@@ -22,6 +22,14 @@ local function Chat() return RPF.GetModule("RPChat") end
 -- Newest first. id: stays the same forever (it remembers that you read it). action(): returns the button's
 -- label and what it does, or nil for no button.
 WhatsNew.NOTES = {
+    { id = "effects", version = "0.5.6", title = "Effects",
+        body = "Put effects on your character: Bleeding, Blessed, Inspired, Poisoned, Exhausted, Resting or "
+            .. "Tipsy, or make your own with a name, how long it lasts, changes to your abilities, and health "
+            .. "gained or lost each minute. Click Effects on your sheet.\n\n"
+            .. "Ability changes count in your checks and skills (Blessed makes Perception 2 higher), and health "
+            .. "changes tick each minute while you're logged in. You're told when an effect wears off. RP Forge "
+            .. "users see your effects with your health, on your tooltip and profile.",
+        action = function() return "Open your effects", function() if RPF.Effects then RPF.Effects.Open() end end end },
     { id = "health", version = "0.5.4", title = "Health",
         body = "Your character's health for roleplay fights, on your sheet: a bar, -5 / -1 / +1 / +5, an "
             .. "amount to take or heal, your max, and Full for after a rest. It says how you're doing: Unhurt, "

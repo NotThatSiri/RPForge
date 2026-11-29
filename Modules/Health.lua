@@ -80,7 +80,8 @@ local shareSerial = 0
 local function Payload()
     local hp = Health.Data()
     if not hp then return nil end
-    return hp.cur .. SEP .. hp.max .. SEP .. (UnitGUID and UnitGUID("player") or "")
+    local effects = RPF.Effects and RPF.Effects.Names() or ""
+    return hp.cur .. SEP .. hp.max .. SEP .. (UnitGUID and UnitGUID("player") or "") .. SEP .. effects:sub(1, 150)
 end
 
 local function SendNow()
@@ -103,13 +104,15 @@ Share = function()
     end)
 end
 Health.ShareNow = SendNow
+Health.Share = function() Share() end
 
 RPF.Comm.On("HP", function(payload, sender)
-    local cur, max, guid = strsplit(SEP, payload or "")
+    local cur, max, guid, effects = strsplit(SEP, payload or "")
     cur, max = tonumber(cur), tonumber(max)
     if not cur or not max or max < 1 then return end
     if guid and guid ~= "" and UnitGUID and guid == UnitGUID("player") then return end
-    known[Bare(sender)] = { cur = math.max(0, math.min(cur, max)), max = math.min(max, MAX_HP), at = time() }
+    known[Bare(sender)] = { cur = math.max(0, math.min(cur, max)), max = math.min(max, MAX_HP), at = time(),
+        effects = effects and effects ~= "" and effects:gsub("[%c|]", ""):sub(1, 150) or nil }
     RPF.Send("HEALTH_HEARD", sender)
 end)
 
@@ -125,7 +128,8 @@ function Health.Of(name)
     local me = RPF.Sharing.MergedName("player")
     if name and me and Bare(name) == Bare(me) then
         local hp = Health.SharingOn() and Health.Data()
-        return hp and { cur = hp.cur, max = hp.max, at = time() } or nil
+        local effects = RPF.Effects and RPF.Effects.Names() or ""
+        return hp and { cur = hp.cur, max = hp.max, at = time(), effects = effects ~= "" and effects or nil } or nil
     end
     local item = known[Bare(name)]
     if item and time() - item.at < FRESH then return item end
@@ -160,6 +164,7 @@ function Health.TooltipLine(tooltip, unit)
     local forge = UI.THEMES and UI.THEMES.forge and UI.THEMES.forge.colors
     local c = forge and (forge[colour] or forge.text) or { 1, 1, 1 }
     tooltip:AddLine("Health: " .. hp.cur .. " / " .. hp.max .. ", " .. state, c[1], c[2], c[3])
+    if hp.effects then tooltip:AddLine("Effects: " .. hp.effects, 0.85, 0.75, 1, true) end
     tooltip:Show()
 end
 
