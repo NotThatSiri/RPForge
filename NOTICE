@@ -11,3 +11,8 @@ See Libs/README.txt and the licence files in each library folder.
 Media/Settings.tga (the cogwheel) is NOT covered by the Apache License. It comes from "Game Icon Pack v1.4"
 and was taken from the ODYN addon, which bundled it without a licence file of its own. The terms of
 the original icon pack apply to it.
+
+Modules/MapOverlayData.lua lists the pieces of the game's zone maps (sizes, positions and file IDs). It is
+made by tools/map_overlays.py from World of Warcraft's own tables WorldMapOverlay and WorldMapOverlayTile,
+read via wago.tools. The map art itself is the game's, loaded from the game client; none is shipped.
+World of Warcraft is a trademark of Blizzard Entertainment.

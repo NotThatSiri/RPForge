@@ -2,6 +2,18 @@
 
 All notable changes to RP Forge are listed here. Versions follow [Semantic Versioning](https://semver.org).
 
+## [0.4.13] - 2026-11-29
+
+### Changed
+- Road maps are now **whole**: the parts of a zone you haven't explored are drawn too, not only the ones
+  you have. RP Forge keeps its own list of every piece of every zone map (Modules/MapOverlayData.lua),
+  made from the game's own map tables for WoW Forever 1.60.1. Maps that aren't on the list still show
+  the parts you've explored.
+
+### For developers
+- tools/map_overlays.py makes that list from the WorldMapOverlay and WorldMapOverlayTile tables
+  (CSV from wago.tools, kept in tools/mapdata/). Run it again after a game update that changes maps.
+
 ## [0.4.12] - 2026-11-29
 
 ### Added

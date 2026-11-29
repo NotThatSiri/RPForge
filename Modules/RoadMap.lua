@@ -81,6 +81,24 @@ function RoadMap.Zoom(box, aspect)
     return 1 / span, left, top
 end
 
+-- Every area of a map, explored or not, from RP Forge's own list (MapOverlayData.lua, made from the
+-- game's tables). Maps not on the list fall back to the parts you've explored.
+function RoadMap.Areas(mapID)
+    local data = RPF.MapOverlayData
+    if data and C_Map and C_Map.GetMapArtID then
+        local ok, art = pcall(C_Map.GetMapArtID, mapID)
+        local list = ok and art and data[art]
+        if list then
+            local areas = {}
+            for i, a in ipairs(list) do
+                areas[i] = { textureWidth = a[1], textureHeight = a[2], offsetX = a[3], offsetY = a[4], fileDataIDs = a[5] }
+            end
+            return areas
+        end
+    end
+    return RoadMap.Explored(mapID)
+end
+
 -- The maps a day touched, most used first: { { map, count } }.
 function RoadMap.MapsOf(trail, events)
     local count, list = {}, {}
@@ -215,11 +233,11 @@ function RoadMap.New(parent)
             t:SetPoint("TOPLEFT", self.holder, "TOPLEFT", col * tileW * scale, -row * tileH * scale)
         end
 
-        -- The explored areas (woods, roads, towns) drawn over the blank parchment. Each area comes in pieces
+        -- The map's areas (woods, roads, towns) drawn over the blank parchment. Each area comes in pieces
         -- of at most tileW x tileH; the last piece of a row or column is cut from a power-of-two file.
         HideAll(self.overlays)
         local o = 0
-        for _, area in ipairs(RoadMap.Explored(mapID)) do
+        for _, area in ipairs(RoadMap.Areas(mapID)) do
             local wide = math.ceil(area.textureWidth / tileW)
             local tall = math.ceil(area.textureHeight / tileH)
             for j = 1, tall do
