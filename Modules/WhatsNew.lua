@@ -22,6 +22,15 @@ local function Chat() return RPF.GetModule("RPChat") end
 -- Newest first. id: stays the same forever (it remembers that you read it). action(): returns the button's
 -- label and what it does, or nil for no button.
 WhatsNew.NOTES = {
+    { id = "journal-person", version = "0.4.2", title = "How you know them",
+        body = "Everyone in your Journal now has a Journal side to their page, next to their profile. Click them "
+            .. "on the People page, or switch between Profile and Journal at the top of their page.\n\n"
+            .. "Note how your character knows them (stranger, friend, family, rival, foe and more) and how you "
+            .. "know the player (RP partner, friend, guildmate, or someone to avoid). Write what your character "
+            .. "knows about them, your own notes, tags, and their other characters.\n\n"
+            .. "It also shows what the game can tell: whether they're in your guild and their rank, on your "
+            .. "friends list, in your group, and which roleplay addon they use. Only you see any of it.",
+        action = function() return "Open your Journal", function() UI.OpenWindow("people") end end },
     { id = "journal-people", version = "0.4.0", title = "Your Journal: people",
         body = "The start of the Journal: the people you meet and want to remember. The People page now lists only "
             .. "the people you add, so it's yours rather than everyone RP Forge has heard.\n\n"

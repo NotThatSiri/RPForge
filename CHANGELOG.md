@@ -2,6 +2,20 @@
 
 All notable changes to RP Forge are listed here. Versions follow [Semantic Versioning](https://semver.org).
 
+## [0.4.2] - 2026-11-29
+
+### Added
+- **A person's Journal page.** Everyone in your Journal has a Journal side to their page, next to their
+  profile: switch with Profile | Journal at the top. Clicking someone on the People page opens it.
+- **How you know them:** in character (Stranger, Acquaintance, Friend, Close friend, Family, Romance,
+  Ally, Mentor, Student, Rival, Foe) and out of character (Met, RP partner, Friend, Guildmate, Avoid).
+  It shows on the People page, on their page, and on the card when they're nearby.
+- **Notes:** what your character knows about them, notes for you out of character, tags, and their other
+  characters. The People search finds all of these.
+- **Connections** the game can tell: in your guild (with their rank and whether they're online) or which
+  guild they're in, on your friends or ignore list, in your group now, the roleplay addon they use, and
+  their level when you last saw them.
+
 ## [0.4.1] - 2026-11-29
 
 ### Fixed

@@ -134,6 +134,142 @@ function Journal.Remove(name)
     RPF.Send("JOURNAL_CHANGED", name)
 end
 
+-- How you know them ------------------------------------------------------------------------------------
+-- In character (what your character thinks they are to each other) and out of character (you, the player).
+-- Each is { key, label, colour }. Avoid is out of character only.
+
+Journal.IC_RELATIONS = {
+    { "stranger", "Stranger" }, { "acquaintance", "Acquaintance" }, { "friend", "Friend", "good" },
+    { "close", "Close friend", "good" }, { "family", "Family", "good" }, { "romance", "Romance", "accent" },
+    { "ally", "Ally", "good" }, { "mentor", "Mentor" }, { "student", "Student" }, { "rival", "Rival", "warn" },
+    { "foe", "Foe", "bad" },
+}
+Journal.OOC_RELATIONS = {
+    { "met", "Met" }, { "partner", "RP partner", "good" }, { "friend", "Friend", "good" },
+    { "guildmate", "Guildmate" }, { "avoid", "Avoid", "bad" },
+}
+
+-- The label and colour of a relationship key from one of the lists above, or nil.
+function Journal.RelationLabel(list, key)
+    if not key then return nil end
+    for _, item in ipairs(list) do
+        if item[1] == key then return item[2], item[3] or "text" end
+    end
+    return nil
+end
+
+-- Their relationships as coloured text: "Friend", "Rival  /  Avoid (OOC)", or "" when none is set.
+function Journal.RelationText(entry)
+    if not entry then return "" end
+    local parts = {}
+    local ic, icColour = Journal.RelationLabel(Journal.IC_RELATIONS, entry.ic)
+    if ic then parts[#parts + 1] = UI.ColorCode(icColour) .. ic .. "|r" end
+    local ooc, oocColour = Journal.RelationLabel(Journal.OOC_RELATIONS, entry.ooc)
+    if ooc then parts[#parts + 1] = UI.ColorCode(oocColour) .. ooc .. " (OOC)|r" end
+    return table.concat(parts, "  /  ")
+end
+
+-- Change something you wrote about them (ic, ooc, icNote, oocNote, tags, alts). quiet: don't tell the
+-- pages (while typing a note, so the page doesn't redraw under you).
+local TEXT_LIMIT = 4000
+function Journal.Set(name, key, value, quiet)
+    local entry = Journal.Get(name)
+    if not entry then return end
+    if type(value) == "string" then
+        value = value:sub(1, TEXT_LIMIT)
+        if strtrim(value) == "" then value = nil end
+    end
+    entry[key] = value
+    if not quiet then RPF.Send("JOURNAL_CHANGED", name) end
+end
+
+-- Connections: what the game can tell about the two of you -------------------------------------------------
+
+local ADDONS = { RPForge = "RP Forge", TotalRP3 = "Total RP 3", MyRolePlay = "MyRolePlay", XRP = "XRP" }
+
+-- Without the realm: "Kiri Stormcrest".
+local function Bare(name)
+    if type(name) ~= "string" then return "" end
+    return (name:gsub("%-.*$", ""))
+end
+
+local function GuildMember(name)
+    if not (IsInGuild and IsInGuild()) or not GetNumGuildMembers or not GetGuildRosterInfo then return nil end
+    local bare = Bare(name)
+    for i = 1, (GetNumGuildMembers() or 0) do
+        local member, rank, _, _, _, _, _, _, online = GetGuildRosterInfo(i)
+        if Plain(member) and Bare(member) == bare then return { rank = Plain(rank), online = Plain(online) } end
+    end
+    return nil
+end
+
+local function OnFriendsList(name, guid)
+    if not C_FriendList then return false end
+    if guid and C_FriendList.IsFriend then
+        local ok, yes = pcall(C_FriendList.IsFriend, guid)
+        if ok and yes then return true end
+    end
+    if C_FriendList.GetNumFriends and C_FriendList.GetFriendInfoByIndex then
+        local bare = Bare(name)
+        for i = 1, (C_FriendList.GetNumFriends() or 0) do
+            local info = C_FriendList.GetFriendInfoByIndex(i)
+            if info and Plain(info.name) and Bare(info.name) == bare then return true end
+        end
+    end
+    return false
+end
+
+local function Ignored(name)
+    if not (C_FriendList and C_FriendList.IsIgnored) then return false end
+    local ok, yes = pcall(C_FriendList.IsIgnored, Bare(name))
+    return ok and yes == true
+end
+
+local inGroup = {} -- names in your group (kept by GroupChanged below)
+
+-- A list of { text, colour } lines about how you're connected: guild, friends list, group, their addon.
+function Journal.Connections(name)
+    local lines = {}
+    local entry = Journal.Get(name) or {}
+    local function Line(text, colour) lines[#lines + 1] = { text, colour or "text" } end
+
+    local myGuild = IsInGuild and IsInGuild() and GetGuildInfo and Plain((GetGuildInfo("player"))) or nil
+    local member = GuildMember(name)
+    if member then
+        Line("In your guild" .. (myGuild and (", <" .. myGuild .. ">") or "") .. (member.rank and (", rank " .. member.rank) or "")
+            .. (member.online and ", online now" or ""), "good")
+    elseif myGuild and entry.guild == myGuild then
+        Line("In your guild, <" .. myGuild .. ">", "good")
+    elseif entry.guild then
+        Line("In the guild <" .. entry.guild .. ">")
+    end
+    if OnFriendsList(name, entry.guid) then Line("On your friends list", "good") end
+    if Ignored(name) then Line("On your ignore list", "bad") end
+    if inGroup[name] then Line("In your group now", "good") end
+
+    local fields = Sharing.GetProfile(name)
+    local heard = RPF.db.people and RPF.db.people[name]
+    fields = fields or (heard and heard.fields)
+    local va = fields and Plain(fields.VA)
+    if type(va) == "string" and va ~= "" then
+        local addon, version = va:match("^([^/;]+)/?([^;]*)")
+        if addon then
+            Line("Uses " .. (ADDONS[addon] or addon) .. (version ~= "" and (" " .. version) or ""), "muted")
+        end
+    end
+    local level = entry.level and ("Level " .. entry.level) or nil
+    if level then Line(level .. " when you last saw them", "muted") end
+    if #lines == 0 then Line("Nothing the game can tell yet. Seeing them, or a guild or friends list, fills this in.", "muted") end
+    return lines
+end
+
+-- Ask the game for the guild list (the answer comes as GUILD_ROSTER_UPDATE).
+function Journal.RequestGuild()
+    if not (IsInGuild and IsInGuild()) then return end
+    if C_GuildInfo and C_GuildInfo.GuildRoster then pcall(C_GuildInfo.GuildRoster)
+    elseif GuildRoster then pcall(GuildRoster) end
+end
+
 -- When someone in your Journal comes near ------------------------------------------------------------
 --
 -- A small card at the top of the screen: "Kiri Stormcrest is nearby", or "joined your group", with when
@@ -219,7 +355,9 @@ ShowNext = function()
     toast.person = item.name
     toast.icon:SetIcon(fields and fields.IC and fields.IC ~= "" and (tonumber(fields.IC) or fields.IC) or nil)
     toast.name:SetText(shown)
-    toast.line:SetText(item.how == "group" and "joined your group" or "is nearby")
+    local relation = Journal.RelationText(Journal.Get(item.name))
+    toast.line:SetText((item.how == "group" and "joined your group" or "is nearby")
+        .. (relation ~= "" and ("  -  " .. relation) or ""))
     toast.last:SetText(item.seen and ("Last seen " .. Ago(item.seen) .. (item.where and (" in " .. item.where) or ""))
         or ("Added to your Journal " .. Ago(item.added)))
     toast.serial = (toast.serial or 0) + 1
@@ -254,7 +392,7 @@ local function Seen(unit, how)
 end
 Journal.Seen = Seen
 
-local inGroup = {} -- names in your group, to tell who just joined
+-- inGroup (above): names in your group, to tell who just joined.
 local function GroupChanged()
     local now = {}
     local units = {}
@@ -276,7 +414,12 @@ end
 RPF.OnEvent("PLAYER_TARGET_CHANGED", function() Seen("target") end)
 RPF.OnEvent("UPDATE_MOUSEOVER_UNIT", function() Seen("mouseover") end)
 RPF.OnEvent("NAME_PLATE_UNIT_ADDED", function(unit) if not RPF.IsSecret(unit) then Seen(unit) end end)
-RPF.OnEvent("GROUP_ROSTER_UPDATE", GroupChanged)
+RPF.OnEvent("GROUP_ROSTER_UPDATE", function()
+    GroupChanged()
+    RPF.Send("JOURNAL_CONNECTIONS")
+end)
+RPF.OnEvent("GUILD_ROSTER_UPDATE", function() RPF.Send("JOURNAL_CONNECTIONS") end)
+RPF.OnEvent("FRIENDLIST_UPDATE", function() RPF.Send("JOURNAL_CONNECTIONS") end)
 RPF.OnEvent("PLAYER_ENTERING_WORLD", function()
     quietUntil = GetTime() + QUIET_AFTER_LOGIN
     C_Timer.After(QUIET_AFTER_LOGIN, GroupChanged)

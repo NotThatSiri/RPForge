@@ -218,25 +218,157 @@ end
 
 local viewer -- the "person" page's viewer
 local viewing -- whose profile is shown (an MSP name such as "Kiri Stormcrest")
+local tab = "profile" -- "profile" (their roleplay profile) or "journal" (what you know about them)
+local Journal = RPF.Journal
+
+-- The Journal side of someone's page: how you know them, connections, notes, tags, alts. Only for
+-- people in your Journal; all of it stays on your computer.
+local function RelationMenu(owner, list, key)
+    local entry = Journal.Get(viewing)
+    if not entry then return end
+    local name = viewing
+    local items = { { "Not set", function() Journal.Set(name, key, nil) end, checked = entry[key] == nil }, "-" }
+    for _, item in ipairs(list) do
+        local value = item[1]
+        items[#items + 1] = { item[2], function() Journal.Set(name, key, value) end, checked = entry[key] == value }
+    end
+    UI.ShowMenu(owner, items)
+end
+
+local function PickerButton(parent, list, key)
+    local b = UI.Button(parent, "", 200, 26)
+    b.label:ClearAllPoints()
+    b.label:SetPoint("LEFT", 10, 0)
+    b.label:SetPoint("RIGHT", -24, 0)
+    b.label:SetJustifyH("LEFT")
+    b.label:SetWordWrap(false)
+    local arrow = UI.Text(b, "v", 11, "muted", "CENTER")
+    arrow:SetPoint("RIGHT", -10, 0)
+    b:SetScript("OnClick", function(self) RelationMenu(self, list, key) end)
+    function b:Show_(entry)
+        local label, colour = Journal.RelationLabel(list, entry and entry[key])
+        self.label:SetText(label and (UI.ColorCode(colour) .. label .. "|r") or (UI.ColorCode("muted") .. "Not set|r"))
+    end
+    return b
+end
+
+local CONNECTION_LINES = 7
+
+local function BuildJournalPane(frame)
+    local pane = CreateFrame("Frame", nil, frame)
+    pane:SetPoint("TOPLEFT", 28, -122)
+    pane:SetPoint("BOTTOMRIGHT", -28, 16)
+    viewer.pane = pane
+    local LEFT = 330
+
+    local function Heading(text, x, y)
+        local h = UI.Text(pane, text, 10, "muted")
+        h:SetPoint("TOPLEFT", x, y)
+        return h
+    end
+
+    Heading("HOW YOU KNOW THEM", 0, 0)
+    local icLabel = UI.Text(pane, "In character", 12, "text")
+    icLabel:SetPoint("TOPLEFT", 0, -26)
+    pane.ic = PickerButton(pane, Journal.IC_RELATIONS, "ic")
+    pane.ic:SetPoint("TOPLEFT", 120, -20)
+    UI.Tooltip(pane.ic, "In character", "What your character thinks the two of them are to each other.")
+    local oocLabel = UI.Text(pane, "Out of character", 12, "text")
+    oocLabel:SetPoint("TOPLEFT", 0, -58)
+    pane.ooc = PickerButton(pane, Journal.OOC_RELATIONS, "ooc")
+    pane.ooc:SetPoint("TOPLEFT", 120, -52)
+    UI.Tooltip(pane.ooc, "Out of character", "You and the player: someone you RP with, a friend, or someone to avoid.")
+
+    Heading("CONNECTIONS", 0, -96)
+    pane.lines = {}
+    for i = 1, CONNECTION_LINES do
+        local line = UI.Text(pane, "", 11, "text")
+        line:SetPoint("TOPLEFT", 0, -114 - (i - 1) * 18)
+        line:SetWidth(LEFT - 10)
+        line:SetWordWrap(false)
+        pane.lines[i] = line
+    end
+
+    pane.tags = UI.Field(pane, "TAGS (SEPARATE THEM WITH COMMAS)", LEFT - 10, 200, function(text)
+        Journal.Set(viewing, "tags", text, true)
+    end)
+    pane.tags:SetPoint("TOPLEFT", 0, -250)
+    pane.alts = UI.Field(pane, "THEIR OTHER CHARACTERS (OOC)", LEFT - 10, 300, function(text)
+        Journal.Set(viewing, "alts", text, true)
+    end)
+    pane.alts:SetPoint("TOPLEFT", 0, -304)
+    local private = UI.Text(pane, "Only you see this. Nothing in your Journal is shared.", 10, "muted")
+    private:SetPoint("TOPLEFT", 0, -362)
+
+    pane.icNote = UI.TextArea(pane, "IN CHARACTER: WHAT YOUR CHARACTER KNOWS ABOUT THEM", 170, 4000, function(text)
+        Journal.Set(viewing, "icNote", text, true)
+    end)
+    pane.icNote:SetPoint("TOPLEFT", LEFT + 20, 0)
+    pane.icNote:SetPoint("RIGHT", pane, "RIGHT", 0, 0)
+    pane.oocNote = UI.TextArea(pane, "OUT OF CHARACTER: NOTES FOR YOU", 150, 4000, function(text)
+        Journal.Set(viewing, "oocNote", text, true)
+    end)
+    pane.oocNote:SetPoint("TOPLEFT", LEFT + 20, -204)
+    pane.oocNote:SetPoint("RIGHT", pane, "RIGHT", 0, 0)
+    pane:Hide()
+end
+
+local function RenderJournalPane()
+    local pane, entry = viewer.pane, Journal.Get(viewing)
+    if not pane or not entry then return end
+    pane.ic:Show_(entry)
+    pane.ooc:Show_(entry)
+    local lines = Journal.Connections(viewing)
+    for i, line in ipairs(pane.lines) do
+        local item = lines[i]
+        line:SetText(item and item[1] or "")
+        if item then UI.SetTextColor(line, item[2]) end
+    end
+    -- Don't replace what you're typing.
+    local function Fill(widget, box, value)
+        if not box:HasFocus() then widget:SetValue(value) end
+    end
+    Fill(pane.tags, pane.tags.box, entry.tags)
+    Fill(pane.alts, pane.alts.box, entry.alts)
+    Fill(pane.icNote, pane.icNote.edit, entry.icNote)
+    Fill(pane.oocNote, pane.oocNote.edit, entry.oocNote)
+end
+
+local function ShowTab()
+    local inJournal = viewing ~= nil and Journal.Has(viewing)
+    if not inJournal then tab = "profile" end
+    viewer.tabs:SetShown(inJournal)
+    viewer.tabs:SetValue(tab)
+    viewer.scroll:SetShown(tab == "profile")
+    viewer.pane:SetShown(tab == "journal")
+    if tab == "journal" then RenderJournalPane() end
+end
 
 local function RenderProfile()
     if not viewer or not viewing then return end
     if viewing == Sharing.MergedName("player") then
         RenderInto(viewer, Sharing.GetProfile(viewing), "Your own profile, as others see it", viewing)
         viewer.journal:Hide()
+        ShowTab()
         return
     end
     local person = RPF.db.people and RPF.db.people[viewing]
-    local entry = RPF.Journal.Get(viewing)
+    local entry = Journal.Get(viewing)
     local seen = math.max(entry and entry.seen or 0, person and person.seen or 0)
+    local relation = Journal.RelationText(entry)
     RenderInto(viewer, Sharing.GetProfile(viewing),
         "Character: " .. viewing .. (seen > 0 and ("   Last seen " .. Ago(seen)) or "")
-            .. (entry and entry.where and (" in " .. entry.where) or ""), viewing)
+            .. (entry and entry.where and (" in " .. entry.where) or "")
+            .. (relation ~= "" and ("   " .. relation) or ""), viewing)
     viewer.journal.label:SetText(entry and "Remove from Journal" or "Add to Journal")
     viewer.journal:SetShown(viewing ~= Sharing.MergedName("player"))
+    ShowTab()
 end
 RPF.Listen("JOURNAL_CHANGED", function(name)
     if name == viewing and viewer and viewer.frame:IsVisible() then RenderProfile() end
+end)
+RPF.Listen("JOURNAL_CONNECTIONS", function()
+    if viewer and viewer.pane and viewer.pane:IsVisible() then RenderJournalPane() end
 end)
 
 UI.RegisterPage({
@@ -252,23 +384,42 @@ UI.RegisterPage({
             v.journal:SetPoint("RIGHT", v.back, "LEFT", -8, 0)
             v.journal:SetScript("OnClick", function()
                 if not viewing then return end
-                if RPF.Journal.Has(viewing) then RPF.Journal.Remove(viewing) else RPF.Journal.Add(viewing) end
+                if Journal.Has(viewing) then
+                    Journal.Remove(viewing)
+                else
+                    tab = "journal" -- set first: adding redraws the page
+                    Journal.Add(viewing)
+                end
             end)
             return v.journal
         end)
+        -- Profile | Journal, for people in your Journal.
+        viewer.tabs = UI.Segmented(frame, { { "profile", "Profile" }, { "journal", "Journal" } }, 90, function(key)
+            tab = key
+            ShowTab()
+        end)
+        viewer.tabs:SetPoint("TOPRIGHT", -28, -80)
+        -- The "last seen" line stops before the tabs.
+        viewer.seen:SetPoint("TOPRIGHT", frame, "TOPRIGHT", -230, -92)
+        viewer.seen:SetWordWrap(false)
+        BuildJournalPane(frame)
     end,
-    onShow = RenderProfile,
+    onShow = function()
+        Journal.RequestGuild()
+        RenderProfile()
+    end,
 })
 
 -- Open someone's profile by their character name. Asks them for it if it isn't here yet.
--- Your own name opens your Profile page instead.
-function UI.ViewProfile(name)
+-- Your own name opens your Profile page instead. tabKey: "profile" (the default) or "journal".
+function UI.ViewProfile(name, tabKey)
     if not name or name == "" then return end
     if name == Sharing.MergedName("player") then
         UI.OpenWindow("myprofile")
         return
     end
     viewing = name
+    tab = tabKey or "profile"
     Sharing.RequestProfile(name)
     UI.OpenWindow("person")
 end
@@ -366,7 +517,8 @@ local function Gather(search)
         local field = Sharing.GetProfile(name) or (heard and heard.fields) or {}
         local className = entry.class and LOCALIZED_CLASS_NAMES_MALE and LOCALIZED_CLASS_NAMES_MALE[entry.class] or ""
         local haystack = strlower(name .. " " .. Plain(field.NA) .. " " .. Plain(field.NT) .. " " .. Plain(field.RA) .. " "
-            .. Plain(field.RC) .. " " .. (entry.race or "") .. " " .. className .. " " .. (entry.guild or ""))
+            .. Plain(field.RC) .. " " .. (entry.race or "") .. " " .. className .. " " .. (entry.guild or "") .. " "
+            .. Plain(Journal.RelationText(entry)) .. " " .. (entry.tags or "") .. " " .. (entry.alts or ""))
         local ok = true
         for _, word in ipairs(words) do
             if not haystack:find(word, 1, true) then ok = false break end
@@ -397,7 +549,9 @@ local function ShowPeoplePage(n)
             if Has(field.NT) then detail = (detail ~= "" and (detail .. "  |  ") or "") .. Plain(field.NT) end
             if info.guild then detail = (detail ~= "" and (detail .. "  |  ") or "") .. "<" .. info.guild .. ">" end
             row.detail:SetText(detail)
-            row.status:SetText(status and (UI.ColorCode(status[2]) .. status[1] .. "|r") or "")
+            -- How you know them, or else their roleplay status.
+            local relation = Journal.RelationText(info)
+            row.status:SetText(relation ~= "" and relation or (status and (UI.ColorCode(status[2]) .. status[1] .. "|r") or ""))
             row.seen:SetText(entry.seen > 0 and Ago(entry.seen) or "")
         end
     end
@@ -462,11 +616,11 @@ UI.RegisterPage({
             row.icon:EnableMouse(false)
             row.name = UI.Text(row, "", 13, "text")
             row.name:SetPoint("TOPLEFT", row.icon, "TOPRIGHT", 10, -1)
-            row.name:SetPoint("RIGHT", row, "RIGHT", -230, 0)
+            row.name:SetPoint("RIGHT", row, "RIGHT", -300, 0)
             row.name:SetWordWrap(false)
             row.detail = UI.Text(row, "", 10, "muted")
             row.detail:SetPoint("TOPLEFT", row.name, "BOTTOMLEFT", 0, -3)
-            row.detail:SetPoint("RIGHT", row, "RIGHT", -230, 0)
+            row.detail:SetPoint("RIGHT", row, "RIGHT", -300, 0)
             row.detail:SetWordWrap(false)
             row.status = UI.Text(row, "", 11, "text", "RIGHT")
             row.status:SetPoint("RIGHT", -110, 0)
@@ -474,7 +628,7 @@ UI.RegisterPage({
             row.seen:SetPoint("RIGHT", -12, 0)
             row:SetScript("OnEnter", function(self) UI.Backdrop(self, "panelAlt", "accent") end)
             row:SetScript("OnLeave", function(self) UI.Backdrop(self, "panel", "border") end)
-            row:SetScript("OnClick", function(self) if self.entry then UI.ViewProfile(self.entry.name) end end)
+            row:SetScript("OnClick", function(self) if self.entry then UI.ViewProfile(self.entry.name, "journal") end end)
             people.rows[i] = row
         end
 
