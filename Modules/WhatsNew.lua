@@ -22,6 +22,15 @@ local function Chat() return RPF.GetModule("RPChat") end
 -- Newest first. id: stays the same forever (it remembers that you read it). action(): returns the button's
 -- label and what it does, or nil for no button.
 WhatsNew.NOTES = {
+    { id = "road-map", version = "0.4.11", title = "Your road on the map",
+        body = "Each day of your road now has a map. Open a \"Your road\" day in the Diary and click Map: the "
+            .. "zone's map with the path you walked that day, and a pin for each thing that happened. Hover a pin "
+            .. "to read it. A day across several zones has a map for each.\n\n"
+            .. "People are on your road too: \"Wrote Kiri into my Journal.\" when you add someone, and \"Ran into "
+            .. "Kiri.\" when you come across someone from your Journal (at most once every two hours each). Their "
+            .. "Journal page says when and where you met.\n\n"
+            .. "The list of a day also shows where each thing happened.",
+        action = function() return "Open your Diary", function() UI.OpenWindow("diary") end end },
     { id = "road", version = "0.4.9", title = "Your road",
         body = "Your Diary now keeps your road for you. As you play, RP Forge writes down, in your character's "
             .. "voice, the tasks you take on, see through or lay aside; places you set foot in for the first "

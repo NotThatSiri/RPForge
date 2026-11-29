@@ -118,11 +118,13 @@ function Journal.Add(name, unit)
     local store = Store()
     if not store or not name or IsMe(name) then return false end
     if store.people[name] then return true end
-    local entry = { added = time() }
+    -- met / metWhere: when and where you added them (where you met), never changed after.
+    local entry = { added = time(), met = time(), metWhere = Here() }
     if unit and Journal.NameOfUnit(unit) == name then Note(entry, unit) end
     store.people[name] = entry
     Sharing.RequestProfile(name)
     RPF.Print((Ambiguate and Ambiguate(name, "none") or name) .. " added to your Journal.")
+    RPF.Send("JOURNAL_ADDED", name)
     RPF.Send("JOURNAL_CHANGED", name)
     return true
 end
@@ -261,6 +263,11 @@ function Journal.Connections(name)
             Line("Uses " .. (ADDONS[addon] or addon) .. (version ~= "" and (" " .. version) or ""), "muted")
         end
     end
+    local met = entry.met or entry.added
+    if met then
+        local metWhere = entry.metWhere or (not entry.met and entry.where) or nil
+        Line("Met " .. Journal.Ago(met) .. (metWhere and (" at " .. metWhere) or ""), "muted")
+    end
     local level = entry.level and ("Level " .. entry.level) or nil
     if level then Line(level .. " when you last saw them", "muted") end
     if #lines == 0 then Line("Nothing the game can tell yet. Seeing them, or a guild or friends list, fills this in.", "muted") end
@@ -393,6 +400,7 @@ local function Seen(unit, how)
     local seen, where = entry.seen, entry.where
     Note(entry, unit)
     Toast(name, how or "near", seen, where, entry.added)
+    RPF.Send("JOURNAL_SEEN", name, how or "near")
 end
 Journal.Seen = Seen
 

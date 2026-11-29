@@ -2,6 +2,21 @@
 
 All notable changes to RP Forge are listed here. Versions follow [Semantic Versioning](https://semver.org).
 
+## [0.4.11] - 2026-11-29
+
+### Added
+- **Map snapshots of your road.** A road day in the Diary has List | Map. Map shows the zone's own map
+  (the game's map art) with the path you walked that day as a line, and a pin for each thing that
+  happened, coloured by kind. Hover a pin to read it. A day across several zones lets you pick the map.
+- RP Forge now notes **where on the map** each thing on your road happened, and **your path**: a point
+  every few steps while you travel (not inside dungeons). Paths are kept for 60 days; the road itself
+  stays.
+- **People on your road:** "Wrote Kiri the Bold into my Journal." when you add someone, and "Ran into Kiri
+  the Bold." when you come across someone from your Journal (their nameplate, pointing at them,
+  targeting them), at most once every two hours for each person.
+- **Where you met** on a person's Journal page: "Met 3 days ago at Goldshire, Elwynn Forest".
+- A road day's list shows where each thing happened, whenever the place changes.
+
 ## [0.4.10] - 2026-11-29
 
 ### Added

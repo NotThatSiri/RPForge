@@ -252,7 +252,7 @@ local function PickerButton(parent, list, key)
     return b
 end
 
-local CONNECTION_LINES = 7
+local CONNECTION_LINES = 8
 
 local function BuildJournalPane(frame)
     local pane = CreateFrame("Frame", nil, frame)
@@ -292,21 +292,21 @@ local function BuildJournalPane(frame)
     pane.tags = UI.Field(pane, "TAGS (SEPARATE THEM WITH COMMAS)", LEFT - 10, 200, function(text)
         Journal.Set(viewing, "tags", text, true)
     end)
-    pane.tags:SetPoint("TOPLEFT", 0, -250)
+    pane.tags:SetPoint("TOPLEFT", 0, -268)
     pane.alts = UI.Field(pane, "THEIR OTHER CHARACTERS (OOC)", LEFT - 10, 300, function(text)
         Journal.Set(viewing, "alts", text, true)
     end)
-    pane.alts:SetPoint("TOPLEFT", 0, -304)
+    pane.alts:SetPoint("TOPLEFT", 0, -320)
     -- Diary entries about them.
     pane.write = UI.Button(pane, "Write about them", 150, 24)
-    pane.write:SetPoint("TOPLEFT", 0, -360)
+    pane.write:SetPoint("TOPLEFT", 0, -374)
     pane.write:SetScript("OnClick", function() if viewing then RPF.Diary.Write(viewing) end end)
     UI.Tooltip(pane.write, "Write about them", "A new Diary entry about them, for today.")
     pane.entries = UI.Button(pane, "Diary entries", 150, 24)
     pane.entries:SetPoint("LEFT", pane.write, "RIGHT", 8, 0)
     pane.entries:SetScript("OnClick", function() if viewing then RPF.Diary.OpenFor(viewing) end end)
     local private = UI.Text(pane, "Only you see this. Nothing in your Journal is shared.", 10, "muted")
-    private:SetPoint("TOPLEFT", 0, -396)
+    private:SetPoint("TOPLEFT", 0, -408)
 
     pane.icNote = UI.TextArea(pane, "IN CHARACTER: WHAT YOUR CHARACTER KNOWS ABOUT THEM", 170, 4000, function(text)
         Journal.Set(viewing, "icNote", text, true)

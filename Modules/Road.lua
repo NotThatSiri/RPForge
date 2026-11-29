@@ -9,6 +9,12 @@
 --   place     came upon a named place in a zone for the first time
 --   dungeon   went into a dungeon or raid
 --   item      came by a notable item (rare or better)
+--   group     joined a group, others joined, parted ways
+--   person    wrote someone into your Journal (how = "added"), or ran into someone in it ("met")
+--
+-- Each event also notes where on the map it happened (map = uiMapID, x and y from 0 to 1), and while you
+-- travel RP Forge notes your path, a point every few steps: road.trails["2026-11-29"] = { { t, map, x, y } }.
+-- Trails are kept for TRAIL_DAYS days.
 --
 -- RPF.char.journal.road = { events = { { at, kind, ... }, ... }, visited = { [place] = true }, titles = {} }
 -- Kept per character, on your computer, at most MAX_EVENTS (the oldest go first).
@@ -21,6 +27,11 @@ RPF.Road = Road
 local MAX_EVENTS = 3000
 local NOTABLE_QUALITY = 3 -- rare
 local SAME_DUNGEON = 3 * 3600 -- going back into the same dungeon within this is the same visit
+local MET_AGAIN = 2 * 3600     -- running into the same person again within this isn't news
+local TRAIL_EVERY = 5          -- seconds between looks at where you are
+local TRAIL_STEP = 0.004       -- how far (in map widths) you move before a new point
+local TRAIL_POINTS = 3000      -- points kept for a day
+local TRAIL_DAYS = 60
 
 local function Plain(value)
     if value == nil or RPF.IsSecret(value) then return nil end
@@ -35,10 +46,28 @@ local function Store()
     road.events = road.events or {}
     road.visited = road.visited or {}
     road.titles = road.titles or {}
+    road.trails = road.trails or {}
+    road.lastMet = road.lastMet or {}
     return road
 end
 
 function Road.On() return RPF.db.settings.journalRoad ~= false end
+
+-- Where you are on the map: uiMapID, x, y (x and y rounded, 0 to 1). nil inside places without a map
+-- position, or when the game hides it.
+local function Round(v) return math.floor(v * 1000 + 0.5) / 1000 end
+function Road.Position()
+    if not (C_Map and C_Map.GetBestMapForUnit and C_Map.GetPlayerMapPosition) then return nil end
+    local ok, map = pcall(C_Map.GetBestMapForUnit, "player")
+    map = ok and Plain(map) or nil
+    if type(map) ~= "number" then return nil end
+    local okPos, pos = pcall(C_Map.GetPlayerMapPosition, map, "player")
+    if not okPos or not pos or RPF.IsSecret(pos) or not pos.GetXY then return map end
+    local okXY, x, y = pcall(pos.GetXY, pos)
+    x, y = Plain(x), Plain(y)
+    if not okXY or type(x) ~= "number" or type(y) ~= "number" or (x == 0 and y == 0) then return map end
+    return map, Round(x), Round(y)
+end
 
 -- Add an event now.
 function Road.Record(kind, data)
@@ -48,6 +77,7 @@ function Road.Record(kind, data)
     event.kind = kind
     event.at = event.at or time()
     event.where = event.where or Journal.Here()
+    if event.map == nil then event.map, event.x, event.y = Road.Position() end
     road.events[#road.events + 1] = event
     while #road.events > MAX_EVENTS do table.remove(road.events, 1) end
     RPF.Send("ROAD_CHANGED", event)
@@ -81,6 +111,10 @@ function Road.Line(event)
         return "Ventured into " .. tostring(event.name) .. "."
     elseif kind == "item" then
         return "Came by " .. tostring(event.link or event.name) .. (event.count and event.count > 1 and (" x" .. event.count) or "") .. "."
+    elseif kind == "person" then
+        local who = RPF.Relationships and RPF.Relationships.Shown(event.name) or tostring(event.name)
+        if event.how == "added" then return "Wrote " .. who .. " into my Journal." end
+        return "Ran into " .. who .. "."
     elseif kind == "group" then
         local who = Road.Names(event.people)
         if event.how == "others" then
@@ -112,10 +146,12 @@ end
 
 -- A short summary of a day's events: "3 quests, 2 places, level 12".
 function Road.Summary(events)
-    local quests, places, items, deaths, dungeons, level, groups = 0, 0, 0, 0, 0, nil, 0
+    local quests, places, items, deaths, dungeons, level, groups, people = 0, 0, 0, 0, 0, nil, 0, 0
     for _, e in ipairs(events) do
         if e.kind == "group" then
             if e.how == "joined" then groups = groups + 1 end
+        elseif e.kind == "person" then
+            people = people + 1
         elseif e.kind == "quest" then quests = quests + 1
         elseif e.kind == "zone" or e.kind == "place" then places = places + 1
         elseif e.kind == "item" then items = items + 1
@@ -127,6 +163,7 @@ function Road.Summary(events)
     local function Count(n, one, many) if n > 0 then parts[#parts + 1] = n .. " " .. (n == 1 and one or many) end end
     Count(quests, "quest", "quests")
     Count(places, "new place", "new places")
+    Count(people, "meeting", "meetings")
     Count(groups, "group", "groups")
     Count(dungeons, "dungeon", "dungeons")
     Count(items, "find", "finds")
@@ -417,3 +454,70 @@ RPF.AddCommand("road", "Show the last things on your road", function()
         RPF.Print(date("%d %b %H:%M", e.at or 0) .. "  " .. Road.Line(e))
     end
 end)
+
+-- People ---------------------------------------------------------------------------------------------------------
+-- Writing someone into your Journal, and running into people in it (their nameplate, pointing at them,
+-- targeting them). Joining a group with them is already on the road as the group.
+
+RPF.Listen("JOURNAL_ADDED", function(name)
+    local road = Store()
+    if road then road.lastMet[name] = time() end
+    Road.Record("person", { how = "added", name = name })
+end)
+
+RPF.Listen("JOURNAL_SEEN", function(name, how)
+    local road = Store()
+    if not road or how == "group" then
+        if road then road.lastMet[name] = time() end
+        return
+    end
+    if road.lastMet[name] and time() - road.lastMet[name] < MET_AGAIN then return end
+    road.lastMet[name] = time()
+    Road.Record("person", { how = "met", name = name })
+end)
+
+-- The trail ------------------------------------------------------------------------------------------------------
+
+function Road.Trail(dayKey)
+    local road = Store()
+    return road and road.trails[dayKey] or {}
+end
+
+function Road.SampleTrail()
+    local road = Store()
+    if not road or not Road.On() then return end
+    if IsInInstance then
+        local inside = IsInInstance()
+        if inside then return end
+    end
+    local map, x, y = Road.Position()
+    if not x then return end
+    local key = Road.DayKey(time())
+    local trail = road.trails[key]
+    if not trail then
+        trail = {}
+        road.trails[key] = trail
+    end
+    local last = trail[#trail]
+    if last and last[2] == map and math.abs(last[3] - x) + math.abs(last[4] - y) < TRAIL_STEP then return end
+    trail[#trail + 1] = { time(), map, x, y }
+    while #trail > TRAIL_POINTS do table.remove(trail, 1) end
+end
+
+-- Old trails go (the events stay).
+function Road.PruneTrails()
+    local road = Store()
+    if not road then return end
+    local oldest = Road.DayKey(time() - TRAIL_DAYS * 86400)
+    for key in pairs(road.trails) do
+        if key < oldest then road.trails[key] = nil end
+    end
+end
+
+RPF.Listen("DATA_READY", function()
+    Road.PruneTrails()
+    if C_Timer and C_Timer.NewTicker then
+        C_Timer.NewTicker(TRAIL_EVERY, function() RPF.SafeCall("road trail", Road.SampleTrail) end)
+    end
+end)
+

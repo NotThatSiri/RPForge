@@ -215,6 +215,8 @@ local page
 local selected
 local listPage = 1
 local filter = { kind = nil, person = nil, search = "" }
+local roadMode = "list" -- the road view: "list" or "map"
+local roadMap           -- the map picked for it (when a day has several)
 
 local function Selected() return selected and Diary.Get(selected) end
 
@@ -393,6 +395,36 @@ local function BuildRoadView(frame)
     v.scroll:SetScrollChild(v.body)
     v.scroll:SetScript("OnSizeChanged", function(_, w) v.body:SetWidth(math.max(100, w)) end)
     v.lines = {}
+
+    -- List | Map. The map: the day's zone with your path and a pin for each thing that happened.
+    v.mode = UI.Segmented(v, { { "list", "List" }, { "map", "Map" } }, 60, function(value)
+        roadMode = value
+        RenderEditor()
+    end)
+    v.mode:SetPoint("TOPRIGHT", 0, 0)
+    v.mapPick = UI.Button(v, "", 220, 24)
+    v.mapPick:SetPoint("TOPLEFT", 0, -48)
+    v.mapPick.label:SetWordWrap(false)
+    v.mapPick.label:SetWidth(200)
+    v.mapPick:SetScript("OnClick", function(self)
+        local items = {}
+        for _, m in ipairs(v.maps or {}) do
+            local map = m.map
+            items[#items + 1] = { RPF.RoadMap.Name(map) or ("Map " .. map), function()
+                roadMap = map
+                RenderEditor()
+            end, checked = map == v.shownMap }
+        end
+        UI.ShowMenu(self, items)
+    end)
+    v.snap = RPF.RoadMap.New(v)
+    v.snap:SetPoint("TOPLEFT", 0, -80)
+    v.noMap = UI.Text(v, "No map for this day yet: your path is noted as you travel outside dungeons, and "
+        .. "the things on your road from now on get a pin.", 11, "muted")
+    v.noMap:SetPoint("TOPLEFT", 0, -52)
+    v.noMap:SetPoint("RIGHT", v, "RIGHT", 0, 0)
+    v.noMap:SetJustifyH("LEFT")
+
     -- Write about the day: a new entry on that day.
     v.write = UI.Button(v, "Write about this day", 160, 24, "primary")
     v.write:SetPoint("BOTTOMRIGHT", 0, 0)
@@ -430,6 +462,24 @@ local function LayoutChips(entry)
     e.yourself:SetShown(#people == 0)
 end
 
+local function RenderMap(v, day)
+    local trail = RPF.Road.Trail(day.day)
+    v.maps = RPF.RoadMap.MapsOf(trail, day.events)
+    local map = nil
+    for _, m in ipairs(v.maps) do if m.map == roadMap then map = roadMap end end
+    map = map or (v.maps[1] and v.maps[1].map)
+    v.shownMap = map
+    v.noMap:SetShown(map == nil)
+    v.mapPick:SetShown(map ~= nil)
+    v.snap:SetShown(map ~= nil)
+    if not map then return end
+    v.mapPick.label:SetText((RPF.RoadMap.Name(map) or ("Map " .. map)) .. (#v.maps > 1 and ("  (" .. #v.maps .. " maps)  v") or ""))
+    v.mapPick:SetEnabled(#v.maps > 1)
+    local width = math.max(200, v:GetWidth())
+    local height = math.max(150, v:GetHeight() - 80 - 34)
+    v.snap:Draw(map, trail, day.events, width, height)
+end
+
 local function RenderRoad(key)
     local v = page.roadView
     local day = RPF.Road and RPF.Road.Day(key)
@@ -437,7 +487,17 @@ local function RenderRoad(key)
     if not day then return end
     v.day = day
     v.date:SetText(Diary.LongDate(day.at))
+    v.mode:SetValue(roadMode)
+    v.scroll:SetShown(roadMode == "list")
+    if roadMode == "map" then
+        RenderMap(v, day)
+    else
+        v.mapPick:Hide()
+        v.snap:Hide()
+        v.noMap:Hide()
+    end
     local y = 0
+    local lastWhere
     for i, event in ipairs(day.events) do
         local line = v.lines[i]
         if not line then
@@ -448,7 +508,10 @@ local function RenderRoad(key)
         line.time:SetText(date("%H:%M", event.at or 0))
         line.time:ClearAllPoints()
         line.time:SetPoint("TOPLEFT", 0, -y - 1)
-        line.text:SetText(RPF.Road.Line(event))
+        -- Where it happened, when that changes.
+        local where = event.where ~= lastWhere and event.where or nil
+        lastWhere = event.where
+        line.text:SetText(RPF.Road.Line(event) .. (where and ("  " .. UI.ColorCode("muted") .. "- " .. where .. "|r") or ""))
         line.text:ClearAllPoints()
         line.text:SetPoint("TOPLEFT", 44, -y)
         line.text:SetWidth(math.max(100, (v.scroll:GetWidth() or 400) - 50))
