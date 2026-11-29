@@ -2,6 +2,14 @@
 
 All notable changes to RP Forge are listed here. Versions follow [Semantic Versioning](https://semver.org).
 
+## [0.4.6] - 2026-11-29
+
+### Fixed
+- Settings > Chat: the right-hand column (names and mentions, logs) ran past the edge of the window and
+  its texts ran into the buttons. The sound is now picked from a menu (with a Play button), the names
+  box has the whole width with Automatic under it, the log buttons fit side by side, and the hints are
+  shorter.
+
 ## [0.4.5] - 2026-11-29
 
 Journal part 4: the Diary.
