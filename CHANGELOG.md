@@ -2,6 +2,33 @@
 
 All notable changes to RP Forge are listed here. Versions follow [Semantic Versioning](https://semver.org).
 
+## [0.3.34] - 2026-11-28
+
+### Added
+- **What's new.** After an update, a panel shows what was added since the version you last played, even
+  across several updates, newest first:
+  - Each item says what it is and has a button that takes you there. The button fits your setup, for
+    example "Turn on the Whispers window" when it's off and "Open Whispers" when it's on.
+  - Items you haven't read have a dot. Previous and Next step through them.
+  - It doesn't open on a fresh install, waits a few seconds after you log in, and waits until you're out
+    of combat. "Show this after updates" turns it off.
+  - Open it any time with /rpf new or "What's new" in Settings > General (it shows how many are unread).
+
+## [0.3.33] - 2026-11-28
+
+### Added
+- **Make your own accent.** "Make your own..." on the Voice tab (or in the accent menu) starts an empty
+  accent, or a copy of one of your faction's accents, and opens the accent editor:
+  - Give it a name, and add changes. Each change has a strength (Light, Medium or Strong: the lowest one
+    that uses it), a kind (a word or phrase, a word ending like "ing" -> "in'", or a word beginning), what
+    you write and what it becomes.
+  - "Friend becomes lad or lass" works like Dwarven's.
+  - Try it at the bottom shows your text with the accent, at the strength you pick, as you edit.
+  - Everything is saved as you type. Delete accent removes it.
+- Your accents are kept for the whole account: any character can use them, whatever its race or faction.
+  Like the others, they only change your words while you are In Character. They're listed in the accent
+  menu with "Edit ..." for the one you use.
+
 ## [0.3.32] - 2026-11-28
 
 ### Added
