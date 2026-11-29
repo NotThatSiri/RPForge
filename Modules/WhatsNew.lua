@@ -22,6 +22,15 @@ local function Chat() return RPF.GetModule("RPChat") end
 -- Newest first. id: stays the same forever (it remembers that you read it). action(): returns the button's
 -- label and what it does, or nil for no button.
 WhatsNew.NOTES = {
+    { id = "diary", version = "0.4.5", title = "Your Diary",
+        body = "A Diary for each of your characters, at the top of the Journal. Write about your day: what your "
+            .. "character did, who they met, what they made of it. Each entry gets the date and the place you're "
+            .. "in, and is in character or out of character.\n\n"
+            .. "An entry can be about your own character, or name people from your Journal. Their Journal page "
+            .. "shows how many entries are about them, with a button to write a new one.\n\n"
+            .. "Search your Diary, or show only IC, only OOC, or the entries about one person. Wrote it a day "
+            .. "late? Move it to the day before with the arrows. /rpf diary starts a new entry.",
+        action = function() return "Open your Diary", function() UI.OpenWindow("diary") end end },
     { id = "relationships", version = "0.4.4", title = "Relationships",
         body = "A new Relationships page in the Journal: your character and someone else, written down the way "
             .. "you'd plan it for a story. The other person can be someone in your Journal, or any name you "

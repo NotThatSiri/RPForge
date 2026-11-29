@@ -2,6 +2,24 @@
 
 All notable changes to RP Forge are listed here. Versions follow [Semantic Versioning](https://semver.org).
 
+## [0.4.5] - 2026-11-29
+
+Journal part 4: the Diary.
+
+### Added
+- **Diary**, the first page of the Journal section: your own journal, one for each character. Each entry
+  has a date, a place (filled in with where you are, and changeable), IC or OOC, a title, and as much
+  text as you like.
+  - An entry is about your own character, or names people from your Journal (click a name to take it
+    off).
+  - The list shows the newest first. Search it (titles, text, places, names, days), or show only IC,
+    only OOC, or the entries about one person.
+  - Move an entry a day earlier or later with the arrows, never past today. A new entry starts IC or OOC
+    like your last one. An entry left empty is thrown away when you move on.
+  - /rpf diary starts a new entry.
+- On a person's Journal page: **Write about them** starts an entry about them, and a button shows how
+  many entries are about them and opens the Diary on just those.
+
 ## [0.4.4] - 2026-11-29
 
 Journal part 3: the relationship manager.

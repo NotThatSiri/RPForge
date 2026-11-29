@@ -297,8 +297,16 @@ local function BuildJournalPane(frame)
         Journal.Set(viewing, "alts", text, true)
     end)
     pane.alts:SetPoint("TOPLEFT", 0, -304)
+    -- Diary entries about them.
+    pane.write = UI.Button(pane, "Write about them", 150, 24)
+    pane.write:SetPoint("TOPLEFT", 0, -360)
+    pane.write:SetScript("OnClick", function() if viewing then RPF.Diary.Write(viewing) end end)
+    UI.Tooltip(pane.write, "Write about them", "A new Diary entry about them, for today.")
+    pane.entries = UI.Button(pane, "Diary entries", 150, 24)
+    pane.entries:SetPoint("LEFT", pane.write, "RIGHT", 8, 0)
+    pane.entries:SetScript("OnClick", function() if viewing then RPF.Diary.OpenFor(viewing) end end)
     local private = UI.Text(pane, "Only you see this. Nothing in your Journal is shared.", 10, "muted")
-    private:SetPoint("TOPLEFT", 0, -362)
+    private:SetPoint("TOPLEFT", 0, -396)
 
     pane.icNote = UI.TextArea(pane, "IN CHARACTER: WHAT YOUR CHARACTER KNOWS ABOUT THEM", 170, 4000, function(text)
         Journal.Set(viewing, "icNote", text, true)
@@ -318,6 +326,9 @@ local function RenderJournalPane()
     if not pane or not entry then return end
     pane.ic:Show_(entry)
     pane.ooc:Show_(entry)
+    local count = RPF.Diary.CountAbout(viewing)
+    pane.entries.label:SetText(count == 0 and "No Diary entries" or (count == 1 and "1 Diary entry" or (count .. " Diary entries")))
+    pane.entries:SetEnabled(count > 0)
     local lines = Journal.Connections(viewing)
     for i, line in ipairs(pane.lines) do
         local item = lines[i]
@@ -672,3 +683,6 @@ local function RefreshPeople()
 end
 RPF.Listen("PERSON_UPDATED", RefreshPeople)
 RPF.Listen("JOURNAL_CHANGED", RefreshPeople)
+RPF.Listen("DIARY_CHANGED", function()
+    if viewer and viewer.pane and viewer.pane:IsVisible() then RenderJournalPane() end
+end)
