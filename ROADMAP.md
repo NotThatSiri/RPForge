@@ -82,10 +82,11 @@ add them; RP Forge still remembers the profiles it hears, so tooltips and inspec
 | Order | Part | Contents |
 |---|---|---|
 | 1 | People you add | The People page becomes the Journal's people: only people you add. Right-click someone (in the world, their portrait, their name in chat, an RP chat message) to Inspect them or Add to Journal |
-| 2 | A person's page | Who they are (from their profile); how you're connected (same guild and rank, friends list, grouped now, uses RP Forge); your IC and OOC relationship; notes, dated notes, tags and alts |
-| 3 | Together | First met, last seen, how often and how long; a timeline of what you did together (grouped, traded, duels, dungeons, quests, roleplay in the RP chat) |
-| 4 | Your road | Quests taken, finished and laid aside, written in an RP voice; notable items; places visited; events such as levels, deaths and dungeon runs; grouped by day |
-| 5 | Home | Journal cards on Home: people met lately, and the last day's road |
+| 2 | A person's page | Who they are (from their profile); how you're connected (same guild and rank, friends list, grouped now, uses RP Forge); your IC and OOC relationship (Avoid is OOC only); notes, tags and alts |
+| 3 | Relationships | Your character and a counterpart (someone in your Journal, or any name you type, such as an NPC); what each is to the other, family or not; the opinion each shows of the other, -5 to +5; in advanced, the real opinion each way, how much it matters to each, and how honest each is. Fill in both sides yourself, or send your half to a counterpart who uses RP Forge to fill in theirs (only shown opinions travel) |
+| 4 | Together | First met, last seen, how often and how long; a timeline of what you did together (grouped, traded, duels, dungeons, quests, roleplay in the RP chat), with your own dated notes |
+| 5 | Your road | Quests taken, finished and laid aside, written in an RP voice; notable items; places visited; events such as levels, deaths and dungeon runs; grouped by day |
+| 6 | Home | Journal cards on Home: people met lately, and the last day's road |
 
 ## Principles
 
