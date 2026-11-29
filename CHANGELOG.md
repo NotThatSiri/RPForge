@@ -2,6 +2,14 @@
 
 All notable changes to RP Forge are listed here. Versions follow [Semantic Versioning](https://semver.org).
 
+## [0.4.7] - 2026-11-29
+
+### Changed
+- Relationships: what each is to the other is now written in your own words. Only the two names are fixed:
+  "Aldric [is sworn to] Kiri", "Kiri [owes a life debt to] Aldric". The suggestions fill in whole phrases
+  ("is the mentor of"), and picking one still fills in the other way round if it's empty. Roles saved in
+  0.4.4 become phrases ("mentor" becomes "is the mentor of").
+
 ## [0.4.6] - 2026-11-29
 
 ### Fixed

@@ -4,7 +4,8 @@
 -- only know from a story). For each relationship:
 --   type        how your character sees it (the Journal's in-character list: Friend, Rival, Foe...)
 --   familial    family or not (changes the role suggestions)
---   mine/theirs what each is to the other: "Kiri is the mentor of Bram", "Bram is the student of Kiri"
+--   mine/theirs what each is to the other, the words between the two names, typed freely:
+--               "Kiri [is the mentor of] Bram", "Bram [is sworn to] Kiri"
 --   shownMine   the opinion your character shows of them, -5 to +5 (shownTheirs: theirs of you)
 -- and, with Advanced:
 --   realMine / realTheirs              the opinion each really holds
@@ -46,11 +47,25 @@ Rel.FAMILY_ROLES = {
     { "cousin", "cousin" }, { "grandparent", "grandchild" }, { "grandchild", "grandparent" },
 }
 
+-- The words between the names for a suggested role: "is the mentor of".
+local function Phrase(role) return "is the " .. role .. " of" end
+Rel.Phrase = Phrase
+
 local function Store()
     if not RPF.char then return nil end
     RPF.char.journal = RPF.char.journal or {}
-    RPF.char.journal.relationships = RPF.char.journal.relationships or {}
-    return RPF.char.journal.relationships
+    local store = RPF.char.journal.relationships or {}
+    RPF.char.journal.relationships = store
+    -- 0.4.4 kept only the role ("mentor"); now it's the whole phrase between the names.
+    for _, rel in pairs(store) do
+        if not rel.phrased then
+            for _, key in ipairs({ "mine", "theirs" }) do
+                if type(rel[key]) == "string" then rel[key] = Phrase(rel[key]) end
+            end
+            rel.phrased = true
+        end
+    end
+    return store
 end
 
 local function Trim(text)
@@ -103,7 +118,7 @@ function Rel.New(counterpart)
     store[id] = {
         counterpart = counterpart ~= "" and counterpart or nil,
         type = entry and entry.ic or nil,
-        shownMine = 0, shownTheirs = 0,
+        shownMine = 0, shownTheirs = 0, phrased = true,
         created = time(), updated = time(),
     }
     RPF.Send("RELATIONSHIPS_CHANGED", id)
@@ -265,7 +280,7 @@ end
 -- A text box with a "v" button listing suggestions.
 local function SuggestBox(parent, width, suggestions, onChange, onSuggest)
     local box = UI.EditBox(parent, width, 24)
-    box:SetMaxLetters(60)
+    box:SetMaxLetters(80)
     box:SetScript("OnTextChanged", function(self, userInput)
         if userInput then RPF.SafeCall("text", onChange, self:GetText()) end
     end)
@@ -301,7 +316,6 @@ local function RowSub(rel)
     local parts = {}
     local typeLabel, colour = Journal.RelationLabel(Journal.IC_RELATIONS, rel.type)
     if typeLabel then parts[#parts + 1] = UI.ColorCode(colour) .. typeLabel .. "|r" end
-    if rel.theirs then parts[#parts + 1] = "your " .. rel.theirs end
     parts[#parts + 1] = UI.ColorCode(OpinionColour(rel.shownMine or 0)) .. Rel.OpinionText(rel.shownMine or 0) .. "|r"
     return table.concat(parts, "  -  ")
 end
@@ -359,7 +373,7 @@ local function RoleSuggestions()
     local rel = Selected()
     local list = {}
     for _, pair in ipairs(rel and rel.familial and Rel.FAMILY_ROLES or Rel.ROLES) do
-        list[#list + 1] = { pair[1], pair[2] }
+        list[#list + 1] = { Phrase(pair[1]), Phrase(pair[2]) }
     end
     return list
 end
@@ -417,14 +431,14 @@ local function BuildEditor(frame)
     e.familial:SetPoint("TOPLEFT", 200, -69)
     e.familial:SetWidth(100)
 
-    -- Roles: "Kiri is the mentor of Bram", both ways.
-    Label("WHAT EACH IS TO THE OTHER", -104)
+    -- Roles, both ways: "Kiri [is the mentor of] Bram". The words between the names are yours to write.
+    Label("WHAT EACH IS TO THE OTHER (WRITE YOUR OWN, OR PICK ONE)", -104)
     local function RoleRow(y, key, otherKey)
         local before = UI.Text(e, "", 12, "text", "RIGHT")
         before:SetPoint("TOPLEFT", 0, y - 5)
         before:SetWidth(130)
         before:SetWordWrap(false)
-        local box = SuggestBox(e, 150, RoleSuggestions, function(text) Rel.Set(selected, key, text, true); RenderList() end,
+        local box = SuggestBox(e, 220, RoleSuggestions, function(text) Rel.Set(selected, key, text, true); RenderList() end,
             function(text, pair)
                 Rel.Set(selected, key, text, true)
                 -- The other way round, if it's still empty: mentor -> student.
@@ -517,10 +531,10 @@ local function BuildEditor(frame)
     function e.RefreshNames()
         local rel = Selected()
         local me, them = First(Rel.MyName()), First(rel and rel.counterpart and Rel.Shown(rel.counterpart) or "Them")
-        e.mineBefore:SetText(me .. " is the")
-        e.mineAfter:SetText("of " .. them)
-        e.theirsBefore:SetText(them .. " is the")
-        e.theirsAfter:SetText("of " .. me)
+        e.mineBefore:SetText(me)
+        e.mineAfter:SetText(them)
+        e.theirsBefore:SetText(them)
+        e.theirsAfter:SetText(me)
         e.shownMineName:SetText(me .. " of " .. them)
         e.shownTheirsName:SetText(them .. " of " .. me)
         e.realMineName:SetText(me .. " of " .. them)
