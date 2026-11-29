@@ -2,6 +2,21 @@
 
 All notable changes to RP Forge are listed here. Versions follow [Semantic Versioning](https://semver.org).
 
+## [0.5.3] - 2026-11-29
+
+Character part 2: the character sheet.
+
+### Added
+- **Character sheet** (Character > Sheet), one for each of your characters, a light take on 5e:
+  - the six **abilities**: set each score with - and +, and the modifier is worked out (14 is +2);
+  - a **proficiency bonus** (+2 to start);
+  - the 18 usual **skills**, each with its ability: tick the ones your character is trained in, and the
+    proficiency bonus is added;
+  - **notes** for features, gear and anything else.
+- **Roll from the sheet:** click an ability or a skill to roll the check with the dice roller ("Ashe rolls
+  1d20+5 for Perception: 12 + 5 = 17"). Shift-click for a hidden roll. /rpf check perception (or str,
+  dex...) does the same from chat.
+
 ## [0.5.2] - 2026-11-29
 
 ### Added

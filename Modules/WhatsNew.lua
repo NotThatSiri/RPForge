@@ -22,6 +22,13 @@ local function Chat() return RPF.GetModule("RPChat") end
 -- Newest first. id: stays the same forever (it remembers that you read it). action(): returns the button's
 -- label and what it does, or nil for no button.
 WhatsNew.NOTES = {
+    { id = "sheet", version = "0.5.3", title = "Character sheet",
+        body = "Each of your characters has a sheet now: Character > Sheet. It's a light take on a 5e sheet: "
+            .. "the six abilities with their modifiers (14 is +2), a proficiency bonus, the usual skills (tick the "
+            .. "ones your character is trained in), and notes.\n\n"
+            .. "Click an ability or a skill to roll a check with the dice roller: \"Ashe rolls 1d20+5 for "
+            .. "Perception: 12 + 5 = 17\". Shift-click for a hidden roll. Or type /rpf check perception.",
+        action = function() return "Open your sheet", function() UI.OpenWindow("sheet") end end },
     { id = "dice", version = "0.5.0", title = "Dice roller",
         body = "Roll dice for your roleplay: click Dice in the RP chat's title, or type /rpf dice. Click the "
             .. "dice to build a roll (two d20 and a d6, say), + and - for the number added, give a reason if you "
