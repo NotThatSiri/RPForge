@@ -59,15 +59,17 @@ local function Times(n, one)
     return Number(n) .. " times"
 end
 
--- The day in your character's voice: a list of paragraphs.
-function Book.Summary(dayKey)
-    local Road = RPF.Road
-    local day = Road.Day(dayKey)
-    local events = day and day.events or {}
-    local stays = Road.Stays(dayKey)
-    local paragraphs = {}
+-- The part of the day a moment falls in, and their order.
+local PARTS = { "Night", "Morning", "Afternoon", "Evening" }
+function Book.PartOf(at)
+    local hour = tonumber(date("%H", at or 0)) or 12
+    if hour < 6 then return 1 elseif hour < 12 then return 2 elseif hour < 18 then return 3 end
+    return 4
+end
+Book.PARTS = PARTS
 
-    -- Where.
+-- Where you went: stays, flights, new zones, dungeons.
+local function WhereSentences(events, stays)
     local where = {}
     if #stays > 0 then
         local first = stays[1]
@@ -79,16 +81,59 @@ function Book.Summary(dayKey)
         if #stays > 5 then later[#later + 1] = Number(#stays - 5) .. " more places" end
         if #later > 0 then where[#where + 1] = "Later, " .. List(later) .. "." end
     end
-    local zones, dungeons = {}, {}
+    local zones, dungeons, flights = {}, {}, {}
     for _, e in ipairs(events) do
         if e.kind == "zone" then zones[#zones + 1] = e.name end
         if e.kind == "dungeon" then dungeons[#dungeons + 1] = e.name end
+        if e.kind == "flight" and e.to and flights[#flights] ~= e.to then flights[#flights + 1] = e.to end
     end
+    if #flights > 0 then where[#where + 1] = "I flew to " .. List(flights) .. "." end
     if #zones > 0 then where[#where + 1] = "For the first time, I set foot in " .. List(zones) .. "." end
     if #dungeons > 0 then where[#where + 1] = "I ventured into " .. List(dungeons) .. "." end
-    if #where > 0 then paragraphs[#paragraphs + 1] = table.concat(where, " ") end
+    return where
+end
 
-    -- Who.
+-- What you did: tasks, levels, falls, finds, gear.
+local function DeedSentences(events)
+    local deeds = {}
+    local took, done, left, deaths, level, finds, gear = 0, 0, 0, 0, nil, {}, {}
+    for _, e in ipairs(events) do
+        if e.kind == "quest" then
+            if e.how == "done" then done = done + 1 elseif e.how == "left" then left = left + 1 else took = took + 1 end
+        elseif e.kind == "death" then deaths = deaths + 1
+        elseif e.kind == "level" then level = math.max(level or 0, e.level or 0)
+        elseif e.kind == "item" then finds[#finds + 1] = e.link or e.name
+        elseif e.kind == "gear" then gear[#gear + 1] = e end
+    end
+    local quests = {}
+    if took > 0 then quests[#quests + 1] = "took on " .. (took == 1 and "a task" or (Number(took) .. " tasks")) end
+    if done > 0 then quests[#quests + 1] = "saw " .. (done == 1 and "one" or Number(done)) .. " through" end
+    if left > 0 then quests[#quests + 1] = "laid " .. (left == 1 and "one" or Number(left)) .. " aside" end
+    if #quests > 0 then deeds[#deeds + 1] = "I " .. List(quests) .. "." end
+    if level then deeds[#deeds + 1] = "I grew stronger, and reached level " .. level .. "." end
+    if deaths > 0 then deeds[#deeds + 1] = "I fell " .. Times(deaths, "once") .. ", and rose again." end
+    if #finds > 0 then
+        local shown = {}
+        for i = 1, math.min(#finds, 3) do shown[i] = finds[i] end
+        if #finds > 3 then shown[#shown + 1] = Number(#finds - 3) .. " more" end
+        deeds[#deeds + 1] = "I came by " .. List(shown) .. "."
+    end
+    if #gear > 0 then
+        local first = gear[1]
+        if first.old then
+            deeds[#deeds + 1] = "My " .. first.old .. " made way for " .. first.new .. "."
+        else
+            deeds[#deeds + 1] = "I put on " .. first.new .. "."
+        end
+        if #gear == 2 then deeds[#deeds + 1] = "One more piece of gear changed too."
+        elseif #gear > 2 then deeds[#deeds + 1] = (Number(#gear - 1):gsub("^%l", strupper)) .. " more pieces of gear changed too." end
+    end
+    return deeds
+end
+
+-- Who you were with (the whole day: time together is noted by day).
+local function WhoSentences(events, dayKey)
+    local Road = RPF.Road
     local who = {}
     local together = Road.Together(dayKey)
     if #together > 0 then
@@ -106,35 +151,53 @@ function Book.Summary(dayKey)
     end
     if #met > 0 then who[#who + 1] = "I ran into " .. List(met) .. "." end
     if #added > 0 then who[#who + 1] = "I wrote " .. List(added) .. " into my Journal." end
-    if #who > 0 then paragraphs[#paragraphs + 1] = table.concat(who, " ") end
+    return who
+end
 
-    -- What.
-    local deeds = {}
-    local took, done, left, deaths, level, finds = 0, 0, 0, 0, nil, {}
+-- The day in your character's voice: a list of paragraphs. A day spread over several parts (morning,
+-- afternoon, evening, night) gets a paragraph for each, starting with its name; who you were with comes
+-- last, for the whole day.
+function Book.Summary(dayKey)
+    local Road = RPF.Road
+    local day = Road.Day(dayKey)
+    local events = day and day.events or {}
+    local stays = Road.Stays(dayKey)
+    local paragraphs = {}
+
+    -- Which parts of the day had something.
+    local byPart = {}
+    for i = 1, 4 do byPart[i] = { events = {}, stays = {} } end
     for _, e in ipairs(events) do
-        if e.kind == "quest" then
-            if e.how == "done" then done = done + 1 elseif e.how == "left" then left = left + 1 else took = took + 1 end
-        elseif e.kind == "death" then deaths = deaths + 1
-        elseif e.kind == "level" then level = math.max(level or 0, e.level or 0)
-        elseif e.kind == "item" then finds[#finds + 1] = e.link or e.name end
+        if e.kind ~= "person" and e.kind ~= "group" then table.insert(byPart[Book.PartOf(e.at)].events, e) end
     end
-    local quests = {}
-    if took > 0 then quests[#quests + 1] = "took on " .. (took == 1 and "a task" or (Number(took) .. " tasks")) end
-    if done > 0 then quests[#quests + 1] = "saw " .. (done == 1 and "one" or Number(done)) .. " through" end
-    if left > 0 then quests[#quests + 1] = "laid " .. (left == 1 and "one" or Number(left)) .. " aside" end
-    if #quests > 0 then deeds[#deeds + 1] = "I " .. List(quests) .. "." end
-    if level then deeds[#deeds + 1] = "I grew stronger, and reached level " .. level .. "." end
-    if deaths > 0 then deeds[#deeds + 1] = "I fell " .. Times(deaths, "once") .. ", and rose again." end
-    if #finds > 0 then
-        local shown = {}
-        for i = 1, math.min(#finds, 3) do shown[i] = finds[i] end
-        if #finds > 3 then shown[#shown + 1] = Number(#finds - 3) .. " more" end
-        deeds[#deeds + 1] = "I came by " .. List(shown) .. "."
+    for _, s in ipairs(stays) do table.insert(byPart[Book.PartOf(s.t)].stays, s) end
+    local used = {}
+    for i = 1, 4 do
+        local sentences = {}
+        for _, line in ipairs(WhereSentences(byPart[i].events, byPart[i].stays)) do sentences[#sentences + 1] = line end
+        for _, line in ipairs(DeedSentences(byPart[i].events)) do sentences[#sentences + 1] = line end
+        if #sentences > 0 then used[#used + 1] = { part = i, text = table.concat(sentences, " ") } end
     end
-    if #deeds > 0 then paragraphs[#paragraphs + 1] = table.concat(deeds, " ") end
+
+    if #used == 1 then
+        paragraphs[1] = used[1].text
+    else
+        for _, u in ipairs(used) do
+            paragraphs[#paragraphs + 1] = Book.Heading(PARTS[u.part]) .. "\n" .. u.text
+        end
+    end
+    local who = WhoSentences(events, dayKey)
+    if #who > 0 then paragraphs[#paragraphs + 1] = table.concat(who, " ") end
 
     if #paragraphs == 0 then paragraphs[1] = "A quiet day. Nothing on my road." end
     return paragraphs
+end
+
+-- A part-of-day heading inside the text: "MORNING", in the faded ink.
+function Book.Heading(text)
+    local c = Book.Colour and Book.Colour("muted") or { 0.5, 0.4, 0.3 }
+    return string.format("|cff%02x%02x%02x%s|r", math.floor(c[1] * 255 + 0.5), math.floor(c[2] * 255 + 0.5),
+        math.floor(c[3] * 255 + 0.5), strupper(text))
 end
 
 -- Days: every day with something on your road or in your Diary, newest first: { { day, at } }.

@@ -22,6 +22,18 @@ local function Chat() return RPF.GetModule("RPChat") end
 -- Newest first. id: stays the same forever (it remembers that you read it). action(): returns the button's
 -- label and what it does, or nil for no button.
 WhatsNew.NOTES = {
+    { id = "home-journal", version = "0.4.24", title = "Your Journal on Home",
+        body = "Home now has three Journal cards under the RP Forge card: the people from your Journal you saw "
+            .. "this week (click one to see what you've done together), today's Diary with a button to write, "
+            .. "and the last day of your road, with a button to open it as a book.",
+        action = function() return "Go Home", function() UI.OpenWindow("home") end end },
+    { id = "road-flights-gear", version = "0.4.24", title = "Flights, gear and times of day",
+        body = "Your road now notes your flights (\"Flew to Westfall.\") and new gear: \"My Magician's Mantle "
+            .. "made way for Berylline Pads.\" Gear counts when it's uncommon or better and you've never worn "
+            .. "it before, so swapping between pieces you have isn't news.\n\n"
+            .. "In the book, a day spread over the morning, afternoon, evening or night is written out a part "
+            .. "at a time.",
+        action = function() return "Open the book", function() if RPF.Book then RPF.Book.Open() end end end },
     { id = "together", version = "0.4.23", title = "Together",
         body = "Everyone in your Journal now has a Together tab on their page, next to Profile and Journal.\n\n"
             .. "At a glance: when and where you first met, when you last saw them, how many days you've spent "

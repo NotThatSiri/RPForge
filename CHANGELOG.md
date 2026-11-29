@@ -2,6 +2,26 @@
 
 All notable changes to RP Forge are listed here. Versions follow [Semantic Versioning](https://semver.org).
 
+## [0.4.24] - 2026-11-29
+
+Journal part 7 (Home), and the last parts of your road.
+
+### Added
+- **Journal cards on Home**, under the RP Forge card:
+  - **People met lately:** people from your Journal you saw this week, most recent first. Click one to
+    open their Together tab.
+  - **Today's Diary:** what you wrote today (click to open), with **+ Write** and **Diary**.
+  - **Your road:** the last day on your road, its short summary and the start of how the book tells it,
+    with **Open the book**.
+- **Flights** on your road: "Flew to Westfall from Goldshire, Elwynn Forest."
+- **Gear** on your road: "My Magician's Mantle made way for Berylline Pads." It counts gear that's
+  uncommon or better and that you've never worn before; swapping between pieces you have, shirts, and
+  what you wear when you log in aren't news. The book adds "One more piece of gear changed too." when
+  there's more.
+- **Times of day** in the book: a day spread over the night, morning, afternoon or evening is written out
+  a part at a time, under its name. Who you travelled with stays one paragraph for the whole day.
+- The road's one-line summary in the Diary counts flights and new gear too.
+
 ## [0.4.23] - 2026-11-29
 
 Journal part 6: Together.

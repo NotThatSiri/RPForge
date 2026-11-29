@@ -4,7 +4,7 @@ local UI = RPF.UI
 
 local GITHUB_URL = "https://github.com/NotThatSiri/RPForge"
 
--- Home: your character's banner, your status, and RP Forge's own card. More cards arrive with later updates.
+-- Home: your character's banner, your status, RP Forge's own card, and the Journal's cards (HomeJournal.lua).
 local Profiles = RPF.Profiles
 local Backgrounds = UI.Backgrounds
 local home -- the built Home page
@@ -268,6 +268,9 @@ UI.RegisterPage({
                 if page:IsVisible() then page.players:SetText(tostring(CountPlayers())) end
             end)
         end)
+
+        -- The Journal's cards: people met lately, today's Diary, your road (HomeJournal.lua).
+        if RPF.HomeJournal then RPF.HomeJournal.Build(page, card) end
     end,
     onShow = function(page)
         RefreshHome()
@@ -278,6 +281,7 @@ UI.RegisterPage({
             page.version:SetText(RPF.VERSION)
         end
         page.players:SetText(tostring(CountPlayers()))
+        if RPF.HomeJournal then RPF.HomeJournal.Refresh() end
     end,
 })
 

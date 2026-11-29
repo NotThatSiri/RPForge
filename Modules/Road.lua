@@ -11,6 +11,8 @@
 --   item      came by a notable item (rare or better)
 --   group     joined a group, others joined, parted ways
 --   person    wrote someone into your Journal (how = "added"), or ran into someone in it ("met")
+--   flight    took a flight (from, to)
+--   gear      put on a piece of gear you hadn't worn before (new, old: item links)
 --
 -- Each event also notes where on the map it happened (map = uiMapID, x and y from 0 to 1), and while you
 -- travel RP Forge notes your path, a point every few steps: road.trails["2026-11-29"] = { { t, map, x, y } }.
@@ -52,6 +54,7 @@ local function Store()
     road.titles = road.titles or {}
     road.trails = road.trails or {}
     road.lastMet = road.lastMet or {}
+    road.gearSeen = road.gearSeen or {}
     road.visits = road.visits or {}
     road.together = road.together or {}
     return road
@@ -167,6 +170,11 @@ function Road.Line(event)
         return "Came by " .. tostring(event.link or event.name) .. (event.count and event.count > 1 and (" x" .. event.count) or "") .. "."
     elseif kind == "stay" then
         return "Stayed at " .. tostring(event.name) .. (event.seconds and (", " .. Road.Duration(event.seconds)) or "") .. "."
+    elseif kind == "flight" then
+        return "Flew to " .. tostring(event.to) .. (event.from and (" from " .. event.from) or "") .. "."
+    elseif kind == "gear" then
+        if event.old then return "My " .. tostring(event.old) .. " made way for " .. tostring(event.new) .. "." end
+        return "Put on " .. tostring(event.new) .. "."
     elseif kind == "person" then
         local who = RPF.Relationships and RPF.Relationships.Shown(event.name) or tostring(event.name)
         if event.how == "added" then return "Wrote " .. who .. " into my Journal." end
@@ -203,6 +211,7 @@ end
 -- A short summary of a day's events: "3 quests, 2 places, level 12".
 function Road.Summary(events)
     local quests, places, items, deaths, dungeons, level, groups, people = 0, 0, 0, 0, 0, nil, 0, 0
+    local flights, gear = 0, 0
     for _, e in ipairs(events) do
         if e.kind == "group" then
             if e.how == "joined" then groups = groups + 1 end
@@ -211,6 +220,8 @@ function Road.Summary(events)
         elseif e.kind == "quest" then quests = quests + 1
         elseif e.kind == "zone" or e.kind == "place" then places = places + 1
         elseif e.kind == "item" then items = items + 1
+        elseif e.kind == "flight" then flights = flights + 1
+        elseif e.kind == "gear" then gear = gear + 1
         elseif e.kind == "death" then deaths = deaths + 1
         elseif e.kind == "dungeon" then dungeons = dungeons + 1
         elseif e.kind == "level" then level = math.max(level or 0, e.level or 0) end
@@ -220,6 +231,8 @@ function Road.Summary(events)
     Count(quests, "quest", "quests")
     Count(places, "new place", "new places")
     Count(people, "meeting", "meetings")
+    Count(flights, "flight", "flights")
+    Count(gear, "new piece of gear", "new pieces of gear")
     Count(groups, "group", "groups")
     Count(dungeons, "dungeon", "dungeons")
     Count(items, "find", "finds")
@@ -388,7 +401,7 @@ local function IsMine(text)
     return false
 end
 
-local QUALITY_COLOURS = { ["0070dd"] = 3, ["a335ee"] = 4, ["ff8000"] = 5, ["e6cc80"] = 6 }
+local QUALITY_COLOURS = { ["9d9d9d"] = 0, ["ffffff"] = 1, ["1eff00"] = 2, ["0070dd"] = 3, ["a335ee"] = 4, ["ff8000"] = 5, ["e6cc80"] = 6 }
 
 local function Quality(link)
     if C_Item and C_Item.GetItemQualityByID then
@@ -703,3 +716,73 @@ function Road.PruneTrails()
     end
 end
 
+-- Flights ---------------------------------------------------------------------------------------------------------
+-- The game takes control of your character when a flight starts and gives it back when it lands.
+
+local flying, flightFrom = false, nil
+
+RPF.OnEvent("PLAYER_CONTROL_LOST", function()
+    C_Timer.After(1, function()
+        if UnitOnTaxi and UnitOnTaxi("player") then
+            flying = true
+            flightFrom = Journal.Here()
+        end
+    end)
+end)
+
+RPF.OnEvent("PLAYER_CONTROL_GAINED", function()
+    if not flying then return end
+    flying = false
+    local from = flightFrom
+    -- A moment after landing, so the zone is the new one.
+    C_Timer.After(1, function()
+        local zone = GetRealZoneText and Plain(GetRealZoneText())
+        if type(zone) ~= "string" or zone == "" then return end
+        Road.Record("flight", { from = from, to = zone })
+    end)
+end)
+
+-- Gear --------------------------------------------------------------------------------------------------------------
+-- Putting on a piece you've never worn before (uncommon or better). Swapping between pieces you already have
+-- isn't news, and neither is what you wear when you log in.
+
+local GEAR_QUALITY = 2
+local worn = {}       -- slot -> item link now
+local gearReady = false
+
+local function ItemId(link) return tonumber(tostring(link or ""):match("item:(%d+)")) end
+
+local function NoteGear(silently)
+    local road = Store()
+    for slot = 1, 19 do
+        local link = GetInventoryItemLink and Plain(GetInventoryItemLink("player", slot)) or nil
+        worn[slot] = link
+        local id = ItemId(link)
+        if road and id and silently then road.gearSeen[id] = true end
+    end
+end
+
+RPF.OnEvent("PLAYER_ENTERING_WORLD", function()
+    gearReady = false
+    C_Timer.After(3, function()
+        NoteGear(true)
+        gearReady = true
+    end)
+end)
+
+RPF.OnEvent("PLAYER_EQUIPMENT_CHANGED", function(slot)
+    local road = Store()
+    slot = tonumber(Plain(slot))
+    if not gearReady or not road or not slot or slot < 1 or slot > 19 or slot == 4 then return end -- (4: the shirt)
+    local old = worn[slot]
+    local link = GetInventoryItemLink and Plain(GetInventoryItemLink("player", slot)) or nil
+    worn[slot] = link
+    local id = ItemId(link)
+    if not id or link == old then return end
+    local seen = road.gearSeen[id]
+    road.gearSeen[id] = true
+    local oldId = ItemId(old)
+    if oldId then road.gearSeen[oldId] = true end
+    if seen or Quality(link) < GEAR_QUALITY then return end
+    Road.Record("gear", { new = link, old = old })
+end)
