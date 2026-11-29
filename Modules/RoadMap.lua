@@ -102,22 +102,29 @@ function RoadMap.Areas(mapID)
 end
 
 -- The maps a day touched, most used first: { { map, count } }.
+-- A map counts when something happened on it, or you walked there a while (a minute of path): a flight
+-- crossing a corner of a zone (path noted before 0.4.30) doesn't make it a map of the day.
+local MIN_PATH_POINTS = 12
 function RoadMap.MapsOf(trail, events)
-    local count, list = {}, {}
+    local count, points, pins, list = {}, {}, {}, {}
     local Zone = RPF.Road.ZoneOf
     for _, p in ipairs(trail or {}) do
         local zone = Zone(p[2])
         count[zone] = (count[zone] or 0) + 1
+        points[zone] = (points[zone] or 0) + 1
     end
     for _, e in ipairs(events or {}) do
         if e.map and e.x then
             local zone = Zone(e.map)
             count[zone] = (count[zone] or 0) + 3
+            pins[zone] = (pins[zone] or 0) + 1
         end
     end
     for map, n in pairs(count) do
         -- (Points noted on a continent's map, before 0.4.21, are left out.)
-        if RPF.Road.IsZoneMap(map) then list[#list + 1] = { map = map, count = n } end
+        if RPF.Road.IsZoneMap(map) and ((pins[map] or 0) > 0 or (points[map] or 0) >= MIN_PATH_POINTS) then
+            list[#list + 1] = { map = map, count = n }
+        end
     end
     table.sort(list, function(a, b) return a.count > b.count end)
     return list

@@ -2,6 +2,17 @@
 
 All notable changes to RP Forge are listed here. Versions follow [Semantic Versioning](https://semver.org).
 
+## [0.4.30] - 2026-11-29
+
+### Fixed
+- Flights filled your road with places you only flew over ("Came upon Mirror Lake", "Set foot in
+  Duskwood for the first time"). In the air RP Forge now notes nothing about places, no discoveries,
+  path or stays, only the flight itself. The stay before you took off ends there.
+- "Set foot in ... for the first time" could name a building ("Sentinel Tower") or come from the
+  continent's map on a flight. It now only appears on the ground, with the zone's name from its map.
+- A day's maps could include a zone you only flew over a corner of. A map now shows when something
+  happened on it, or you walked there for a while.
+
 ## [0.4.29] - 2026-11-29
 
 ### Added

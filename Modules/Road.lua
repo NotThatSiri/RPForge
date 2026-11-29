@@ -65,6 +65,10 @@ end
 
 function Road.On() return RPF.db.settings.journalRoad ~= false end
 
+-- On a flight path now. Nothing about places is noted in the air: not the path, stays or discoveries
+-- (flying over a farm isn't coming upon it), only the flight itself.
+function Road.Flying() return UnitOnTaxi ~= nil and UnitOnTaxi("player") == true end
+
 -- Where you are on the map: uiMapID, x, y (x and y rounded, 0 to 1). nil inside places without a map
 -- position, or when the game hides it.
 local function Round(v) return math.floor(v * 1000 + 0.5) / 1000 end
@@ -364,7 +368,7 @@ end
 -- First visits. The first time RP Forge runs for a character, where you stand doesn't count as new.
 local function CheckPlace()
     local road = Store()
-    if not road then return end
+    if not road or Road.Flying() then return end
     local dungeon = InDungeon()
     if dungeon then
         if road.lastDungeon ~= dungeon or time() - (road.lastDungeonAt or 0) > SAME_DUNGEON then
@@ -406,17 +410,22 @@ local function DiscoverPatterns()
     return discoverPatterns
 end
 
--- How many areas of your zone's map you've explored (the game's count).
-local function ExploredInZone()
-    if not (C_Map and C_Map.GetBestMapForUnit and C_MapExplorationInfo and C_MapExplorationInfo.GetExploredMapTextures) then return nil end
+-- The zone you're in, from its map (never a building's name): its name, and how many of its areas you've
+-- explored (the game's count). nil when the map isn't a zone's (a continent's, as on flights).
+local function ZoneNow()
+    if not (C_Map and C_Map.GetBestMapForUnit and C_Map.GetMapInfo and C_MapExplorationInfo
+        and C_MapExplorationInfo.GetExploredMapTextures) then return nil end
     local ok, map = pcall(C_Map.GetBestMapForUnit, "player")
     map = ok and Plain(map) or nil
     if not map then return nil end
-    local okAreas, areas = pcall(C_MapExplorationInfo.GetExploredMapTextures, Road.ZoneOf(map))
+    local zone = Road.ZoneOf(map)
+    local okInfo, info = pcall(C_Map.GetMapInfo, zone)
+    if not okInfo or not info or info.mapType ~= ZONE or type(info.name) ~= "string" then return nil end
+    local okAreas, areas = pcall(C_MapExplorationInfo.GetExploredMapTextures, zone)
     if not okAreas or type(areas) ~= "table" then return nil end
     local n = 0
     for _, area in ipairs(areas) do if not area.isShownByMouseOver then n = n + 1 end end
-    return n
+    return info.name, n
 end
 
 -- A "Discovered ..." message: the place, and the zone too when it's the first place you found there.
@@ -428,12 +437,13 @@ function Road.Discovered(message)
         name = message:match(pattern)
         if name then break end
     end
-    if not name then return end
-    local zone = GetRealZoneText and Plain(GetRealZoneText())
+    if not name or Road.Flying() then return end
+    local mapZone, explored = ZoneNow()
+    local zone = mapZone or (GetRealZoneText and Plain(GetRealZoneText()))
     if type(zone) ~= "string" or zone == "" then zone = name end
-    local explored = ExploredInZone()
-    if explored ~= nil and explored <= 1 then
-        Road.Record("zone", { name = zone, where = zone })
+    -- The first place you find in a zone: the zone is new too.
+    if mapZone and explored <= 1 then
+        Road.Record("zone", { name = mapZone, where = mapZone })
     end
     if name ~= zone then Road.Record("place", { name = name, where = name .. ", " .. zone }) end
 end
@@ -623,7 +633,7 @@ end
 
 function Road.SampleTrail()
     local road = Store()
-    if not road or not Road.On() then return end
+    if not road or not Road.On() or Road.Flying() then return end
     if IsInInstance then
         local inside = IsInInstance()
         if inside then return end
@@ -705,6 +715,8 @@ function Road.Tick()
         current = nil
         Road.Visit(place, zone)
     end
+    -- In the air: the stay before ends at take-off (a new one starts after landing).
+    if Road.Flying() then current = nil end
     if current then
         current.last = now
         if not current.x then current.map, current.x, current.y = Road.Position() end
