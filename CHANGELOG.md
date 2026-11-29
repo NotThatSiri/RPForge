@@ -2,6 +2,13 @@
 
 All notable changes to RP Forge are listed here. Versions follow [Semantic Versioning](https://semver.org).
 
+## [0.4.28] - 2026-11-29
+
+### Fixed
+- Flights weren't on your road: they waited for game events this client doesn't send on flight paths.
+  RP Forge now also looks every few seconds whether you're on a flight, and notes it when you land. The
+  destination you pick at the flight master is used for it ("Flew to Stormwind, Elwynn").
+
 ## [0.4.27] - 2026-11-29
 
 ### Fixed

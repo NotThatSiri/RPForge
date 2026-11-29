@@ -644,6 +644,7 @@ function Road.Tick()
         current.last = now
         if not current.x then current.map, current.x, current.y = Road.Position() end
     end
+    if Road.CheckFlight then Road.CheckFlight() end
     local names = Road.GroupNames and Road.GroupNames() or nil
     if names and #names > 0 then
         local key = Road.DayKey(now)
@@ -747,29 +748,44 @@ function Road.PruneTrails()
 end
 
 -- Flights ---------------------------------------------------------------------------------------------------------
--- The game takes control of your character when a flight starts and gives it back when it lands.
+-- On a flight path the game says you're on a taxi (UnitOnTaxi). RP Forge looks every few seconds (from the
+-- road's tick) and when the game takes or gives back control of your character, so a flight is caught
+-- either way. The destination you pick at the flight master is remembered for when you land.
 
-local flying, flightFrom = false, nil
+local flying, flightFrom, flightTo = false, nil, nil
 
-RPF.OnEvent("PLAYER_CONTROL_LOST", function()
-    C_Timer.After(1, function()
-        if UnitOnTaxi and UnitOnTaxi("player") then
-            flying = true
-            flightFrom = Journal.Here()
-        end
-    end)
-end)
+local function OnTaxi() return UnitOnTaxi and UnitOnTaxi("player") == true end
 
-RPF.OnEvent("PLAYER_CONTROL_GAINED", function()
-    if not flying then return end
-    flying = false
-    local from = flightFrom
-    -- A moment after landing, so the zone is the new one.
-    C_Timer.After(1, function()
-        local zone = GetRealZoneText and Plain(GetRealZoneText())
-        if type(zone) ~= "string" or zone == "" then return end
-        Road.Record("flight", { from = from, to = zone })
-    end)
+-- Called on the tick and the control events: notices a flight starting and landing.
+function Road.CheckFlight()
+    if not flying and OnTaxi() then
+        flying = true
+        flightFrom = Journal.Here()
+    elseif flying and not OnTaxi() then
+        flying = false
+        local from, to = flightFrom, flightTo
+        flightFrom, flightTo = nil, nil
+        -- A moment after landing, so the zone is the new one.
+        C_Timer.After(1, function()
+            local zone = GetRealZoneText and Plain(GetRealZoneText())
+            if type(zone) ~= "string" or zone == "" then return end
+            -- "Stormwind, Elwynn" (the flight master's name for it) when known, else the zone.
+            Road.Record("flight", { from = from, to = to or zone, zone = zone })
+        end)
+    end
+end
+
+RPF.OnEvent("PLAYER_CONTROL_LOST", function() C_Timer.After(1, Road.CheckFlight) end)
+RPF.OnEvent("PLAYER_CONTROL_GAINED", function() C_Timer.After(1, Road.CheckFlight) end)
+
+-- The destination picked at the flight master.
+RPF.Listen("DATA_READY", function()
+    if hooksecurefunc and TakeTaxiNode then
+        hooksecurefunc("TakeTaxiNode", function(index)
+            local name = TaxiNodeName and Plain(TaxiNodeName(index))
+            if type(name) == "string" and name ~= "" then flightTo = name end
+        end)
+    end
 end)
 
 -- Gear --------------------------------------------------------------------------------------------------------------
