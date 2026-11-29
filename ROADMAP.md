@@ -25,17 +25,20 @@ RP Forge uses [Semantic Versioning](https://semver.org): `MAJOR.MINOR.PATCH`.
 |---|---|---|
 | 0.1 | Foundation | Addon skeleton, saved data with upgrades, player messaging with a version check, UI kit, settings, error log and bug report |
 | 0.2 | Profile & Persona | Own profile and IC/OOC/LFRP status; works with Total RP 3 both ways; first impressions, traits, tooltip and target info |
-| 0.3 | Chat & Session Log | Typing indicator, accents for Alliance and Horde races, IC session diary |
-| 0.4 | Character | 5e-style character sheet; effects (timed buffs and debuffs that change sheet values); Health |
-| 0.5 | Places & Triggers | Save places (spot, size, type); When / If / Then rules; automatic effects such as resting at a campfire |
-| 0.6 | Items & Packs | Item maker, inventory, vendors; content packs to share and import |
-| 0.7 | Quests & Contracts | Quests with objectives that complete themselves; bounties and contracts using the same checks |
-| 0.8 | Professions & Business | Professions trained by doing; gathering in places; crafting; player businesses |
-| 0.9 | Progression & Houses | Renown, achievements and seasons from visible rules with caps and a log; surname Houses; guild companies with automatic membership |
-| 0.10 | Campaigns | Tools for storytellers: run campaigns, hand out quests and items, follow the party |
+| 0.3 | Chat | RP chat window, typing indicator, accents for Alliance and Horde races and your own accents, mentions, chat log |
+| 0.4 | Journal | The people you meet and choose to add, how you know them and what you did together; your road: quests, items, places and events |
+| 0.5 | Character | 5e-style character sheet; effects (timed buffs and debuffs that change sheet values); Health |
+| 0.6 | Places & Triggers | Save places (spot, size, type); When / If / Then rules; automatic effects such as resting at a campfire |
+| 0.7 | Items & Packs | Item maker, inventory, vendors; content packs to share and import |
+| 0.8 | Quests & Contracts | Quests with objectives that complete themselves; bounties and contracts using the same checks |
+| 0.9 | Professions & Business | Professions trained by doing; gathering in places; crafting; player businesses |
+| 0.10 | Progression & Houses | Renown, achievements and seasons from visible rules with caps and a log; surname Houses; guild companies with automatic membership |
+| 0.11 | Campaigns | Tools for storytellers: run campaigns, hand out quests and items, follow the party |
+| 0.12 | Sessions | IC session manager: automatic sessions with who, where, how long and the transcript, part of a campaign when there is one; linked from the Journal |
 | 1.0 | Release | Feature freeze, group testing, polish, guide, public release |
 
-Campaigns may move to 1.1 if that gets 1.0 out sooner.
+The session log comes after Campaigns so a session can say which campaign it belongs to. Campaigns and
+Sessions may move to 1.1 if that gets 1.0 out sooner.
 
 ## 0.2 Profile & Persona in detail
 
@@ -57,7 +60,7 @@ with Total RP 3's glances and traits rather than kept twice.
 Home grows with each milestone: cards for people met, sessions, health, quests and progress appear as
 those parts arrive.
 
-## 0.3 Chat & Session Log in detail
+## 0.3 Chat in detail
 
 | Order | Part | Contents |
 |---|---|---|
@@ -66,8 +69,23 @@ those parts arrive.
 | 3 | Typing indicator | "Kiri is typing..." above the box, between RP Forge users nearby |
 | 4 | Accents | Starter accents for Alliance and Horde races at three strengths |
 | 5 | Your own accents | An editor for word swaps and endings |
-| 6 | Session log | Automatic sessions: who, where, how long, and the IC transcript; titles and notes |
-| 7 | Sessions page | A Sessions page under Stories, and a Home card for the last session |
+
+Done in 0.3.41, with more than planned: whispers window, names and mentions, a message menu and chat log,
+Group only, OOC brackets, game emotes in the RP chat box, and What's new. The session log and Sessions page
+that were parts 6 and 7 moved to 0.12 Sessions.
+
+## 0.4 Journal in detail
+
+A journal of your travels, for IC and OOC alike, kept only on your computer. People are only in it when you
+add them; RP Forge still remembers the profiles it hears, so tooltips and inspecting work for anyone.
+
+| Order | Part | Contents |
+|---|---|---|
+| 1 | People you add | The People page becomes the Journal's people: only people you add. Right-click someone (in the world, their portrait, their name in chat, an RP chat message) to Inspect them or Add to Journal |
+| 2 | A person's page | Who they are (from their profile); how you're connected (same guild and rank, friends list, grouped now, uses RP Forge); your IC and OOC relationship; notes, dated notes, tags and alts |
+| 3 | Together | First met, last seen, how often and how long; a timeline of what you did together (grouped, traded, duels, dungeons, quests, roleplay in the RP chat) |
+| 4 | Your road | Quests taken, finished and laid aside, written in an RP voice; notable items; places visited; events such as levels, deaths and dungeon runs; grouped by day |
+| 5 | Home | Journal cards on Home: people met lately, and the last day's road |
 
 ## Principles
 
