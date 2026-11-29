@@ -640,7 +640,11 @@ function Road.Tick()
         current = nil
         Road.Visit(place, zone)
     end
-    if current then current.last = now end
+    if current then
+        current.last = now
+        if not current.x then current.map, current.x, current.y = Road.Position() end
+    end
+    if Road.CheckFlight then Road.CheckFlight() end
     local names = Road.GroupNames and Road.GroupNames() or nil
     if names and #names > 0 then
         local key = Road.DayKey(now)
@@ -654,36 +658,63 @@ function Road.Tick()
 end
 
 -- A day's stays, in order: { { place, zone, t, seconds, map, x, y, with = { { name, seconds } } } }.
--- Short visits (passing through) are left out; the same place either side of one is one stay.
+-- Short visits (passing through) are left out, unless a zone has nothing but short ones (walking round a
+-- city): then they're one stay in the zone. The same place either side of a short pass is one stay.
 function Road.Stays(dayKey)
     local road = Store()
+    local visits = road and road.visits[dayKey] or {}
+    local function Seconds(v) return math.max(0, (v.last or v.t) - v.t) end
+
+    -- First, by zone: within a run of visits in the same zone, the ones of two minutes or more are stays of
+    -- their own. When none is (walking round a city's districts), the short ones together are one stay in
+    -- the zone, if they add up to two minutes.
+    local items = {}
+    local i = 1
+    while i <= #visits do
+        local zone = visits[i].zone
+        local j = i
+        while visits[j + 1] and visits[j + 1].zone == zone do j = j + 1 end
+        local long, total, first, with = false, 0, nil, {}
+        for k = i, j do
+            local v = visits[k]
+            local seconds = Seconds(v)
+            if seconds >= MIN_STAY then
+                long = true
+                items[#items + 1] = { v = v, place = v.place, seconds = seconds }
+            else
+                total = total + seconds
+                first = first or v
+                for name, sec in pairs(v.with or {}) do with[name] = (with[name] or 0) + sec end
+            end
+        end
+        if not long and total >= MIN_STAY and first then
+            items[#items + 1] = { v = first, place = zone, seconds = total, with = with }
+        end
+        i = j + 1
+    end
+
+    -- Then the same place twice in a row (with a short pass elsewhere between) is one stay.
     local stays = {}
-    for _, v in ipairs(road and road.visits[dayKey] or {}) do
-        local seconds = math.max(0, (v.last or v.t) - v.t)
+    for _, item in ipairs(items) do
+        local v = item.v
         local prev = stays[#stays]
-        if seconds < MIN_STAY then
-            -- Passing through: left out, so the stays either side of it can join up.
-        elseif prev and prev.place == v.place and prev.zone == v.zone then
-            prev.seconds = prev.seconds + seconds
-            for name, sec in pairs(v.with or {}) do prev.withSet[name] = (prev.withSet[name] or 0) + sec end
+        if prev and prev.place == item.place and prev.zone == v.zone then
+            prev.seconds = prev.seconds + item.seconds
+            for name, sec in pairs(item.with or v.with or {}) do prev.withSet[name] = (prev.withSet[name] or 0) + sec end
         else
             local withSet = {}
-            for name, sec in pairs(v.with or {}) do withSet[name] = sec end
-            stays[#stays + 1] = { place = v.place, zone = v.zone, t = v.t, seconds = seconds, map = v.map, x = v.x,
+            for name, sec in pairs(item.with or v.with or {}) do withSet[name] = sec end
+            stays[#stays + 1] = { place = item.place, zone = v.zone, t = v.t, seconds = item.seconds, map = v.map, x = v.x,
                 y = v.y, withSet = withSet }
         end
     end
-    local list = {}
     for _, stay in ipairs(stays) do
-        if stay.seconds >= MIN_STAY then
-            stay.with = {}
-            for name, sec in pairs(stay.withSet) do stay.with[#stay.with + 1] = { name = name, seconds = sec } end
-            table.sort(stay.with, function(a, b) return a.seconds > b.seconds end)
-            stay.withSet = nil
-            list[#list + 1] = stay
-        end
+        stay.with = {}
+        for name, sec in pairs(stay.withSet) do stay.with[#stay.with + 1] = { name = name, seconds = sec } end
+        table.sort(stay.with, function(a, b) return a.seconds > b.seconds end)
+        stay.withSet = nil
     end
-    return list
+    return stays
 end
 
 -- Who you were with that day, longest first: { { name, seconds } }.
@@ -717,29 +748,44 @@ function Road.PruneTrails()
 end
 
 -- Flights ---------------------------------------------------------------------------------------------------------
--- The game takes control of your character when a flight starts and gives it back when it lands.
+-- On a flight path the game says you're on a taxi (UnitOnTaxi). RP Forge looks every few seconds (from the
+-- road's tick) and when the game takes or gives back control of your character, so a flight is caught
+-- either way. The destination you pick at the flight master is remembered for when you land.
 
-local flying, flightFrom = false, nil
+local flying, flightFrom, flightTo = false, nil, nil
 
-RPF.OnEvent("PLAYER_CONTROL_LOST", function()
-    C_Timer.After(1, function()
-        if UnitOnTaxi and UnitOnTaxi("player") then
-            flying = true
-            flightFrom = Journal.Here()
-        end
-    end)
-end)
+local function OnTaxi() return UnitOnTaxi and UnitOnTaxi("player") == true end
 
-RPF.OnEvent("PLAYER_CONTROL_GAINED", function()
-    if not flying then return end
-    flying = false
-    local from = flightFrom
-    -- A moment after landing, so the zone is the new one.
-    C_Timer.After(1, function()
-        local zone = GetRealZoneText and Plain(GetRealZoneText())
-        if type(zone) ~= "string" or zone == "" then return end
-        Road.Record("flight", { from = from, to = zone })
-    end)
+-- Called on the tick and the control events: notices a flight starting and landing.
+function Road.CheckFlight()
+    if not flying and OnTaxi() then
+        flying = true
+        flightFrom = Journal.Here()
+    elseif flying and not OnTaxi() then
+        flying = false
+        local from, to = flightFrom, flightTo
+        flightFrom, flightTo = nil, nil
+        -- A moment after landing, so the zone is the new one.
+        C_Timer.After(1, function()
+            local zone = GetRealZoneText and Plain(GetRealZoneText())
+            if type(zone) ~= "string" or zone == "" then return end
+            -- "Stormwind, Elwynn" (the flight master's name for it) when known, else the zone.
+            Road.Record("flight", { from = from, to = to or zone, zone = zone })
+        end)
+    end
+end
+
+RPF.OnEvent("PLAYER_CONTROL_LOST", function() C_Timer.After(1, Road.CheckFlight) end)
+RPF.OnEvent("PLAYER_CONTROL_GAINED", function() C_Timer.After(1, Road.CheckFlight) end)
+
+-- The destination picked at the flight master.
+RPF.Listen("DATA_READY", function()
+    if hooksecurefunc and TakeTaxiNode then
+        hooksecurefunc("TakeTaxiNode", function(index)
+            local name = TaxiNodeName and Plain(TaxiNodeName(index))
+            if type(name) == "string" and name ~= "" then flightTo = name end
+        end)
+    end
 end)
 
 -- Gear --------------------------------------------------------------------------------------------------------------

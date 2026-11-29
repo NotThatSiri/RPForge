@@ -2,6 +2,43 @@
 
 All notable changes to RP Forge are listed here. Versions follow [Semantic Versioning](https://semver.org).
 
+## [0.4.28] - 2026-11-29
+
+### Fixed
+- Flights weren't on your road: they waited for game events this client doesn't send on flight paths.
+  RP Forge now also looks every few seconds whether you're on a flight, and notes it when you land. The
+  destination you pick at the flight master is used for it ("Flew to Stormwind, Elwynn").
+
+## [0.4.27] - 2026-11-29
+
+### Fixed
+- Walking round a city (Stormwind's districts, a minute or two each) left no stay at all, so the Book
+  had no snapshot for it. Short visits in the same zone now add up: when none of them is a stay on its
+  own, together they're one stay in the zone ("Stormwind City, 6 min"). A real stay (two minutes or
+  more in one spot) still shows under its own name.
+- A stay that began without a map position (just after a hearthstone or a loading screen) gets one as
+  soon as the game gives it, and the Book falls back to where your path was during the stay.
+
+## [0.4.26] - 2026-11-29
+
+### Added
+- **What happened** in the Book: the day's whole road, line by line with times and places, as in the
+  Diary, on the left page under your own entries. It scrolls when the day is long.
+
+### Changed
+- The Book's snapshots keep their dots to what happened during the stay (and the stay's own dot); the
+  full list is on the left page now. The path still shows the way you came.
+
+## [0.4.25] - 2026-11-29
+
+### Fixed
+- The Book's map snapshots had no path: they only drew the stay itself, where you barely move. Each
+  snapshot now shows the way you came, from the end of the stay before (or the start of the day), as
+  the Diary's map does.
+- Some things on your road had no dot in the Book: only what happened during a stay got one. Each
+  snapshot now has dots for what happened on the way too, and the day's last one for everything after
+  it, so nothing is left out.
+
 ## [0.4.24] - 2026-11-29
 
 Journal part 7 (Home), and the last parts of your road.
