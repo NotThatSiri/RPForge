@@ -2,6 +2,16 @@
 
 All notable changes to RP Forge are listed here. Versions follow [Semantic Versioning](https://semver.org).
 
+## [0.4.25] - 2026-11-29
+
+### Fixed
+- The Book's map snapshots had no path: they only drew the stay itself, where you barely move. Each
+  snapshot now shows the way you came, from the end of the stay before (or the start of the day), as
+  the Diary's map does.
+- Some things on your road had no dot in the Book: only what happened during a stay got one. Each
+  snapshot now has dots for what happened on the way too, and the day's last one for everything after
+  it, so nothing is left out.
+
 ## [0.4.24] - 2026-11-29
 
 Journal part 7 (Home), and the last parts of your road.

@@ -568,19 +568,27 @@ local function RenderRight()
     local pages = math.max(1, math.ceil(#stays / STAYS_SHOWN))
     stayPage = math.max(1, math.min(pages, stayPage))
     for i = 1, STAYS_SHOWN do
-        local stay = stays[(stayPage - 1) * STAYS_SHOWN + i]
+        local index = (stayPage - 1) * STAYS_SHOWN + i
+        local stay = stays[index]
         local photo, cap = R.photos[i], R.captions[i]
         photo:SetShown(stay ~= nil)
         cap:SetShown(stay ~= nil)
         if stay then
-            -- The map close up on that stay: the path walked and what happened while you were there.
+            -- The map close up on that stay: the way you came (from the end of the stay before, or the start
+            -- of the day), the path while you were there, and what happened along it. (While you stay somewhere
+            -- you hardly move, so the stay alone has almost no path to draw.)
             local finish = stay.t + stay.seconds + 60
+            -- The day's last stay also takes everything after it, so nothing on the road is left out.
+            if not stays[index + 1] then finish = math.huge end
+            local previous = stays[index - 1]
+            local start = previous and (previous.t + previous.seconds) or 0 -- (the first stay: from the start of the day)
             local points, pins = {}, {}
             for _, p in ipairs(trail) do
-                if p[1] >= stay.t - 60 and p[1] <= finish then points[#points + 1] = p end
+                if p[1] >= start and p[1] <= finish then points[#points + 1] = p end
             end
+            -- Dots for what happened on the way and while you were there (the same stretch as the path).
             for _, e in ipairs(events) do
-                if (e.at or 0) >= stay.t - 60 and (e.at or 0) <= finish then pins[#pins + 1] = e end
+                if (e.at or 0) >= start and (e.at or 0) <= finish then pins[#pins + 1] = e end
             end
             if stay.map and stay.x then
                 points[#points + 1] = { stay.t, stay.map, stay.x, stay.y }
