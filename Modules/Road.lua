@@ -81,15 +81,42 @@ function Road.Line(event)
         return "Ventured into " .. tostring(event.name) .. "."
     elseif kind == "item" then
         return "Came by " .. tostring(event.link or event.name) .. (event.count and event.count > 1 and (" x" .. event.count) or "") .. "."
+    elseif kind == "group" then
+        local who = Road.Names(event.people)
+        if event.how == "others" then
+            return (who or "Someone") .. " joined us."
+        elseif event.how == "left" then
+            if event.raid then return "Left the raid." end
+            return who and ("Parted ways with " .. who .. ".") or "Went my own way again."
+        end
+        if event.raid then
+            return "Joined a raid" .. (event.people and #event.people > 0 and (" of " .. (#event.people + 1)) or "") .. "."
+        end
+        return who and ("Joined a group with " .. who .. ".") or "Joined a group."
     end
     return tostring(kind)
 end
 
+-- "Kiri", "Kiri and Bram", "Kiri, Bram and Tova", "Kiri, Bram, Tova, Sela, Ash and 3 others"; their
+-- roleplay names when RP Forge knows them. nil for nobody.
+function Road.Names(names)
+    if type(names) ~= "table" or #names == 0 then return nil end
+    local shown = {}
+    for i = 1, math.min(#names, 5) do
+        shown[i] = RPF.Relationships and RPF.Relationships.Shown(names[i]) or names[i]
+    end
+    if #names > 5 then return table.concat(shown, ", ") .. " and " .. (#names - 5) .. " others" end
+    if #shown == 1 then return shown[1] end
+    return table.concat(shown, ", ", 1, #shown - 1) .. " and " .. shown[#shown]
+end
+
 -- A short summary of a day's events: "3 quests, 2 places, level 12".
 function Road.Summary(events)
-    local quests, places, items, deaths, dungeons, level = 0, 0, 0, 0, 0, nil
+    local quests, places, items, deaths, dungeons, level, groups = 0, 0, 0, 0, 0, nil, 0
     for _, e in ipairs(events) do
-        if e.kind == "quest" then quests = quests + 1
+        if e.kind == "group" then
+            if e.how == "joined" then groups = groups + 1 end
+        elseif e.kind == "quest" then quests = quests + 1
         elseif e.kind == "zone" or e.kind == "place" then places = places + 1
         elseif e.kind == "item" then items = items + 1
         elseif e.kind == "death" then deaths = deaths + 1
@@ -100,6 +127,7 @@ function Road.Summary(events)
     local function Count(n, one, many) if n > 0 then parts[#parts + 1] = n .. " " .. (n == 1 and one or many) end end
     Count(quests, "quest", "quests")
     Count(places, "new place", "new places")
+    Count(groups, "group", "groups")
     Count(dungeons, "dungeon", "dungeons")
     Count(items, "find", "finds")
     Count(deaths, "fall", "falls")
@@ -289,3 +317,103 @@ function Road.Loot(text)
     Road.Record("item", { link = link, name = link:match("|h%[(.-)%]|h"), count = count })
 end
 RPF.OnEvent("CHAT_MSG_LOOT", function(text) Road.Loot(text) end)
+
+-- Groups ------------------------------------------------------------------------------------------------------
+-- Joining a group (with whom), others joining it (a few seconds' worth on one line), and parting ways.
+-- Logging in or a /reload while grouped isn't joining: the group is noted quietly first.
+
+local party          -- names in your group now (not you), or nil when you're not in one
+local partyRaid = false
+local ready = false   -- set a few seconds after logging in
+local joining = false
+local newcomers, flushing = {}, false
+
+local function GroupNow()
+    if not (IsInGroup and IsInGroup()) then return nil end
+    local raid = IsInRaid and IsInRaid() or false
+    local units = {}
+    if raid then
+        for i = 1, (GetNumGroupMembers and GetNumGroupMembers() or 0) do units[#units + 1] = "raid" .. i end
+    else
+        for i = 1, 4 do units[#units + 1] = "party" .. i end
+    end
+    local names, me = {}, RPF.Sharing.MergedName("player")
+    for _, unit in ipairs(units) do
+        local name = Journal.NameOfUnit(unit)
+        if name and name ~= me then names[#names + 1] = name end
+    end
+    return names, raid
+end
+
+local function AsSet(list)
+    local set = {}
+    for _, name in ipairs(list or {}) do set[name] = true end
+    return set
+end
+
+local function FlushNewcomers()
+    flushing = false
+    if #newcomers == 0 or not party then newcomers = {} return end
+    Road.Record("group", { how = "others", people = newcomers })
+    newcomers = {}
+end
+
+local function GroupChanged()
+    if not ready then return end
+    local names, raid = GroupNow()
+    if not names then
+        if party then
+            local list = {}
+            for name in pairs(party) do list[#list + 1] = name end
+            table.sort(list)
+            Road.Record("group", { how = "left", people = list, raid = partyRaid or nil })
+        end
+        party, joining, newcomers = nil, false, {}
+        return
+    end
+    if not party then
+        -- Just joined: wait a moment for the names to arrive.
+        if joining then return end
+        joining = true
+        C_Timer.After(2, function()
+            joining = false
+            local now, nowRaid = GroupNow()
+            if not now then return end
+            party, partyRaid = AsSet(now), nowRaid
+            Road.Record("group", { how = "joined", people = now, raid = nowRaid or nil })
+        end)
+        return
+    end
+    -- Already grouped: who's new? (Not counted in raids: too many.)
+    partyRaid = raid
+    for _, name in ipairs(names) do
+        if not party[name] and not raid then newcomers[#newcomers + 1] = name end
+    end
+    party = AsSet(names)
+    if #newcomers > 0 and not flushing then
+        flushing = true
+        C_Timer.After(5, FlushNewcomers)
+    end
+end
+Road.GroupChanged = GroupChanged
+
+RPF.OnEvent("GROUP_ROSTER_UPDATE", GroupChanged)
+RPF.OnEvent("PLAYER_ENTERING_WORLD", function()
+    ready = false
+    C_Timer.After(3, function()
+        local names, raid = GroupNow()
+        party, partyRaid = names and AsSet(names) or nil, raid or false
+        ready = true
+    end)
+end)
+
+-- /rpf road: what your road has, to check it's working.
+RPF.AddCommand("road", "Show the last things on your road", function()
+    local events = Road.Events()
+    if not Road.On() then RPF.Print("your road is turned off (Keep my road, at the top of the Diary).") end
+    RPF.Print("your road has " .. #events .. (#events == 1 and " thing" or " things") .. " on it.")
+    for i = math.max(1, #events - 4), #events do
+        local e = events[i]
+        RPF.Print(date("%d %b %H:%M", e.at or 0) .. "  " .. Road.Line(e))
+    end
+end)

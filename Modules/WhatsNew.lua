@@ -25,7 +25,7 @@ WhatsNew.NOTES = {
     { id = "road", version = "0.4.9", title = "Your road",
         body = "Your Diary now keeps your road for you. As you play, RP Forge writes down, in your character's "
             .. "voice, the tasks you take on, see through or lay aside; places you set foot in for the first "
-            .. "time; dungeons you venture into; levels; falls; and rare finds.\n\n"
+            .. "time; dungeons you venture into; the groups you join and who's in them; levels; falls; and rare finds.\n\n"
             .. "Each day gets a \"Your road\" row in the Diary, next to what you wrote yourself. Click it to "
             .. "read the day, and \"Write about this day\" to add your own entry for it. The Road button shows "
             .. "only your road, and the search finds things in it too.\n\n"

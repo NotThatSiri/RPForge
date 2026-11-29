@@ -2,6 +2,15 @@
 
 All notable changes to RP Forge are listed here. Versions follow [Semantic Versioning](https://semver.org).
 
+## [0.4.10] - 2026-11-29
+
+### Added
+- **Groups on your road:** "Joined a group with Kiri the Bold and Bram.", "Tova and Sela joined us." (a
+  few seconds' worth on one line), and "Parted ways with Kiri the Bold and Bram." when you leave. Raids
+  get "Joined a raid of 18." and "Left the raid.". Names are roleplay names when RP Forge knows them.
+  Logging in or reloading while grouped doesn't count as joining.
+- **/rpf road** prints how many things are on your road and the last five, to check it's working.
+
 ## [0.4.9] - 2026-11-29
 
 Journal part 5: your road, the activity tracker.
