@@ -438,7 +438,9 @@ UI.RegisterPage({
         people.toasts:HookScript("OnLeave", function() GameTooltip:Hide() end)
 
         people.search = UI.EditBox(frame, 260, 26)
-        people.search:SetPoint("TOPRIGHT", -28, -24)
+        -- On the toggle's row, so the line above has the whole width.
+        people.search:SetPoint("TOP", people.toasts, "TOP", 0, 2)
+        people.search:SetPoint("RIGHT", frame, "RIGHT", -28, 0)
         local searchHint = UI.Text(people.search, "Search names, titles, races...", 11, "muted")
         searchHint:SetPoint("LEFT", 8, 0)
         people.search:SetScript("OnTextChanged", function(self)

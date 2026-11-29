@@ -2,6 +2,12 @@
 
 All notable changes to RP Forge are listed here. Versions follow [Semantic Versioning](https://semver.org).
 
+## [0.4.1] - 2026-11-29
+
+### Fixed
+- On the People page, the line under the heading ran underneath the search box. The search box now sits on
+  the row of "Tell me when they're nearby", on the right.
+
 ## [0.4.0] - 2026-11-29
 
 The start of the Journal milestone: the people you meet and choose to remember.
