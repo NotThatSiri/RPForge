@@ -2,6 +2,12 @@
 
 All notable changes to RP Forge are listed here. Versions follow [Semantic Versioning](https://semver.org).
 
+## [0.4.3] - 2026-11-29
+
+### Fixed
+- On a person's Journal page, a long guild name cut off the line with their rank and whether they're
+  online. The guild and the rank now have a line each.
+
 ## [0.4.2] - 2026-11-29
 
 ### Added

@@ -236,8 +236,12 @@ function Journal.Connections(name)
     local myGuild = IsInGuild and IsInGuild() and GetGuildInfo and Plain((GetGuildInfo("player"))) or nil
     local member = GuildMember(name)
     if member then
-        Line("In your guild" .. (myGuild and (", <" .. myGuild .. ">") or "") .. (member.rank and (", rank " .. member.rank) or "")
-            .. (member.online and ", online now" or ""), "good")
+        -- Two lines: guild names are long, and the column is narrow.
+        Line("In your guild" .. (myGuild and (" <" .. myGuild .. ">") or ""), "good")
+        if member.rank or member.online then
+            local rank = member.rank and ("Rank: " .. member.rank) or ""
+            Line(rank .. (member.online and ((rank ~= "" and ", " or "") .. "online now") or ""), "good")
+        end
     elseif myGuild and entry.guild == myGuild then
         Line("In your guild, <" .. myGuild .. ">", "good")
     elseif entry.guild then
