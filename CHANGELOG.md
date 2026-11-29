@@ -2,6 +2,13 @@
 
 All notable changes to RP Forge are listed here. Versions follow [Semantic Versioning](https://semver.org).
 
+## [0.5.1] - 2026-11-29
+
+### Fixed
+- Your own rolls showed twice in the RP chat when you were in a group: the copy sent to your party came
+  back to you, and with Forever's first-and-last names RP Forge didn't know it was yours. Rolls now carry
+  your character's ID, so your own is skipped, and other people's rolls show their portrait.
+
 ## [0.5.0] - 2026-11-29
 
 The start of the Character milestone: the dice roller.

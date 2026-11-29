@@ -125,7 +125,9 @@ local SEP = "\031"
 local seen = {} -- shares already shown: sender..id -> true
 
 local function Share(id, line)
-    local payload = id .. SEP .. line:sub(1, 200)
+    -- Your character's ID goes along: your own roll coming back (through your party) is skipped, since names
+    -- can't be trusted for that on every client, and others can show your portrait.
+    local payload = id .. SEP .. (UnitGUID and UnitGUID("player") or "") .. SEP .. line:sub(1, 200)
     local group = RPF.Comm.GroupChannel and RPF.Comm.GroupChannel()
     if group then RPF.Comm.Send("DR", payload, group) end
     local chat = RPF.RPChat
@@ -219,13 +221,14 @@ RPF.OnEvent("CHAT_MSG_SYSTEM", function(message) Dice.OnSystem(message) end)
 
 -- A roll from an RP Forge user with you.
 RPF.Comm.On("DR", function(payload, sender)
-    local id, line = strsplit(SEP, payload or "")
+    local id, guid, line = strsplit(SEP, payload or "")
     if not id or not line or line == "" then return end
+    if guid ~= "" and UnitGUID and guid == UnitGUID("player") then return end -- your own, come back
     local key = tostring(sender) .. id
     if seen[key] then return end
     seen[key] = true
     if RPF.RPChat and RPF.RPChat.AddLocal then
-        RPF.RPChat.AddLocal({ kind = "ROLL", sender = sender, text = line:sub(1, 200) })
+        RPF.RPChat.AddLocal({ kind = "ROLL", sender = sender, guid = guid ~= "" and guid or nil, text = line:sub(1, 200) })
     end
 end)
 
