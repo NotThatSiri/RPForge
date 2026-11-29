@@ -155,6 +155,8 @@ function Road.Line(event)
         return "Ventured into " .. tostring(event.name) .. "."
     elseif kind == "item" then
         return "Came by " .. tostring(event.link or event.name) .. (event.count and event.count > 1 and (" x" .. event.count) or "") .. "."
+    elseif kind == "stay" then
+        return "Stayed at " .. tostring(event.name) .. (event.seconds and (", " .. Road.Duration(event.seconds)) or "") .. "."
     elseif kind == "person" then
         local who = RPF.Relationships and RPF.Relationships.Shown(event.name) or tostring(event.name)
         if event.how == "added" then return "Wrote " .. who .. " into my Journal." end

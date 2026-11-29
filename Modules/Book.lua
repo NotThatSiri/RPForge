@@ -12,6 +12,7 @@ local UI = RPF.UI
 local Book = {}
 RPF.Book = Book
 
+local TITLE_FONT = "Fonts\\MORPHEUS.TTF" -- the game's book lettering, for headings
 local WIDTH, HEIGHT = 1040, 690
 local PAGE_W = (WIDTH - 36) / 2
 local DAYS_SHOWN = 7
@@ -159,6 +160,24 @@ end
 
 -- Drawing helpers ----------------------------------------------------------------------------------------------
 
+-- A heading in the book's lettering, in a theme colour.
+local function Title(parent, text, size, colourKey, justify)
+    local fs = UI.Text(parent, text, size, colourKey, justify)
+    fs:SetFont(TITLE_FONT, size, "")
+    return fs
+end
+
+-- A strip of tape, in the theme's colours, turned a little.
+local function Tape(parent, angle)
+    local t = parent:CreateTexture(nil, "OVERLAY", nil, 7)
+    t:SetTexture(UI.WHITE)
+    local c = UI.Color("selected")
+    t:SetVertexColor(c[1], c[2], c[3], 0.85)
+    t:SetSize(50, 15)
+    if t.SetRotation then t:SetRotation(math.rad(angle)) end
+    return t
+end
+
 local function Link(parent, text, width, onClick)
     local b = CreateFrame("Button", nil, parent)
     b:SetSize(width or 90, 18)
@@ -177,6 +196,12 @@ local function Photo(parent, w, h)
     photo.snap = RPF.RoadMap.New(photo)
     photo.snap:SetPoint("TOPLEFT", 5, -5)
     photo.w, photo.h = w, h
+    -- Tape over two corners, on a layer above the map and its dots.
+    local over = CreateFrame("Frame", nil, photo)
+    over:SetAllPoints()
+    over:SetFrameLevel(photo.snap:GetFrameLevel() + 20)
+    Tape(over, 35):SetPoint("CENTER", photo, "TOPLEFT", 8, -4)
+    Tape(over, -35):SetPoint("CENTER", photo, "TOPRIGHT", -8, -4)
     return photo
 end
 
@@ -213,7 +238,7 @@ local function Build()
 
     -- Left page.
     local L = book.left
-    L.name = UI.Text(L, "", 22, "accent")
+    L.name = Title(L, "", 28, "accent")
     L.name:SetPoint("TOPLEFT", 28, -24)
     L.name:SetPoint("RIGHT", -28, 0)
     L.name:SetWordWrap(false)
@@ -235,7 +260,7 @@ local function Build()
         row.mark:SetVertexColor(a[1], a[2], a[3], 1)
         row.mark:SetSize(3, 14)
         row.mark:SetPoint("LEFT", 0, 0)
-        row.text = UI.Text(row, "", 13, "text")
+        row.text = Title(row, "", 15, "text")
         row.text:SetPoint("LEFT", 10, 0)
         row.note = UI.Text(row, "", 10, "muted")
         row.note:SetPoint("LEFT", row.text, "RIGHT", 8, 0)
@@ -264,7 +289,7 @@ local function Build()
     for i = 1, 4 do
         local row = CreateFrame("Button", nil, L)
         row:SetHeight(18)
-        row.text = UI.Text(row, "", 12, "accent")
+        row.text = Title(row, "", 14, "accent")
         row.text:SetPoint("LEFT")
         row.text:SetPoint("RIGHT")
         row.text:SetWordWrap(false)
@@ -288,7 +313,7 @@ local function Build()
 
     -- Right page.
     local R = book.right
-    R.date = UI.Text(R, "", 16, "accent")
+    R.date = Title(R, "", 20, "accent")
     R.date:SetPoint("TOPLEFT", 28, -24)
     R.date:SetPoint("RIGHT", -50, 0)
     R.date:SetWordWrap(false)
@@ -303,7 +328,7 @@ local function Build()
         cap:SetPoint("TOPLEFT", photo, "TOPRIGHT", 14, -2)
         cap:SetPoint("RIGHT", R, "RIGHT", -24, 0)
         cap:SetHeight(160)
-        cap.place = UI.Text(cap, "", 14, "accent")
+        cap.place = Title(cap, "", 17, "accent")
         cap.place:SetPoint("TOPLEFT")
         cap.place:SetPoint("RIGHT")
         cap.place:SetWordWrap(true)
@@ -445,7 +470,12 @@ local function RenderRight()
             for _, e in ipairs(events) do
                 if (e.at or 0) >= stay.t - 60 and (e.at or 0) <= finish then pins[#pins + 1] = e end
             end
-            if stay.map and stay.x then points[#points + 1] = { stay.t, stay.map, stay.x, stay.y } end
+            if stay.map and stay.x then
+                points[#points + 1] = { stay.t, stay.map, stay.x, stay.y }
+                -- The place itself gets a dot, whether or not anything happened there.
+                table.insert(pins, 1, { kind = "stay", name = stay.place, seconds = stay.seconds, at = stay.t,
+                    map = stay.map, x = stay.x, y = stay.y, where = stay.place .. (stay.zone ~= stay.place and (", " .. stay.zone) or "") })
+            end
             photo.title = stay.place .. (stay.zone ~= stay.place and (", " .. stay.zone) or "")
             photo.snap:Draw(stay.map, points, pins, photo.w, photo.h, true)
             cap.place:SetText(stay.place)

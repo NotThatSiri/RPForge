@@ -18,7 +18,7 @@ local MAX_POINTS = 600  -- the path is thinned to at most this many points
 
 local PIN_COLOURS = {
     person = "accent", quest = "good", group = "good", death = "bad", level = "warn", item = "warn",
-    zone = "text", place = "text", dungeon = "accent",
+    zone = "text", place = "text", dungeon = "accent", stay = "accent",
 }
 
 -- The map's name: "Elwynn Forest".
@@ -301,6 +301,9 @@ function RoadMap.New(parent)
                 k = k + 1
                 local pin = Pin(k)
                 pin.event = e
+                -- Where you stayed is the larger dot; the things that happened there sit on top of it.
+                pin:SetSize(e.kind == "stay" and PIN + 5 or PIN, e.kind == "stay" and PIN + 5 or PIN)
+                pin:SetFrameLevel(self.holder:GetFrameLevel() + (e.kind == "stay" and 4 or 6))
                 UI.Backdrop(pin, PIN_COLOURS[e.kind] or "text", "window")
                 pin:ClearAllPoints()
                 pin:SetPoint("CENTER", self.holder, "TOPLEFT", x * w, -y * h)

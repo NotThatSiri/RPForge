@@ -2,6 +2,17 @@
 
 All notable changes to RP Forge are listed here. Versions follow [Semantic Versioning](https://semver.org).
 
+## [0.4.17] - 2026-11-29
+
+### Changed
+- The Book's headings (your name, the days, the date, the places, your entries) are in the game's book
+  lettering again, and the snapshots have their tape back, now in your theme's colours.
+
+### Fixed
+- A snapshot in the Book had no dot when nothing else happened during the stay. The place you stayed
+  now always has its own, larger dot ("Stayed at Darkshire, 45 min."), with anything that happened
+  there on top of it.
+
 ## [0.4.16] - 2026-11-29
 
 ### Changed
