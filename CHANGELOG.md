@@ -2,6 +2,12 @@
 
 All notable changes to RP Forge are listed here. Versions follow [Semantic Versioning](https://semver.org).
 
+## [0.5.5] - 2026-11-29
+
+### Changed
+- Your own health now shows on your own tooltip and your Profile page, as others see it (while Share is
+  on), so you can check what they see.
+
 ## [0.5.4] - 2026-11-29
 
 Character part 3: health.

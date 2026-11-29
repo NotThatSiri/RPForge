@@ -121,6 +121,12 @@ end)
 
 -- What someone told about their health, if recent: { cur, max, at } or nil.
 function Health.Of(name)
+    -- Your own, as others see it (only while you share it).
+    local me = RPF.Sharing.MergedName("player")
+    if name and me and Bare(name) == Bare(me) then
+        local hp = Health.SharingOn() and Health.Data()
+        return hp and { cur = hp.cur, max = hp.max, at = time() } or nil
+    end
     local item = known[Bare(name)]
     if item and time() - item.at < FRESH then return item end
     return nil
@@ -143,10 +149,10 @@ end
 function Health.TooltipLine(tooltip, unit)
     if not unit or RPF.IsSecret(unit) or not UnitIsPlayer(unit) then return end
     local name = RPF.Sharing.MergedName(unit)
-    if not name or name == RPF.Sharing.MergedName("player") then return end
+    if not name then return end
     local hp = Health.Of(name)
     if not hp then
-        if UsesRPForge(name) then Health.Ask(name) end
+        if name ~= RPF.Sharing.MergedName("player") and UsesRPForge(name) then Health.Ask(name) end
         return
     end
     local state, colour = Health.State(hp.cur, hp.max)

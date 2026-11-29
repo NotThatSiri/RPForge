@@ -182,6 +182,14 @@ local function RenderInto(v, field, seenText, fallbackName)
     body:SetHeight(y + 20)
 end
 
+-- Health after race, class and status, when it's shared (Health.lua): "Health 12 / 20, Hurt".
+local function AddHealth(v, name)
+    local hp = RPF.Health and name and RPF.Health.Of(name)
+    if not hp then return end
+    local state, colour = RPF.Health.State(hp.cur, hp.max)
+    v.sub:SetText(v.sub:GetText() .. "   " .. UI.ColorCode(colour) .. "Health " .. hp.cur .. " / " .. hp.max .. ", " .. state .. "|r")
+end
+
 -- Build the viewer layout on a page. addButtons(v) adds buttons at the top right and returns the
 -- leftmost one, so the name and Play theme sit to its left.
 local function CreateViewer(frame, addButtons)
@@ -362,6 +370,7 @@ local function RenderProfile()
     if not viewer or not viewing then return end
     if viewing == Sharing.MergedName("player") then
         RenderInto(viewer, Sharing.GetProfile(viewing), "Your own profile, as others see it", viewing)
+        AddHealth(viewer, viewing)
         viewer.journal:Hide()
         ShowTab()
         return
@@ -374,13 +383,7 @@ local function RenderProfile()
             .. (entry and entry.where and (" in " .. entry.where) or ""), viewing)
     viewer.journal.label:SetText(entry and "Remove from Journal" or "Add to Journal")
     viewer.journal:SetShown(viewing ~= Sharing.MergedName("player"))
-    -- Their health, when they share it (Health.lua).
-    local hp = RPF.Health and RPF.Health.Of(viewing)
-    if hp then
-        local state, colour = RPF.Health.State(hp.cur, hp.max)
-        viewer.sub:SetText(viewer.sub:GetText() .. "   " .. UI.ColorCode(colour) .. "Health " .. hp.cur .. " / " .. hp.max
-            .. ", " .. state .. "|r")
-    end
+    AddHealth(viewer, viewing)
     ShowTab()
 end
 RPF.Listen("JOURNAL_CHANGED", function(name)
@@ -486,6 +489,7 @@ local function RenderMine()
     local active = RPF.Profiles.GetActive()
     RenderInto(mine, MyFields(), usingTRP3 and "Your Total RP 3 profile, as others see it" or "Your profile, as others see it",
         Sharing.MergedName("player"))
+    AddHealth(mine, Sharing.MergedName("player"))
     mine.edit.label:SetText(usingTRP3 and "Edit in Total RP 3" or "Edit profile")
     mine.switcher.label:SetText("Profile: " .. (active and active.name or "none"))
     mine.switcher:SetShown(not usingTRP3)
@@ -703,3 +707,4 @@ RPF.Listen("HEALTH_HEARD", function(sender)
     if viewer and viewer.frame:IsVisible() and viewing and strlower((tostring(viewing):gsub("%-.*$", "")))
         == strlower((tostring(sender):gsub("%-.*$", ""))) then RenderProfile() end
 end)
+RPF.Listen("HEALTH_CHANGED", function() if mine and mine.frame:IsVisible() then RenderMine() end end)
