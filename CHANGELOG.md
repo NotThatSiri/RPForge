@@ -2,6 +2,14 @@
 
 All notable changes to RP Forge are listed here. Versions follow [Semantic Versioning](https://semver.org).
 
+## [0.4.19] - 2026-11-29
+
+### Changed
+- The Book has a dark brown cover around its parchment pages.
+- The dots on road maps are small circles with a thin dark edge, instead of squares; the dot for where
+  you stayed is a little larger than the others.
+- The snapshots in the Book sit a little lower, so their tape no longer covers "Where I stayed".
+
 ## [0.4.18] - 2026-11-29
 
 ### Changed

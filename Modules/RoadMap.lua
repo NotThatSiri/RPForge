@@ -12,7 +12,9 @@ local UI = RPF.UI
 local RoadMap = {}
 RPF.RoadMap = RoadMap
 
-local PIN = 11
+local PIN = 7          -- a dot for something that happened
+local STAY_PIN = 9     -- the dot for where you stayed
+local ROUND = "Interface\\CHARACTERFRAME\\TempPortraitAlphaMask" -- a filled circle, tinted
 local BREAK = 10 * 60   -- no line across a gap longer than this (you logged out, took a flight...)
 local MAX_POINTS = 600  -- the path is thinned to at most this many points
 
@@ -179,9 +181,17 @@ function RoadMap.New(parent, colours)
     local function Pin(i)
         local pin = snap.pins[i]
         if not pin then
-            pin = CreateFrame("Frame", nil, snap.holder, UI.BACKDROP_TEMPLATE)
+            -- A round dot with a thin dark edge: two circles, one over the other.
+            pin = CreateFrame("Frame", nil, snap.holder)
             pin:SetSize(PIN, PIN)
             pin:SetFrameLevel(snap.holder:GetFrameLevel() + 5)
+            pin.edge = pin:CreateTexture(nil, "ARTWORK")
+            pin.edge:SetTexture(ROUND)
+            pin.edge:SetPoint("TOPLEFT", -1.5, 1.5)
+            pin.edge:SetPoint("BOTTOMRIGHT", 1.5, -1.5)
+            pin.fill = pin:CreateTexture(nil, "OVERLAY")
+            pin.fill:SetTexture(ROUND)
+            pin.fill:SetAllPoints()
             pin:EnableMouse(true)
             pin:SetScript("OnEnter", function(self)
                 GameTooltip:SetOwner(self, "ANCHOR_RIGHT")
@@ -312,9 +322,12 @@ function RoadMap.New(parent, colours)
                 local pin = Pin(k)
                 pin.event = e
                 -- Where you stayed is the larger dot; the things that happened there sit on top of it.
-                pin:SetSize(e.kind == "stay" and PIN + 5 or PIN, e.kind == "stay" and PIN + 5 or PIN)
+                local size = e.kind == "stay" and STAY_PIN or PIN
+                pin:SetSize(size, size)
                 pin:SetFrameLevel(self.holder:GetFrameLevel() + (e.kind == "stay" and 4 or 6))
-                Back(pin, PIN_COLOURS[e.kind] or "text", "window")
+                local fill, edge = Colour(PIN_COLOURS[e.kind] or "text"), Colour("text")
+                pin.fill:SetVertexColor(fill[1], fill[2], fill[3], 1)
+                pin.edge:SetVertexColor(edge[1] * 0.6, edge[2] * 0.6, edge[3] * 0.6, 0.9)
                 pin:ClearAllPoints()
                 pin:SetPoint("CENTER", self.holder, "TOPLEFT", x * w, -y * h)
             end

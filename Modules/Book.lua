@@ -257,7 +257,10 @@ local function Build()
     book:SetScript("OnDragStart", function(self) self:StartMoving() end)
     book:SetScript("OnDragStop", function(self) self:StopMovingOrSizing() end)
     tinsert(UISpecialFrames, "RPForgeBook")
-    Fill(book, "window", "border")
+    -- The cover: dark brown leather, with a lighter edge.
+    book:SetBackdrop({ bgFile = UI.WHITE, edgeFile = UI.WHITE, edgeSize = 1 })
+    book:SetBackdropColor(0.24, 0.14, 0.07, 1)
+    book:SetBackdropBorderColor(0.45, 0.30, 0.16, 1)
 
     -- Two pages side by side, in the window's own colours.
     book.left = Panel(book, "panel", "border")
@@ -369,7 +372,7 @@ local function Build()
     for i = 1, STAYS_SHOWN do
         local photo = Photo(R, 240, 160)
         RPF.RoadMap.ClickToEnlarge(photo.snap, function() return photo.title end)
-        photo:SetPoint("TOPLEFT", 28, -70 - (i - 1) * 186)
+        photo:SetPoint("TOPLEFT", 34, -92 - (i - 1) * 186)
         local cap = CreateFrame("Frame", nil, R)
         cap:SetPoint("TOPLEFT", photo, "TOPRIGHT", 14, -2)
         cap:SetPoint("RIGHT", R, "RIGHT", -24, 0)
