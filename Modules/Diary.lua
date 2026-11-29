@@ -438,6 +438,9 @@ local function BuildRoadView(frame)
     -- Write about the day: a new entry on that day.
     v.write = UI.Button(v, "Write about this day", 160, 24, "primary")
     v.write:SetPoint("BOTTOMRIGHT", 0, 0)
+    v.book = UI.Button(v, "Open as a book", 130, 24)
+    v.book:SetPoint("RIGHT", v.write, "LEFT", -8, 0)
+    v.book:SetScript("OnClick", function() if v.day and RPF.Book then RPF.Book.Open(v.day.day) end end)
     v.write:SetScript("OnClick", function()
         local day = v.day
         if not day then return end
@@ -610,6 +613,11 @@ UI.RegisterPage({
         local new = UI.Button(frame, "+ New entry", 100, 24, "primary")
         new:SetPoint("TOPLEFT", 200, -24)
         new:SetScript("OnClick", function() Diary.Write() end)
+        local bookButton = UI.Button(frame, "Book", 64, 24)
+        bookButton:SetPoint("LEFT", new, "RIGHT", 8, 0)
+        bookButton:SetScript("OnClick", function() if RPF.Book then RPF.Book.Open() end end)
+        UI.Tooltip(bookButton, "Your road as a book", "Each day written out in your character's voice, with a "
+            .. "snapshot of the map for every place you stayed. /rpf book")
 
         -- Filters over the list: search, IC / OOC, and who it's about.
         page.search = UI.EditBox(frame, 272, 24)

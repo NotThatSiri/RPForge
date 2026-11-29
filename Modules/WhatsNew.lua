@@ -22,6 +22,14 @@ local function Chat() return RPF.GetModule("RPChat") end
 -- Newest first. id: stays the same forever (it remembers that you read it). action(): returns the button's
 -- label and what it does, or nil for no button.
 WhatsNew.NOTES = {
+    { id = "book", version = "0.4.15", title = "Your road as a book",
+        body = "Your road can now be read as a book. On the left page, each day is written out in your "
+            .. "character's voice: \"I stayed forty minutes at Darkshire. Later, Beggar's Haunt and Raven Hill. "
+            .. "I travelled with Kiri for an hour...\", followed by what you wrote in your Diary that day.\n\n"
+            .. "On the right page, every place you stayed has a snapshot of the map taped in, with when, how "
+            .. "long, and who was with you. Click a snapshot to open it large.\n\n"
+            .. "Open it with the Book button in the Diary, Open as a book on a road day, or /rpf book.",
+        action = function() return "Open the book", function() if RPF.Book then RPF.Book.Open() end end end },
     { id = "road-stays", version = "0.4.14", title = "Where you stayed, and with whom",
         body = "A day of your road now says where you stayed and for how long (\"Darkshire, Duskwood  45 min\"), "
             .. "who was with you there, and how long you spent with each person that day. Passing through a "

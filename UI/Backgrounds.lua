@@ -113,6 +113,7 @@ local function Exists(file)
     probe:SetTexture(nil)
     return ok ~= false
 end
+Backgrounds.Exists = Exists
 
 function Backgrounds.PlayerRace()
     local _, file = UnitRace("player")

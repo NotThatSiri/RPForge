@@ -69,8 +69,8 @@ end
 
 -- How far to zoom for a box, with the view's shape (width / height): zoom, left, top (the map's part at
 -- the view's top left corner, 0 to 1). A little room around the box; never closer than MIN_SPAN of the map.
-local MIN_SPAN = 0.18
-local PAD = 0.05
+local MIN_SPAN = 0.32
+local PAD = 0.08
 function RoadMap.Zoom(box, aspect)
     local cx, cy = (box[1] + box[3]) / 2, (box[2] + box[4]) / 2
     -- The view has the map's shape, so the same share of the map's width and height fills it.

@@ -2,6 +2,26 @@
 
 All notable changes to RP Forge are listed here. Versions follow [Semantic Versioning](https://semver.org).
 
+## [0.4.15] - 2026-11-29
+
+### Added
+- **The Book:** your road as an open journal, in a window of its own. Drag it by its cover; Escape or x
+  closes it.
+  - **Left page:** your character's name and level, the days to pick from (seven at a time), the day
+    written out in your character's voice ("I stayed forty-five minutes at Darkshire. Later, Beggar's
+    Haunt. I travelled with Kiri the Bold for an hour..."), what you wrote in your Diary that day (click
+    an entry to open it), and "write about this day".
+  - **Right page:** a snapshot of the map for each place you stayed, taped in, with the place, when you
+    got there, how long you stayed, and who was with you. Three to a page. Click a snapshot to open it
+    large.
+  - Our own design: the pages are the game's parchment and the headings its book font; the cover,
+    shading, photo frames and tape are drawn in code.
+- Open it with **Book** at the top of the Diary, **Open as a book** on a road day, or **/rpf book**.
+
+### Changed
+- Close-up road maps aren't zoomed in as far (at least a third of the zone shows), with more room around
+  the path.
+
 ## [0.4.14] - 2026-11-29
 
 ### Added
