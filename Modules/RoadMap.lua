@@ -396,6 +396,7 @@ RoadMap.MAX_ZOOM = 10
 -- zoom, Escape or X to close. opts (optional):
 --   onPick(map, x, y)  pick a spot: a click (not a drag) on the map calls it and closes the window
 --   dayKey             a road day: right-click a spot to add an event there (RoadEditor.lua)
+--   maps               { { map, label }, ... }: a button to switch to another map (when there's more than one)
 local large
 local HINT = "Drag to move around, mouse wheel to zoom."
 
@@ -428,6 +429,28 @@ function RoadMap.OpenLarge(mapID, trail, events, view, title, opts)
         large.hint:SetPoint("LEFT", large.title, "RIGHT", 14, 0)
         large.close = UI.Button(large, "X", 26, 24)
         large.close:SetPoint("TOPRIGHT", -10, -8)
+        -- Another map: the maps given in opts.maps.
+        large.mapButton = UI.Button(large, "", 200, 24)
+        large.mapButton:SetPoint("RIGHT", large.close, "LEFT", -8, 0)
+        large.mapButton.label:SetWordWrap(false)
+        large.mapButton.label:SetWidth(184)
+        large.mapButton:SetScript("OnClick", function(self)
+            local items = {}
+            for _, m in ipairs(large.maps or {}) do
+                local map = m.map
+                if m.heading then
+                    items[#items + 1] = { m.label, nil, disabled = true }
+                else
+                    items[#items + 1] = { m.label, function()
+                        local a = large.snap.args
+                        large.shownMap = map
+                        large.mapButton.label:SetText(m.label .. "  v")
+                        large.snap:Draw(map, a and a[2] or {}, a and a[3] or {}, 920, 630, false)
+                    end, checked = map == large.shownMap }
+                end
+            end
+            UI.ShowMenu(self, items)
+        end)
         large.close:SetScript("OnClick", function() large:Hide() end)
         large.snap = RoadMap.New(large)
         large.snap:SetPoint("TOP", 0, -40)
@@ -473,6 +496,11 @@ function RoadMap.OpenLarge(mapID, trail, events, view, title, opts)
         large:SetScript("OnHide", function() large.onPick = nil end)
     end
     opts = opts or {}
+    large.maps, large.shownMap = opts.maps, mapID
+    local choices = 0
+    for _, m in ipairs(opts.maps or {}) do if not m.heading then choices = choices + 1 end end
+    large.mapButton:SetShown(choices > 1)
+    large.mapButton.label:SetText((RoadMap.Name(mapID) or ("Map " .. tostring(mapID))) .. "  v")
     large.onPick = opts.onPick
     large.dayKey = opts.dayKey
     large.title:SetText(title or RoadMap.Name(mapID) or "")
