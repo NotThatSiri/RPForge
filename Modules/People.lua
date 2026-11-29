@@ -187,7 +187,8 @@ local function AddHealth(v, name)
     local hp = RPF.Health and name and RPF.Health.Of(name)
     if not hp then return end
     local state, colour = RPF.Health.State(hp.cur, hp.max)
-    v.sub:SetText(v.sub:GetText() .. "   " .. UI.ColorCode(colour) .. "Health " .. hp.cur .. " / " .. hp.max .. ", " .. state .. "|r")
+    v.sub:SetText(v.sub:GetText() .. "   " .. UI.ColorCode(colour) .. "Health " .. hp.cur .. " / " .. hp.max .. ", " .. state .. "|r"
+        .. (hp.effects and ("   " .. UI.ColorCode("muted") .. hp.effects .. "|r") or ""))
 end
 
 -- Build the viewer layout on a page. addButtons(v) adds buttons at the top right and returns the

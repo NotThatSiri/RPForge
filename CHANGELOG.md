@@ -2,6 +2,27 @@
 
 All notable changes to RP Forge are listed here. Versions follow [Semantic Versioning](https://semver.org).
 
+## [0.5.6] - 2026-11-29
+
+Character part 4: effects. With it, the Character milestone's parts are all in.
+
+### Added
+- **Effects** you put on yourself (Effects on the sheet, or /rpf effects):
+  - ready-made: Bleeding (-1 health a minute, 5 min), Blessed (+2 Wisdom, 10 min), Inspired (+2 Charisma),
+    Poisoned (-2 Strength and Dexterity), Exhausted (the same, until removed), Resting (+1 health a
+    minute) and Tipsy (-2 Dexterity, +2 Charisma, 30 min);
+  - your own: a name, minutes (or until removed), changes to any of the six abilities, and health
+    gained or lost each minute.
+- Ability changes count in that ability's checks and its skills (Blessed makes Perception 2 higher); the
+  sheet shows a changed modifier in green or red. Health changes tick each whole minute while you're
+  logged in, never for time away. You're told when an effect wears off.
+- The sheet lists your effects with the time left, under its heading.
+- **Shared** with your health: RP Forge users see "Effects: Bleeding, Blessed" on your tooltip and
+  profile.
+
+### Changed
+- Health is at the top of the sheet, above the abilities.
+
 ## [0.5.5] - 2026-11-29
 
 ### Changed
