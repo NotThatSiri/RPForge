@@ -47,6 +47,37 @@ local function Refresh()
     e.problem:SetText("")
 end
 
+-- The maps to choose from when placing a dot: the day's, where you are now, then the other zones on your
+-- road (by name), as { map, label } with headings.
+function RoadEditor.MapChoices(dayKey)
+    local Road, RoadMap = RPF.Road, RPF.RoadMap
+    local list, seen = {}, {}
+    local function Add(map, label)
+        if not map or seen[map] or not Road.IsZoneMap(map) then return end
+        seen[map] = true
+        list[#list + 1] = { map = map, label = label or RoadMap.Name(map) or ("Map " .. map) }
+    end
+    local day = Road.Day(dayKey)
+    for _, m in ipairs(RoadMap.MapsOf(Road.Trail(dayKey), day and day.events or {})) do Add(m.map) end
+    local here = Road.Position()
+    if here then Add(Road.ZoneOf(here), (RoadMap.Name(Road.ZoneOf(here)) or "Here") .. " (where you are)") end
+    -- Every other zone on your road.
+    local others = {}
+    for _, e in ipairs(Road.Events()) do
+        local zone = e.map and Road.ZoneOf(e.map)
+        if zone and not seen[zone] and Road.IsZoneMap(zone) then
+            seen[zone] = true
+            others[#others + 1] = { map = zone, label = RoadMap.Name(zone) or ("Map " .. zone) }
+        end
+    end
+    table.sort(others, function(a, b) return a.label < b.label end)
+    if #others > 0 then
+        list[#list + 1] = { heading = true, label = "Other places on your road" }
+        for i = 1, math.min(#others, 20) do list[#list + 1] = others[i] end
+    end
+    return list
+end
+
 -- The map to place a dot on: the event's, else the day's most used one, else where you are.
 local function MapForPlacing()
     if draft.map then return draft.map end
@@ -98,7 +129,7 @@ local function Build()
         draft.text, draft.where = e.text.box:GetText(), e.where.box:GetText()
         local day = RPF.Road.Day(editingDay)
         RPF.RoadMap.OpenLarge(map, RPF.Road.Trail(editingDay), day and day.events or {}, nil,
-            "Where did it happen?", { onPick = function(m, x, y)
+            "Where did it happen?", { maps = RoadEditor.MapChoices(editingDay), onPick = function(m, x, y)
                 draft.map, draft.x, draft.y = m, x, y
                 e:Show()
                 e:Raise()

@@ -2,6 +2,13 @@
 
 All notable changes to RP Forge are listed here. Versions follow [Semantic Versioning](https://semver.org).
 
+## [0.4.31] - 2026-11-29
+
+### Fixed
+- Placing an event on the map only offered one map (the day's most used, such as Stormwind). The large
+  map now has a button to pick another: that day's maps, the zone you're in, or any other zone on your
+  road.
+
 ## [0.4.30] - 2026-11-29
 
 ### Fixed
