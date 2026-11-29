@@ -2,6 +2,13 @@
 
 All notable changes to RP Forge are listed here. Versions follow [Semantic Versioning](https://semver.org).
 
+## [0.4.18] - 2026-11-29
+
+### Changed
+- The Book is always in RP Forge's **Parchment** theme: its paper, ink, wax-red and border colours, for
+  the pages, the text, the snapshot frames and tape, the map's path and dots, whatever theme the other
+  windows use. Headings stay in the game's book lettering; the text has no shadow, like ink on paper.
+
 ## [0.4.17] - 2026-11-29
 
 ### Changed

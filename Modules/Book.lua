@@ -5,7 +5,8 @@
 -- the map for each place you stayed, with when, how long and who was with you. Click a snapshot to open it
 -- large.
 --
--- It uses RP Forge's own look (the window theme's colours, panels and text), like every other window.
+-- It always uses RP Forge's Parchment theme (its paper, ink and wax-red colours), whatever theme the other
+-- windows use, with the game's book lettering for headings and tape on the snapshots, drawn in code.
 local _, RPF = ...
 local UI = RPF.UI
 
@@ -159,10 +160,44 @@ function Book.Days()
 end
 
 -- Drawing helpers ----------------------------------------------------------------------------------------------
+-- Everything here is in the Parchment theme's colours (UI.THEMES.parchment), not the window theme's.
+
+local function Colour(key)
+    local parchment = UI.THEMES and UI.THEMES.parchment and UI.THEMES.parchment.colors
+    return parchment and (parchment[key] or parchment.text) or UI.Color(key)
+end
+Book.Colour = Colour
+
+local function Paint(fs, key)
+    local c = Colour(key)
+    fs:SetTextColor(c[1], c[2], c[3], c[4] or 1)
+end
+
+-- Ink on the page: no shadow (like the Parchment theme).
+local function Text(parent, text, size, key, justify)
+    local fs = UI.Text(parent, text, size, key, justify)
+    fs:SetShadowColor(0, 0, 0, 0)
+    Paint(fs, key or "text")
+    return fs
+end
+
+local function Fill(frame, bgKey, borderKey)
+    if not frame.SetBackdrop then Mixin(frame, BackdropTemplateMixin) end
+    frame:SetBackdrop({ bgFile = UI.WHITE, edgeFile = UI.WHITE, edgeSize = 1 })
+    local bg, border = Colour(bgKey), Colour(borderKey)
+    frame:SetBackdropColor(bg[1], bg[2], bg[3], bg[4] or 1)
+    frame:SetBackdropBorderColor(border[1], border[2], border[3], border[4] or 1)
+end
+
+local function Panel(parent, bgKey, borderKey)
+    local panel = CreateFrame("Frame", nil, parent, UI.BACKDROP_TEMPLATE)
+    Fill(panel, bgKey, borderKey)
+    return panel
+end
 
 -- A heading in the book's lettering, in a theme colour.
 local function Title(parent, text, size, colourKey, justify)
-    local fs = UI.Text(parent, text, size, colourKey, justify)
+    local fs = Text(parent, text, size, colourKey, justify)
     fs:SetFont(TITLE_FONT, size, "")
     return fs
 end
@@ -171,7 +206,7 @@ end
 local function Tape(parent, angle)
     local t = parent:CreateTexture(nil, "OVERLAY", nil, 7)
     t:SetTexture(UI.WHITE)
-    local c = UI.Color("selected")
+    local c = Colour("selected")
     t:SetVertexColor(c[1], c[2], c[3], 0.85)
     t:SetSize(50, 15)
     if t.SetRotation then t:SetRotation(math.rad(angle)) end
@@ -181,19 +216,19 @@ end
 local function Link(parent, text, width, onClick)
     local b = CreateFrame("Button", nil, parent)
     b:SetSize(width or 90, 18)
-    b.label = UI.Text(b, text, 11, "muted")
+    b.label = Text(b, text, 11, "muted")
     b.label:SetPoint("LEFT")
     b:SetScript("OnClick", onClick)
-    b:SetScript("OnEnter", function(self) UI.SetTextColor(self.label, "accent") end)
-    b:SetScript("OnLeave", function(self) UI.SetTextColor(self.label, "muted") end)
+    b:SetScript("OnEnter", function(self) Paint(self.label, "accent") end)
+    b:SetScript("OnLeave", function(self) Paint(self.label, "muted") end)
     return b
 end
 
 -- A snapshot of the map in a plain frame.
 local function Photo(parent, w, h)
-    local photo = UI.Panel(parent, "panelAlt", "border")
+    local photo = Panel(parent, "panelAlt", "border")
     photo:SetSize(w + 10, h + 10)
-    photo.snap = RPF.RoadMap.New(photo)
+    photo.snap = RPF.RoadMap.New(photo, Colour)
     photo.snap:SetPoint("TOPLEFT", 5, -5)
     photo.w, photo.h = w, h
     -- Tape over two corners, on a layer above the map and its dots.
@@ -222,19 +257,24 @@ local function Build()
     book:SetScript("OnDragStart", function(self) self:StartMoving() end)
     book:SetScript("OnDragStop", function(self) self:StopMovingOrSizing() end)
     tinsert(UISpecialFrames, "RPForgeBook")
-    UI.Backdrop(book, "window", "border")
+    Fill(book, "window", "border")
 
     -- Two pages side by side, in the window's own colours.
-    book.left = UI.Panel(book, "panel", "border")
+    book.left = Panel(book, "panel", "border")
     book.left:SetSize(PAGE_W, HEIGHT - 28)
     book.left:SetPoint("TOPLEFT", 14, -14)
-    book.right = UI.Panel(book, "panel", "border")
+    book.right = Panel(book, "panel", "border")
     book.right:SetSize(PAGE_W, HEIGHT - 28)
     book.right:SetPoint("TOPRIGHT", -14, -14)
 
-    book.close = UI.Button(book, "X", 26, 24)
+    book.close = CreateFrame("Button", nil, book)
+    book.close:SetSize(24, 24)
     book.close:SetPoint("TOPRIGHT", book.right, "TOPRIGHT", -10, -10)
+    book.close.label = Title(book.close, "x", 18, "muted", "CENTER")
+    book.close.label:SetPoint("CENTER")
     book.close:SetScript("OnClick", function() book:Hide() end)
+    book.close:SetScript("OnEnter", function(self) Paint(self.label, "accent") end)
+    book.close:SetScript("OnLeave", function(self) Paint(self.label, "muted") end)
 
     -- Left page.
     local L = book.left
@@ -242,10 +282,16 @@ local function Build()
     L.name:SetPoint("TOPLEFT", 28, -24)
     L.name:SetPoint("RIGHT", -28, 0)
     L.name:SetWordWrap(false)
-    L.sub = UI.Text(L, "", 12, "muted")
+    L.sub = Text(L, "", 12, "muted")
     L.sub:SetPoint("TOPLEFT", L.name, "BOTTOMLEFT", 0, -6)
-    UI.Divider(L, -74, 28)
-    L.daysTitle = UI.Text(L, "DAYS", 10, "muted")
+    local rule = L:CreateTexture(nil, "ARTWORK")
+    rule:SetTexture(UI.WHITE)
+    local ruleColour = Colour("border")
+    rule:SetVertexColor(ruleColour[1], ruleColour[2], ruleColour[3], 0.6)
+    rule:SetHeight(1)
+    rule:SetPoint("TOPLEFT", 28, -74)
+    rule:SetPoint("TOPRIGHT", -28, -74)
+    L.daysTitle = Text(L, "DAYS", 10, "muted")
     L.daysTitle:SetPoint("TOPLEFT", 28, -86)
 
     L.days = {}
@@ -256,21 +302,21 @@ local function Build()
         row:SetPoint("RIGHT", L, "RIGHT", -28, 0)
         row.mark = row:CreateTexture(nil, "ARTWORK")
         row.mark:SetTexture(UI.WHITE)
-        local a = UI.Color("accent")
+        local a = Colour("accent")
         row.mark:SetVertexColor(a[1], a[2], a[3], 1)
         row.mark:SetSize(3, 14)
         row.mark:SetPoint("LEFT", 0, 0)
         row.text = Title(row, "", 15, "text")
         row.text:SetPoint("LEFT", 10, 0)
-        row.note = UI.Text(row, "", 10, "muted")
+        row.note = Text(row, "", 10, "muted")
         row.note:SetPoint("LEFT", row.text, "RIGHT", 8, 0)
         row:SetScript("OnClick", function(self)
             shownDay = self.day
             stayPage = 1
             Render()
         end)
-        row:SetScript("OnEnter", function(self) if self.day ~= shownDay then UI.SetTextColor(self.text, "accent") end end)
-        row:SetScript("OnLeave", function(self) if self.day ~= shownDay then UI.SetTextColor(self.text, "text") end end)
+        row:SetScript("OnEnter", function(self) if self.day ~= shownDay then Paint(self.text, "accent") end end)
+        row:SetScript("OnLeave", function(self) if self.day ~= shownDay then Paint(self.text, "text") end end)
         L.days[i] = row
     end
     L.newer = Link(L, "< newer", 70, function() dayPage = math.max(1, dayPage - 1); Render() end)
@@ -278,13 +324,13 @@ local function Build()
     L.older.label:ClearAllPoints()
     L.older.label:SetPoint("RIGHT")
 
-    L.dayTitle = UI.Text(L, "THE DAY", 10, "muted")
-    L.summary = UI.Text(L, "", 12, "text")
+    L.dayTitle = Text(L, "THE DAY", 10, "muted")
+    L.summary = Text(L, "", 12, "text")
     L.summary:SetWidth(PAGE_W - 56)
     L.summary:SetSpacing(4)
     L.summary:SetWordWrap(true)
 
-    L.ownTitle = UI.Text(L, "IN MY OWN WORDS", 10, "muted")
+    L.ownTitle = Text(L, "IN MY OWN WORDS", 10, "muted")
     L.entries = {}
     for i = 1, 4 do
         local row = CreateFrame("Button", nil, L)
@@ -317,7 +363,7 @@ local function Build()
     R.date:SetPoint("TOPLEFT", 28, -24)
     R.date:SetPoint("RIGHT", -50, 0)
     R.date:SetWordWrap(false)
-    R.staysTitle = UI.Text(R, "WHERE I STAYED", 10, "muted")
+    R.staysTitle = Text(R, "WHERE I STAYED", 10, "muted")
     R.staysTitle:SetPoint("TOPLEFT", 28, -52)
     R.photos, R.captions = {}, {}
     for i = 1, STAYS_SHOWN do
@@ -332,16 +378,16 @@ local function Build()
         cap.place:SetPoint("TOPLEFT")
         cap.place:SetPoint("RIGHT")
         cap.place:SetWordWrap(true)
-        cap.when = UI.Text(cap, "", 11, "muted")
+        cap.when = Text(cap, "", 11, "muted")
         cap.when:SetPoint("TOPLEFT", cap.place, "BOTTOMLEFT", 0, -4)
         cap.when:SetPoint("RIGHT")
-        cap.with = UI.Text(cap, "", 11, "text")
+        cap.with = Text(cap, "", 12, "accent")
         cap.with:SetPoint("TOPLEFT", cap.when, "BOTTOMLEFT", 0, -8)
         cap.with:SetPoint("RIGHT")
         cap.with:SetSpacing(3)
         R.photos[i], R.captions[i] = photo, cap
     end
-    R.none = UI.Text(R, "", 12, "muted")
+    R.none = Text(R, "", 12, "muted")
     R.none:SetPoint("TOPLEFT", 28, -72)
     R.none:SetWidth(PAGE_W - 56)
     R.more = Link(R, "more places >", 110, function() stayPage = stayPage + 1; Render() end)
@@ -387,7 +433,7 @@ local function RenderLeft()
             row.note:SetText(item.day == RPF.Diary.DayKey(time()) and "so far" or "")
             local shown = item.day == shownDay
             row.mark:SetShown(shown)
-            UI.SetTextColor(row.text, shown and "accent" or "text")
+            Paint(row.text, shown and "accent" or "text")
             y = 102 + i * 21
         end
     end

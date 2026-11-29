@@ -118,9 +118,19 @@ function RoadMap.MapsOf(trail, events)
     return list
 end
 
-function RoadMap.New(parent)
+-- colours (optional): a function from a colour key to { r, g, b }, instead of the window theme's (the Book
+-- uses the Parchment theme's).
+function RoadMap.New(parent, colours)
     local snap = CreateFrame("Frame", nil, parent, UI.BACKDROP_TEMPLATE)
-    UI.Backdrop(snap, "panelAlt", "border")
+    local Colour = colours or UI.Color
+    local function Back(frame, bgKey, borderKey)
+        if not frame.SetBackdrop then Mixin(frame, BackdropTemplateMixin) end
+        frame:SetBackdrop({ bgFile = UI.WHITE, edgeFile = UI.WHITE, edgeSize = 1 })
+        local bg, border = Colour(bgKey), Colour(borderKey)
+        frame:SetBackdropColor(bg[1], bg[2], bg[3], bg[4] or 1)
+        frame:SetBackdropBorderColor(border[1], border[2], border[3], border[4] or 1)
+    end
+    Back(snap, "panelAlt", "border")
     snap.holder = CreateFrame("Frame", nil, snap)
     snap.holder:SetPoint("TOPLEFT", 1, -1)
     snap.tiles, snap.lines, snap.dots, snap.pins, snap.overlays = {}, {}, {}, {}, {}
@@ -138,7 +148,7 @@ function RoadMap.New(parent)
     end
 
     local function Segment(i, x1, y1, x2, y2)
-        local c = UI.Color("accent")
+        local c = Colour("accent")
         if snap.holder.CreateLine then
             local line = snap.lines[i]
             if not line then
@@ -304,7 +314,7 @@ function RoadMap.New(parent)
                 -- Where you stayed is the larger dot; the things that happened there sit on top of it.
                 pin:SetSize(e.kind == "stay" and PIN + 5 or PIN, e.kind == "stay" and PIN + 5 or PIN)
                 pin:SetFrameLevel(self.holder:GetFrameLevel() + (e.kind == "stay" and 4 or 6))
-                UI.Backdrop(pin, PIN_COLOURS[e.kind] or "text", "window")
+                Back(pin, PIN_COLOURS[e.kind] or "text", "window")
                 pin:ClearAllPoints()
                 pin:SetPoint("CENTER", self.holder, "TOPLEFT", x * w, -y * h)
             end
