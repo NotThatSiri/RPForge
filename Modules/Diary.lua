@@ -217,6 +217,7 @@ local listPage = 1
 local filter = { kind = nil, person = nil, search = "" }
 local roadMode = "list" -- the road view: "list" or "map"
 local roadMap           -- the map picked for it (when a day has several)
+local roadCloseUp = true -- the map: close up around where you went, or the whole zone
 
 local function Selected() return selected and Diary.Get(selected) end
 
@@ -402,10 +403,16 @@ local function BuildRoadView(frame)
         RenderEditor()
     end)
     v.mode:SetPoint("TOPRIGHT", 0, 0)
-    v.mapPick = UI.Button(v, "", 220, 24)
+    v.mapPick = UI.Button(v, "", 200, 24)
     v.mapPick:SetPoint("TOPLEFT", 0, -48)
     v.mapPick.label:SetWordWrap(false)
-    v.mapPick.label:SetWidth(200)
+    v.mapPick.label:SetWidth(184)
+    -- Close up (around where you went) or the whole zone.
+    v.zoom = UI.Segmented(v, { { true, "Close up" }, { false, "Whole zone" } }, 84, function(value)
+        roadCloseUp = value
+        RenderEditor()
+    end)
+    v.zoom:SetPoint("TOPRIGHT", 0, -48)
     v.mapPick:SetScript("OnClick", function(self)
         local items = {}
         for _, m in ipairs(v.maps or {}) do
@@ -472,12 +479,14 @@ local function RenderMap(v, day)
     v.noMap:SetShown(map == nil)
     v.mapPick:SetShown(map ~= nil)
     v.snap:SetShown(map ~= nil)
+    v.zoom:SetShown(map ~= nil)
     if not map then return end
+    v.zoom:SetValue(roadCloseUp)
     v.mapPick.label:SetText((RPF.RoadMap.Name(map) or ("Map " .. map)) .. (#v.maps > 1 and ("  (" .. #v.maps .. " maps)  v") or ""))
     v.mapPick:SetEnabled(#v.maps > 1)
     local width = math.max(200, v:GetWidth())
     local height = math.max(150, v:GetHeight() - 80 - 34)
-    v.snap:Draw(map, trail, day.events, width, height)
+    v.snap:Draw(map, trail, day.events, width, height, roadCloseUp)
 end
 
 local function RenderRoad(key)
@@ -493,6 +502,7 @@ local function RenderRoad(key)
         RenderMap(v, day)
     else
         v.mapPick:Hide()
+        v.zoom:Hide()
         v.snap:Hide()
         v.noMap:Hide()
     end

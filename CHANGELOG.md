@@ -2,6 +2,19 @@
 
 All notable changes to RP Forge are listed here. Versions follow [Semantic Versioning](https://semver.org).
 
+## [0.4.12] - 2026-11-29
+
+### Added
+- Road maps: **Close up | Whole zone**. Close up (the default) zooms in on where you went that day, the
+  path and the pins, with a little room around them.
+
+### Fixed
+- The road map was blank parchment: only the map's base was drawn. The parts of the zone you've explored
+  (woods, roads, towns) are now drawn over it, as on the world map. Parts you haven't explored stay
+  blank, because the game only gives addons the explored ones.
+- Inside towns, caves and mines with their own close-up map, places were noted on that small map. They
+  are now noted on the whole zone's map, and older ones are moved onto it when the map is drawn.
+
 ## [0.4.11] - 2026-11-29
 
 ### Added

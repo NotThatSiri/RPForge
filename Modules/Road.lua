@@ -56,17 +56,55 @@ function Road.On() return RPF.db.settings.journalRoad ~= false end
 -- Where you are on the map: uiMapID, x, y (x and y rounded, 0 to 1). nil inside places without a map
 -- position, or when the game hides it.
 local function Round(v) return math.floor(v * 1000 + 0.5) / 1000 end
+-- The whole zone a map belongs to. Towns, caves and mines can have their own close-up maps (map types
+-- beyond 3, "zone"); this climbs to the zone around them.
+local ZONE = 3
+function Road.ZoneOf(map)
+    if not (map and C_Map and C_Map.GetMapInfo) then return map end
+    local seen = 0
+    while seen < 6 do
+        local ok, info = pcall(C_Map.GetMapInfo, map)
+        if not ok or not info or not info.mapType or info.mapType <= ZONE then return map end
+        local parent = info.parentMapID
+        if not parent or parent == 0 then return map end
+        map = parent
+        seen = seen + 1
+    end
+    return map
+end
+
+-- A position on a close-up map moved onto its zone's map: zone, x, y. Unchanged when it can't be.
+function Road.ToZone(map, x, y)
+    local zone = Road.ZoneOf(map)
+    if zone == map or not x or not (C_Map and C_Map.GetMapRectOnMap) then return map, x, y end
+    local ok, minX, maxX, minY, maxY = pcall(C_Map.GetMapRectOnMap, map, zone)
+    if not ok or type(minX) ~= "number" or type(maxX) ~= "number" or maxX <= minX or maxY <= minY then
+        return map, x, y
+    end
+    return zone, Round(minX + x * (maxX - minX)), Round(minY + y * (maxY - minY))
+end
+
+local function XY(map)
+    local okPos, pos = pcall(C_Map.GetPlayerMapPosition, map, "player")
+    if not okPos or not pos or RPF.IsSecret(pos) or not pos.GetXY then return nil end
+    local okXY, x, y = pcall(pos.GetXY, pos)
+    x, y = Plain(x), Plain(y)
+    if not okXY or type(x) ~= "number" or type(y) ~= "number" or (x == 0 and y == 0) then return nil end
+    return Round(x), Round(y)
+end
+
+-- Where you are, on the whole zone's map.
 function Road.Position()
     if not (C_Map and C_Map.GetBestMapForUnit and C_Map.GetPlayerMapPosition) then return nil end
     local ok, map = pcall(C_Map.GetBestMapForUnit, "player")
     map = ok and Plain(map) or nil
     if type(map) ~= "number" then return nil end
-    local okPos, pos = pcall(C_Map.GetPlayerMapPosition, map, "player")
-    if not okPos or not pos or RPF.IsSecret(pos) or not pos.GetXY then return map end
-    local okXY, x, y = pcall(pos.GetXY, pos)
-    x, y = Plain(x), Plain(y)
-    if not okXY or type(x) ~= "number" or type(y) ~= "number" or (x == 0 and y == 0) then return map end
-    return map, Round(x), Round(y)
+    local zone = Road.ZoneOf(map)
+    local x, y = XY(zone)
+    if x then return zone, x, y end
+    x, y = XY(map)
+    if not x then return zone end
+    return Road.ToZone(map, x, y)
 end
 
 -- Add an event now.

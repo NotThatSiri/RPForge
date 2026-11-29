@@ -23,9 +23,10 @@ local function Chat() return RPF.GetModule("RPChat") end
 -- label and what it does, or nil for no button.
 WhatsNew.NOTES = {
     { id = "road-map", version = "0.4.11", title = "Your road on the map",
-        body = "Each day of your road now has a map. Open a \"Your road\" day in the Diary and click Map: the "
-            .. "zone's map with the path you walked that day, and a pin for each thing that happened. Hover a pin "
-            .. "to read it. A day across several zones has a map for each.\n\n"
+        body = "Each day of your road now has a map. Open a \"Your road\" day in the Diary and click Map: a close "
+            .. "up of where you went, with the path you walked drawn on it and a pin for each thing that happened "
+            .. "(hover a pin to read it). Whole zone shows all of it. A day across several zones has a map for "
+            .. "each.\n\n"
             .. "People are on your road too: \"Wrote Kiri into my Journal.\" when you add someone, and \"Ran into "
             .. "Kiri.\" when you come across someone from your Journal (at most once every two hours each). Their "
             .. "Journal page says when and where you met.\n\n"
