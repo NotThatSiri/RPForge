@@ -428,7 +428,7 @@ local function BuildRoadView(frame)
     v.snap:SetPoint("TOPLEFT", 0, -80)
     RPF.RoadMap.ClickToEnlarge(v.snap, function()
         return (v.day and (Diary.LongDate(v.day.at) .. "  -  ") or "") .. (RPF.RoadMap.Name(v.shownMap) or "")
-    end)
+    end, function() return v.day and v.day.day end)
     v.noMap = UI.Text(v, "No map for this day yet: your path is noted as you travel outside dungeons, and "
         .. "the things on your road from now on get a pin.", 11, "muted")
     v.noMap:SetPoint("TOPLEFT", 0, -52)
@@ -438,6 +438,10 @@ local function BuildRoadView(frame)
     -- Write about the day: a new entry on that day.
     v.write = UI.Button(v, "Write about this day", 160, 24, "primary")
     v.write:SetPoint("BOTTOMRIGHT", 0, 0)
+    v.addEvent = UI.Button(v, "+ Add an event", 120, 24)
+    v.addEvent:SetPoint("BOTTOMLEFT", 0, 0)
+    v.addEvent:SetScript("OnClick", function() if v.day and RPF.RoadEditor then RPF.RoadEditor.Open(nil, v.day.day) end end)
+    UI.Tooltip(v.addEvent, "An event of your own", "Write something that happened that day, and put it on the map if you like.")
     v.book = UI.Button(v, "Open as a book", 130, 24)
     v.book:SetPoint("RIGHT", v.write, "LEFT", -8, 0)
     v.book:SetScript("OnClick", function() if v.day and RPF.Book then RPF.Book.Open(v.day.day) end end)
@@ -515,14 +519,34 @@ local function RenderRoad(key)
     -- The list: where you stayed, who you were with, then everything that happened.
     local y, n = 0, 0
     local width = math.max(100, (v.scroll:GetWidth() or 400) - 50)
-    local function Add(left, text, heading)
+    local function Add(left, text, heading, event)
         n = n + 1
         local line = v.lines[n]
         if not line then
             line = { time = UI.Text(v.body, "", 10, "muted"), text = UI.Text(v.body, "", 12, "text") }
             line.text:SetJustifyH("LEFT")
+            -- Click an event to change or remove it.
+            line.button = CreateFrame("Button", nil, v.body)
+            line.button:SetPoint("TOPLEFT", line.time, "TOPLEFT", 0, 2)
+            line.button:SetPoint("BOTTOMRIGHT", line.text, "BOTTOMRIGHT", 0, -2)
+            line.button:SetScript("OnEnter", function(self)
+                if not self.event then return end
+                UI.SetTextColor(line.text, "accent")
+                GameTooltip:SetOwner(self, "ANCHOR_TOPLEFT")
+                GameTooltip:AddLine("Click to change or remove it.", 1, 1, 1)
+                GameTooltip:Show()
+            end)
+            line.button:SetScript("OnLeave", function(self)
+                if self.event then UI.SetTextColor(line.text, "text") end
+                GameTooltip:Hide()
+            end)
+            line.button:SetScript("OnClick", function(self)
+                if self.event and RPF.RoadEditor then RPF.RoadEditor.Open(self.event, self.day) end
+            end)
             v.lines[n] = line
         end
+        line.button.event, line.button.day = event, event and v.day and v.day.day or nil
+        line.button:SetShown(event ~= nil)
         line.time:SetText(left or "")
         line.time:ClearAllPoints()
         line.time:SetPoint("TOPLEFT", 0, -y - 1)
@@ -574,11 +598,12 @@ local function RenderRoad(key)
         local where = event.where ~= lastWhere and event.where or nil
         lastWhere = event.where
         Add(date("%H:%M", event.at or 0),
-            Road.Line(event) .. (where and ("  " .. UI.ColorCode("muted") .. "- " .. where .. "|r") or ""))
+            Road.Line(event) .. (where and ("  " .. UI.ColorCode("muted") .. "- " .. where .. "|r") or ""), nil, event)
     end
     for i = n + 1, #v.lines do
         v.lines[i].time:Hide()
         v.lines[i].text:Hide()
+        v.lines[i].button:Hide()
     end
     v.body:SetHeight(y + 10)
 end

@@ -2,6 +2,27 @@
 
 All notable changes to RP Forge are listed here. Versions follow [Semantic Versioning](https://semver.org).
 
+## [0.4.29] - 2026-11-29
+
+### Added
+- **Edit your road.** Click an event in a road day's list in the Diary, or in the book's What happened,
+  to change what it says, its time, its place, or its dot on the map, or to remove it (after one more
+  click to be sure). Changing an automatic event's words only changes how that line reads.
+- **Events of your own:** "+ Add an event" on a road day, or right-click a spot on a road day's large map
+  to add one there. Place it on the map by clicking where it happened. The book tells your own events in
+  your own words.
+
+### Changed
+- New places on your road come from the game's own "Discovered ..." message, so they're really new to
+  your character, also from before RP Forge was installed. A level 37 walking back into Elwynn Forest no
+  longer "sets foot there for the first time". The zone itself counts only when it's the first place you
+  discover there.
+- New gear on your road counts only gear you got since RP Forge was there (looted, a quest reward,
+  bought or made). Putting your old helm back on isn't news.
+
+### Fixed
+- Things that happened in the same second could swap places in a day's list and the book.
+
 ## [0.4.28] - 2026-11-29
 
 ### Fixed
