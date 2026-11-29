@@ -338,6 +338,7 @@ local function ShowTab()
     local inJournal = viewing ~= nil and Journal.Has(viewing)
     if not inJournal then tab = "profile" end
     viewer.tabs:SetShown(inJournal)
+    viewer.relation:SetShown(viewing ~= nil and viewing ~= Sharing.MergedName("player"))
     viewer.tabs:SetValue(tab)
     viewer.scroll:SetShown(tab == "profile")
     viewer.pane:SetShown(tab == "journal")
@@ -399,8 +400,14 @@ UI.RegisterPage({
             ShowTab()
         end)
         viewer.tabs:SetPoint("TOPRIGHT", -28, -80)
-        -- The "last seen" line stops before the tabs.
-        viewer.seen:SetPoint("TOPRIGHT", frame, "TOPRIGHT", -230, -92)
+        -- Their relationship with your character, on the Relationships page.
+        viewer.relation = UI.Button(frame, "Relationship", 110, 26)
+        viewer.relation:SetPoint("RIGHT", viewer.tabs, "LEFT", -12, 0)
+        viewer.relation:SetScript("OnClick", function() if viewing then RPF.Relationships.OpenFor(viewing) end end)
+        UI.Tooltip(viewer.relation, "Relationship", "What your characters are to each other, the opinions they show and "
+            .. "really hold, and its story. Opens on the Relationships page.")
+        -- The "last seen" line stops before the buttons.
+        viewer.seen:SetPoint("TOPRIGHT", frame, "TOPRIGHT", -354, -92)
         viewer.seen:SetWordWrap(false)
         BuildJournalPane(frame)
     end,

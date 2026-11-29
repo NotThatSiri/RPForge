@@ -2,6 +2,25 @@
 
 All notable changes to RP Forge are listed here. Versions follow [Semantic Versioning](https://semver.org).
 
+## [0.4.4] - 2026-11-29
+
+Journal part 3: the relationship manager.
+
+### Added
+- **Relationships**, a new page in the Journal section. Each relationship is between your character and
+  a counterpart: someone in your Journal, or any name you type (an NPC, too). Each character has its own.
+  - **Type**, from the Journal's in-character list. For someone in your Journal, it's the same as how
+    your character knows them on their page, and changing one changes the other.
+  - **Family**, which switches the role suggestions to family ones (father, sister, cousin...).
+  - **What each is to the other**, both ways: "Aldric is the mentor of Kiri", "Kiri is the student of
+    Aldric". Type a role or pick a suggestion; picking one fills in the other way if it's still empty.
+  - **The opinion each shows** of the other, from -5 Hatred to +5 Adoring.
+  - **Advanced:** the opinion each really holds, how much it matters to each (Minor to Vital) and how
+    honest each is (Open to Deceptive). When a shown opinion hides a different real one, the page says
+    so.
+  - **Its story so far**, in your own words.
+- A **Relationship** button on everyone's page opens (or starts) your relationship with them.
+
 ## [0.4.3] - 2026-11-29
 
 ### Fixed

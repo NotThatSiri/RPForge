@@ -22,6 +22,18 @@ local function Chat() return RPF.GetModule("RPChat") end
 -- Newest first. id: stays the same forever (it remembers that you read it). action(): returns the button's
 -- label and what it does, or nil for no button.
 WhatsNew.NOTES = {
+    { id = "relationships", version = "0.4.4", title = "Relationships",
+        body = "A new Relationships page in the Journal: your character and someone else, written down the way "
+            .. "you'd plan it for a story. The other person can be someone in your Journal, or any name you "
+            .. "type, NPCs included.\n\n"
+            .. "Say what kind of relationship it is and whether they're family, and what each is to the other "
+            .. "(\"Aldric is the mentor of Kiri\", \"Kiri is the student of Aldric\"). Set the opinion each "
+            .. "shows of the other, from -5 Hatred to +5 Adoring.\n\n"
+            .. "Turn on Advanced for what each really feels, how much it matters to each, and how honest each is. "
+            .. "RP Forge points out when what someone shows hides what they feel. There's room for the "
+            .. "relationship's story too.\n\n"
+            .. "Open it from the Relationship button on someone's page.",
+        action = function() return "Open Relationships", function() UI.OpenWindow("relationships") end end },
     { id = "journal-person", version = "0.4.2", title = "How you know them",
         body = "Everyone in your Journal now has a Journal side to their page, next to their profile. Click them "
             .. "on the People page, or switch between Profile and Journal at the top of their page.\n\n"
