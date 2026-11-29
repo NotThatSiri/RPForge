@@ -22,6 +22,16 @@ local function Chat() return RPF.GetModule("RPChat") end
 -- Newest first. id: stays the same forever (it remembers that you read it). action(): returns the button's
 -- label and what it does, or nil for no button.
 WhatsNew.NOTES = {
+    { id = "dice", version = "0.5.0", title = "Dice roller",
+        body = "Roll dice for your roleplay: click Dice in the RP chat's title, or type /rpf dice. Click the "
+            .. "dice to build a roll (two d20 and a d6, say), + and - for the number added, give a reason if you "
+            .. "like (\"Martha notices the hidden door\"), and Roll.\n\n"
+            .. "Rolls use the game's own /roll, so the results are real and everyone around sees them. RP Forge "
+            .. "adds them up and shows the total in the RP chat, for you and the RP Forge users with you: "
+            .. "\"Ashe rolls 2d20+3: 14 + 9 + 3 = 26\". A hidden roll keeps the result to you; others see only "
+            .. "that you rolled.\n\n"
+            .. "Quick rolls: /rpf roll 1d20+2 Perception.",
+        action = function() return "Open the dice roller", function() if RPF.Dice then RPF.Dice.Open() end end end },
     { id = "road-editor", version = "0.4.29", title = "Edit your road",
         body = "Your road is yours to tell. Click anything on it, in the Diary's road list or the book's What "
             .. "happened, to change what it says, when, where, or its dot on the map, or to remove it.\n\n"
@@ -372,7 +382,8 @@ function WhatsNew.UnreadCount()
 end
 
 -- Lines: the versions grouped by their first two numbers (0.3.38 is on the 0.3 line), each a milestone.
-local LINE_NAMES = { ["0.1"] = "Foundation", ["0.2"] = "Profile & Persona", ["0.3"] = "Chat", ["0.4"] = "Journal" }
+local LINE_NAMES = { ["0.1"] = "Foundation", ["0.2"] = "Profile & Persona", ["0.3"] = "Chat", ["0.4"] = "Journal",
+    ["0.5"] = "Character" }
 local function Line(version) return tostring(version):match("^(%d+%.%d+)") or tostring(version) end
 WhatsNew.Line = Line
 
