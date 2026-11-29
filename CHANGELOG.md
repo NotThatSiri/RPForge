@@ -2,6 +2,13 @@
 
 All notable changes to RP Forge are listed here. Versions follow [Semantic Versioning](https://semver.org).
 
+## [0.4.8] - 2026-11-29
+
+### Fixed
+- On someone's page, the "last seen" line also showed how you know them, and since the Relationship
+  button it no longer fitted: it ended in green dots. How you know them is on the Journal side already,
+  so the line now only says who they are and when and where you last saw them.
+
 ## [0.4.7] - 2026-11-29
 
 ### Changed

@@ -367,11 +367,9 @@ local function RenderProfile()
     local person = RPF.db.people and RPF.db.people[viewing]
     local entry = Journal.Get(viewing)
     local seen = math.max(entry and entry.seen or 0, person and person.seen or 0)
-    local relation = Journal.RelationText(entry)
     RenderInto(viewer, Sharing.GetProfile(viewing),
         "Character: " .. viewing .. (seen > 0 and ("   Last seen " .. Ago(seen)) or "")
-            .. (entry and entry.where and (" in " .. entry.where) or "")
-            .. (relation ~= "" and ("   " .. relation) or ""), viewing)
+            .. (entry and entry.where and (" in " .. entry.where) or ""), viewing)
     viewer.journal.label:SetText(entry and "Remove from Journal" or "Add to Journal")
     viewer.journal:SetShown(viewing ~= Sharing.MergedName("player"))
     ShowTab()
