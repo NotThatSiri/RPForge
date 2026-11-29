@@ -89,6 +89,23 @@ add them; RP Forge still remembers the profiles it hears, so tooltips and inspec
 | 6 | Together | For each person: first met, last seen, how often and how long; a timeline of what you did together (grouped, traded, duels, dungeons, quests, roleplay in the RP chat) alongside your Diary entries about them |
 | 7 | Home | Journal cards on Home: people met lately, today's Diary, and the last day's road |
 
+Done in 0.4.31, with more than planned: map snapshots of each day (your path, a dot for everything that
+happened, the whole zone from the game's own map tables), the Book (each day written out in your
+character's voice with a snapshot of every place you stayed), stays and time together, flights and new
+gear, sharing relationships, and an editor to change, remove or add events on your road.
+
+## 0.5 Character in detail
+
+A light, roleplay-friendly take on a 5e character sheet: quick to fill in, easy without knowing D&D, and
+able to grow towards full 5e later.
+
+| Order | Part | Contents |
+|---|---|---|
+| 1 | Dice roller | Dice by expression (2d20+3) with a reason; a button for each die (d4 to d20), + and - for the number added; hidden rolls; a log. Normal rolls use the game's own /roll, so the results can't be faked; the total shows in the RP chat for you and RP Forge users with you |
+| 2 | Character sheet | The six abilities and their modifiers, a handful of RP-friendly skills, and notes; roll a check straight from the sheet |
+| 3 | Health | Your character's health, shared with RP Forge users (on your tooltip and profile) so roleplay fights read the same for everyone |
+| 4 | Effects | Timed effects you put on yourself (Bleeding, Blessed...) that change your sheet or your health. A storyteller giving effects to others comes with Campaigns (0.11), places giving them with Places & Triggers (0.6) |
+
 ## Principles
 
 - **Players decide.** Content is made in game and shared in packs; the addon provides the tools.

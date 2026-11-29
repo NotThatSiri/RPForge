@@ -2,6 +2,23 @@
 
 All notable changes to RP Forge are listed here. Versions follow [Semantic Versioning](https://semver.org).
 
+## [0.5.0] - 2026-11-29
+
+The start of the Character milestone: the dice roller.
+
+### Added
+- **Dice roller:** Dice in the RP chat's title, or /rpf dice.
+  - A button for each die (d4, d6, d8, d10, d12, d20, drawn in the theme's colour) builds the roll: two
+    clicks on d20 and one on d6 make 2d20+1d6. + and - change the number added. You can also type any
+    roll, such as 3d8-2.
+  - A reason for the roll, if you like ("Martha notices the hidden door").
+  - **Normal rolls** use the game's own /roll for each die, so the results are real and everyone around
+    sees them. RP Forge adds them up and shows the total in the RP chat, for you and for RP Forge users in
+    your group or nearby: "Ashe rolls 2d20+3 for Martha notices the hidden door: 14 + 9 + 3 = 26".
+  - **Hidden rolls** are rolled by RP Forge itself: you see the result, others only see that you rolled.
+  - A log of your last rolls.
+  - /rpf roll 1d20+2 Perception rolls straight away.
+
 ## [0.4.31] - 2026-11-29
 
 ### Fixed

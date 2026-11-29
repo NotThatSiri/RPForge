@@ -52,9 +52,11 @@ local mainView = { rows = {} }
 local function TypeColor(kind)
     -- Light themes bring their own chat colours so text stays readable.
     local theme = UI.THEMES[UI.themeKey]
-    local own = theme and theme.chat and theme.chat[kind == "TEXT_EMOTE" and "EMOTE" or kind]
+    -- (Game emotes and dice rolls read like emotes.)
+    if kind == "TEXT_EMOTE" or kind == "ROLL" then kind = "EMOTE" end
+    local own = theme and theme.chat and theme.chat[kind]
     if own then return own[1], own[2], own[3] end
-    local info = ChatTypeInfo and ChatTypeInfo[kind == "TEXT_EMOTE" and "EMOTE" or kind]
+    local info = ChatTypeInfo and ChatTypeInfo[kind]
     if info and info.r then return info.r, info.g, info.b end
     if kind == "YELL" then return 1, 0.25, 0.25 end
     if kind == "SAY" then return 1, 1, 1 end
@@ -1039,6 +1041,7 @@ local function UsesRPForge(name)
 end
 
 local function NearbyForgeUsers()
+    -- (Also used by the dice roller: Chat.NearbyForgeUsers.)
     local out, seen = {}, { [ShortName(UnitName("player") or "")] = true }
     local function Add(name)
         if not name or name == "" or #out >= TYPING_MAX_PEOPLE then return end
@@ -1308,7 +1311,7 @@ local function Build()
     cog:SetScript("OnLeave", function() TintCog("muted"); GameTooltip:Hide() end)
     cog:SetScript("OnClick", function() UI.OpenSettings("chat") end)
 
-    -- Small text buttons in the title, right to left: Clear, and Whispers (with how many are unread).
+    -- Small text buttons in the title, right to left: Dice, Clear, and Whispers (with how many are unread).
     local function TitleButton(text, anchor, onClick, tip)
         local b = CreateFrame("Button", nil, title)
         b:SetHeight(24)
@@ -1329,8 +1332,12 @@ local function Build()
         b:SetScript("OnClick", onClick)
         return b
     end
+    -- The dice roller.
+    local dice = TitleButton("Dice", cog, function()
+        if RPF.Dice then RPF.Dice.Toggle() end
+    end, "Open the dice roller: roll with the game's /roll, and the total shows here for you and RP Forge users with you.")
     -- Clear asks once more in a small menu, so it can't happen by accident.
-    local clear = TitleButton("Clear", cog, function(self)
+    local clear = TitleButton("Clear", dice, function(self)
         UI.ShowMenu(self, { { "Clear the RP chat log", function() Chat.ClearLog() end } })
     end, "Clear the messages in this window.")
     -- Everyone nearby, or only your group.
@@ -1799,6 +1806,20 @@ for event in pairs(EVENTS) do
     RPF.OnEvent(event, function(...) OnChat(event, ...) end)
 end
 
+-- A line RP Forge adds itself (a dice roll, from you or from an RP Forge user nearby): kept and shown like
+-- the others. msg = { kind = "ROLL", sender, guid, text }.
+function Chat.AddLocal(msg)
+    if not RPF.char then return end
+    msg.at = msg.at or time()
+    messages[#messages + 1] = msg
+    while #messages > MAX_STORED do table.remove(messages, 1) end
+    if window and Shows(msg) then
+        local last = mainView.rows[#mainView.rows]
+        Chat.AddMessage(mainView, msg, last and last.msg)
+    end
+    if RPF.ChatLog then RPF.ChatLog.OnMessage(msg) end
+end
+
 -- Names arrive after the first message: show them as soon as they do.
 local refreshPending = false
 RPF.Listen("PERSON_UPDATED", function()
@@ -1865,3 +1886,5 @@ BINDING_HEADER_RPFORGE = "RP Forge"
 BINDING_NAME_RPFORGE_TOGGLE_CHAT = "Open or close RP chat"
 BINDING_NAME_RPFORGE_TOGGLE_WINDOW = "Open or close RP Forge"
 RPForge_ToggleWindow = function() UI.ToggleWindow() end
+
+Chat.NearbyForgeUsers = NearbyForgeUsers
