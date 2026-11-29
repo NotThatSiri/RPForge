@@ -2,6 +2,14 @@
 
 All notable changes to RP Forge are listed here. Versions follow [Semantic Versioning](https://semver.org).
 
+## [0.4.20] - 2026-11-29
+
+### Fixed
+- Clicking a snapshot opened the large map zoomed in as far as the snapshot. It now opens on the whole
+  zone; zoom in from there with the mouse wheel.
+- Map dots looked see-through: the circle image fades out at its edge, which at this size covered most
+  of the dot. Each dot and its dark rim are now solid.
+
 ## [0.4.19] - 2026-11-29
 
 ### Changed

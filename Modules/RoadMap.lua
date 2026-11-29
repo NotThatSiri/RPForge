@@ -122,9 +122,12 @@ end
 
 -- colours (optional): a function from a colour key to { r, g, b }, instead of the window theme's (the Book
 -- uses the Parchment theme's).
-function RoadMap.New(parent, colours)
+-- dotSize (optional): how big the dots are (the stay's is a bit bigger); the large map's are bigger.
+function RoadMap.New(parent, colours, dotSize)
     local snap = CreateFrame("Frame", nil, parent, UI.BACKDROP_TEMPLATE)
     local Colour = colours or UI.Color
+    local pinSize = dotSize or PIN
+    local stayPinSize = pinSize + (STAY_PIN - PIN)
     local function Back(frame, bgKey, borderKey)
         if not frame.SetBackdrop then Mixin(frame, BackdropTemplateMixin) end
         frame:SetBackdrop({ bgFile = UI.WHITE, edgeFile = UI.WHITE, edgeSize = 1 })
@@ -185,13 +188,21 @@ function RoadMap.New(parent, colours)
             pin = CreateFrame("Frame", nil, snap.holder)
             pin:SetSize(PIN, PIN)
             pin:SetFrameLevel(snap.holder:GetFrameLevel() + 5)
+            -- The circle image fades out at its edge, which makes a small dot look see-through: each
+            -- circle is drawn twice, one over the other, so the dot is solid.
             pin.edge = pin:CreateTexture(nil, "ARTWORK")
             pin.edge:SetTexture(ROUND)
             pin.edge:SetPoint("TOPLEFT", -1.5, 1.5)
             pin.edge:SetPoint("BOTTOMRIGHT", 1.5, -1.5)
+            pin.edge2 = pin:CreateTexture(nil, "ARTWORK", nil, 1)
+            pin.edge2:SetTexture(ROUND)
+            pin.edge2:SetAllPoints(pin.edge)
             pin.fill = pin:CreateTexture(nil, "OVERLAY")
             pin.fill:SetTexture(ROUND)
             pin.fill:SetAllPoints()
+            pin.fill2 = pin:CreateTexture(nil, "OVERLAY", nil, 1)
+            pin.fill2:SetTexture(ROUND)
+            pin.fill2:SetAllPoints()
             pin:EnableMouse(true)
             pin:SetScript("OnEnter", function(self)
                 GameTooltip:SetOwner(self, "ANCHOR_RIGHT")
@@ -322,12 +333,14 @@ function RoadMap.New(parent, colours)
                 local pin = Pin(k)
                 pin.event = e
                 -- Where you stayed is the larger dot; the things that happened there sit on top of it.
-                local size = e.kind == "stay" and STAY_PIN or PIN
+                local size = e.kind == "stay" and stayPinSize or pinSize
                 pin:SetSize(size, size)
                 pin:SetFrameLevel(self.holder:GetFrameLevel() + (e.kind == "stay" and 4 or 6))
                 local fill, edge = Colour(PIN_COLOURS[e.kind] or "text"), Colour("text")
                 pin.fill:SetVertexColor(fill[1], fill[2], fill[3], 1)
-                pin.edge:SetVertexColor(edge[1] * 0.6, edge[2] * 0.6, edge[3] * 0.6, 0.9)
+                pin.fill2:SetVertexColor(fill[1], fill[2], fill[3], 1)
+                pin.edge:SetVertexColor(edge[1] * 0.6, edge[2] * 0.6, edge[3] * 0.6, 1)
+                pin.edge2:SetVertexColor(edge[1] * 0.6, edge[2] * 0.6, edge[3] * 0.6, 1)
                 pin:ClearAllPoints()
                 pin:SetPoint("CENTER", self.holder, "TOPLEFT", x * w, -y * h)
             end
@@ -421,15 +434,14 @@ function RoadMap.OpenLarge(mapID, trail, events, view, title)
     return large
 end
 
--- Make a snapshot open the large map when clicked (keeping its view).
+-- Make a snapshot open the large map when clicked: the whole zone, to zoom in from with the mouse wheel.
 function RoadMap.ClickToEnlarge(snap, title)
     snap:EnableMouse(true)
     snap:SetScript("OnMouseUp", function(self, button)
         if button ~= "LeftButton" or not self.args then return end
         local a = self.args
         local v = self.view
-        RoadMap.OpenLarge(a[1], a[2], a[3], v and { zoom = v.zoom, left = v.left, top = v.top },
-            type(title) == "function" and title() or title)
+        RoadMap.OpenLarge(a[1], a[2], a[3], nil, type(title) == "function" and title() or title)
     end)
     snap:SetScript("OnEnter", function(self)
         GameTooltip:SetOwner(self, "ANCHOR_TOP")
