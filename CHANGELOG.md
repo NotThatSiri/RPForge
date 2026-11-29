@@ -2,6 +2,317 @@
 
 All notable changes to RP Forge are listed here. Versions follow [Semantic Versioning](https://semver.org).
 
+## [0.4.24] - 2026-11-29
+
+Journal part 7 (Home), and the last parts of your road.
+
+### Added
+- **Journal cards on Home**, under the RP Forge card:
+  - **People met lately:** people from your Journal you saw this week, most recent first. Click one to
+    open their Together tab.
+  - **Today's Diary:** what you wrote today (click to open), with **+ Write** and **Diary**.
+  - **Your road:** the last day on your road, its short summary and the start of how the book tells it,
+    with **Open the book**.
+- **Flights** on your road: "Flew to Westfall from Goldshire, Elwynn Forest."
+- **Gear** on your road: "My Magician's Mantle made way for Berylline Pads." It counts gear that's
+  uncommon or better and that you've never worn before; swapping between pieces you have, shirts, and
+  what you wear when you log in aren't news. The book adds "One more piece of gear changed too." when
+  there's more.
+- **Times of day** in the book: a day spread over the night, morning, afternoon or evening is written out
+  a part at a time, under its name. Who you travelled with stays one paragraph for the whole day.
+- The road's one-line summary in the Diary counts flights and new gear too.
+
+## [0.4.23] - 2026-11-29
+
+Journal part 6: Together.
+
+### Added
+- **Together**, a third tab on the page of everyone in your Journal (Profile | Journal | Together):
+  - **At a glance:** first met (the day and where), last seen, days spent in a group together, and the
+    time together in all.
+  - **What we did together**, by day, newest first: time in a group together, places you stayed
+    together, running into them, writing them into your Journal, joining groups with them and parting
+    ways, tasks you saw through, dungeons you went into and levels you reached while they were with
+    you, how much they spoke in the RP chat, and your Diary entries about them (click one to open it).
+  - It's worked out from what RP Forge already notes, so nothing new is saved. The RP chat part
+    covers what the chat log still has (its last 1000 messages).
+
+## [0.4.22] - 2026-11-29
+
+Finishes Journal part 3: sharing relationships between RP Forge users.
+
+### Added
+- **Send to them** on a relationship sends your side to the other player, if they use RP Forge: what you
+  wrote between your names (both ways), the type, whether you're family, and the opinion your character
+  shows. Your real opinions, importance, honesty and the story never leave your computer. You're told
+  when it arrives ("Kiri has your side"), or if no answer comes ("they may be offline, or not use RP
+  Forge").
+- When someone sends you their side, a card asks: **Look at it** or **Not now**. It waits on your
+  Relationships page (the list says "New from them"), in a bar with what they sent: **Use it** fills in
+  their words and the opinion they show, and fills in your own words, the type and family only where
+  they're still empty. **Ignore** leaves everything as it was. Nothing changes without you choosing.
+- Shares from people on your ignore list are dropped.
+
+## [0.4.21] - 2026-11-29
+
+### Fixed
+- A road day could list the continent's map (Eastern Kingdoms) next to the zone's: on flights and loading
+  screens the game gives your position on the continent, and RP Forge noted it. Positions on continent
+  and world maps are no longer noted, and ones noted before are left out of the maps.
+
+## [0.4.20] - 2026-11-29
+
+### Fixed
+- Clicking a snapshot opened the large map zoomed in as far as the snapshot. It now opens on the whole
+  zone; zoom in from there with the mouse wheel.
+- Map dots looked see-through: the circle image fades out at its edge, which at this size covered most
+  of the dot. Each dot and its dark rim are now solid.
+
+## [0.4.19] - 2026-11-29
+
+### Changed
+- The Book has a dark brown cover around its parchment pages.
+- The dots on road maps are small circles with a thin dark edge, instead of squares; the dot for where
+  you stayed is a little larger than the others.
+- The snapshots in the Book sit a little lower, so their tape no longer covers "Where I stayed".
+
+## [0.4.18] - 2026-11-29
+
+### Changed
+- The Book is always in RP Forge's **Parchment** theme: its paper, ink, wax-red and border colours, for
+  the pages, the text, the snapshot frames and tape, the map's path and dots, whatever theme the other
+  windows use. Headings stay in the game's book lettering; the text has no shadow, like ink on paper.
+
+## [0.4.17] - 2026-11-29
+
+### Changed
+- The Book's headings (your name, the days, the date, the places, your entries) are in the game's book
+  lettering again, and the snapshots have their tape back, now in your theme's colours.
+
+### Fixed
+- A snapshot in the Book had no dot when nothing else happened during the stay. The place you stayed
+  now always has its own, larger dot ("Stayed at Darkshire, 45 min."), with anything that happened
+  there on top of it.
+
+## [0.4.16] - 2026-11-29
+
+### Changed
+- The Book now uses RP Forge's own look, the window theme's colours, panels and text, like every other
+  window. The parchment pages, book font, shading and tape were hard to read (seen in game).
+- The day written out now follows right under the list of days, instead of far below it.
+- Captions next to the snapshots stay inside the page, and wrap when a place name is long.
+
+## [0.4.15] - 2026-11-29
+
+### Added
+- **The Book:** your road as an open journal, in a window of its own. Drag it by its cover; Escape or x
+  closes it.
+  - **Left page:** your character's name and level, the days to pick from (seven at a time), the day
+    written out in your character's voice ("I stayed forty-five minutes at Darkshire. Later, Beggar's
+    Haunt. I travelled with Kiri the Bold for an hour..."), what you wrote in your Diary that day (click
+    an entry to open it), and "write about this day".
+  - **Right page:** a snapshot of the map for each place you stayed, taped in, with the place, when you
+    got there, how long you stayed, and who was with you. Three to a page. Click a snapshot to open it
+    large.
+  - Our own design: the pages are the game's parchment and the headings its book font; the cover,
+    shading, photo frames and tape are drawn in code.
+- Open it with **Book** at the top of the Diary, **Open as a book** on a road day, or **/rpf book**.
+
+### Changed
+- Close-up road maps aren't zoomed in as far (at least a third of the zone shows), with more room around
+  the path.
+
+## [0.4.14] - 2026-11-29
+
+### Added
+- **Where you stayed.** A road day's list starts with your stays: each place you spent two minutes or
+  more (a named spot, or the zone), when you got there, how long you stayed, and who was with you there.
+  A short pass through somewhere else doesn't split a stay. A stay ends when you leave; if the computer
+  sleeps, it ends there and doesn't stretch over the gap.
+- **Together:** how long you spent in a group with each person that day.
+- **The large map:** click a road map to open it in a big window. Drag to move around, and use the mouse
+  wheel to zoom in and out. Escape or X closes it.
+
+## [0.4.13] - 2026-11-29
+
+### Changed
+- Road maps are now **whole**: the parts of a zone you haven't explored are drawn too, not only the ones
+  you have. RP Forge keeps its own list of every piece of every zone map (Modules/MapOverlayData.lua),
+  made from the game's own map tables for WoW Forever 1.60.1. Maps that aren't on the list still show
+  the parts you've explored.
+
+### For developers
+- tools/map_overlays.py makes that list from the WorldMapOverlay and WorldMapOverlayTile tables
+  (CSV from wago.tools, kept in tools/mapdata/). Run it again after a game update that changes maps.
+
+## [0.4.12] - 2026-11-29
+
+### Added
+- Road maps: **Close up | Whole zone**. Close up (the default) zooms in on where you went that day, the
+  path and the pins, with a little room around them.
+
+### Fixed
+- The road map was blank parchment: only the map's base was drawn. The parts of the zone you've explored
+  (woods, roads, towns) are now drawn over it, as on the world map. Parts you haven't explored stay
+  blank, because the game only gives addons the explored ones.
+- Inside towns, caves and mines with their own close-up map, places were noted on that small map. They
+  are now noted on the whole zone's map, and older ones are moved onto it when the map is drawn.
+
+## [0.4.11] - 2026-11-29
+
+### Added
+- **Map snapshots of your road.** A road day in the Diary has List | Map. Map shows the zone's own map
+  (the game's map art) with the path you walked that day as a line, and a pin for each thing that
+  happened, coloured by kind. Hover a pin to read it. A day across several zones lets you pick the map.
+- RP Forge now notes **where on the map** each thing on your road happened, and **your path**: a point
+  every few steps while you travel (not inside dungeons). Paths are kept for 60 days; the road itself
+  stays.
+- **People on your road:** "Wrote Kiri the Bold into my Journal." when you add someone, and "Ran into Kiri
+  the Bold." when you come across someone from your Journal (their nameplate, pointing at them,
+  targeting them), at most once every two hours for each person.
+- **Where you met** on a person's Journal page: "Met 3 days ago at Goldshire, Elwynn Forest".
+- A road day's list shows where each thing happened, whenever the place changes.
+
+## [0.4.10] - 2026-11-29
+
+### Added
+- **Groups on your road:** "Joined a group with Kiri the Bold and Bram.", "Tova and Sela joined us." (a
+  few seconds' worth on one line), and "Parted ways with Kiri the Bold and Bram." when you leave. Raids
+  get "Joined a raid of 18." and "Left the raid.". Names are roleplay names when RP Forge knows them.
+  Logging in or reloading while grouped doesn't count as joining.
+- **/rpf road** prints how many things are on your road and the last five, to check it's working.
+
+## [0.4.9] - 2026-11-29
+
+Journal part 5: your road, the activity tracker.
+
+### Added
+- **Your road.** RP Forge writes down what happens as you play, in your character's voice, for each of
+  your characters:
+  - quests you take on, see through, or lay aside ("Took on a task: The Fargodeep Mine.");
+  - zones you set foot in for the first time, and named places in them you come upon;
+  - dungeons and raids you venture into (once a visit);
+  - levels, falls, and items you come by that are rare or better.
+- In the **Diary**, each day with something on your road gets a "Your road" row with a summary
+  ("3 quests, 2 new places, level 12"). Click it to read the day line by line, with times. "Write about
+  this day" starts an entry for that day.
+- The Diary's filters gain **Road** (only your road). IC, OOC and a person show only your entries, and
+  the search looks in your road too.
+- **Keep my road** at the top of the Diary turns it off. It's on by default.
+
+### Changed
+- The Diary's person filter is a smaller button (Anyone, or the person's first name), to make room for
+  Road.
+
+## [0.4.8] - 2026-11-29
+
+### Fixed
+- On someone's page, the "last seen" line also showed how you know them, and since the Relationship
+  button it no longer fitted: it ended in green dots. How you know them is on the Journal side already,
+  so the line now only says who they are and when and where you last saw them.
+
+## [0.4.7] - 2026-11-29
+
+### Changed
+- Relationships: what each is to the other is now written in your own words. Only the two names are fixed:
+  "Aldric [is sworn to] Kiri", "Kiri [owes a life debt to] Aldric". The suggestions fill in whole phrases
+  ("is the mentor of"), and picking one still fills in the other way round if it's empty. Roles saved in
+  0.4.4 become phrases ("mentor" becomes "is the mentor of").
+
+## [0.4.6] - 2026-11-29
+
+### Fixed
+- Settings > Chat: the right-hand column (names and mentions, logs) ran past the edge of the window and
+  its texts ran into the buttons. The sound is now picked from a menu (with a Play button), the names
+  box has the whole width with Automatic under it, the log buttons fit side by side, and the hints are
+  shorter.
+
+## [0.4.5] - 2026-11-29
+
+Journal part 4: the Diary.
+
+### Added
+- **Diary**, the first page of the Journal section: your own journal, one for each character. Each entry
+  has a date, a place (filled in with where you are, and changeable), IC or OOC, a title, and as much
+  text as you like.
+  - An entry is about your own character, or names people from your Journal (click a name to take it
+    off).
+  - The list shows the newest first. Search it (titles, text, places, names, days), or show only IC,
+    only OOC, or the entries about one person.
+  - Move an entry a day earlier or later with the arrows, never past today. A new entry starts IC or OOC
+    like your last one. An entry left empty is thrown away when you move on.
+  - /rpf diary starts a new entry.
+- On a person's Journal page: **Write about them** starts an entry about them, and a button shows how
+  many entries are about them and opens the Diary on just those.
+
+## [0.4.4] - 2026-11-29
+
+Journal part 3: the relationship manager.
+
+### Added
+- **Relationships**, a new page in the Journal section. Each relationship is between your character and
+  a counterpart: someone in your Journal, or any name you type (an NPC, too). Each character has its own.
+  - **Type**, from the Journal's in-character list. For someone in your Journal, it's the same as how
+    your character knows them on their page, and changing one changes the other.
+  - **Family**, which switches the role suggestions to family ones (father, sister, cousin...).
+  - **What each is to the other**, both ways: "Aldric is the mentor of Kiri", "Kiri is the student of
+    Aldric". Type a role or pick a suggestion; picking one fills in the other way if it's still empty.
+  - **The opinion each shows** of the other, from -5 Hatred to +5 Adoring.
+  - **Advanced:** the opinion each really holds, how much it matters to each (Minor to Vital) and how
+    honest each is (Open to Deceptive). When a shown opinion hides a different real one, the page says
+    so.
+  - **Its story so far**, in your own words.
+- A **Relationship** button on everyone's page opens (or starts) your relationship with them.
+
+## [0.4.3] - 2026-11-29
+
+### Fixed
+- On a person's Journal page, a long guild name cut off the line with their rank and whether they're
+  online. The guild and the rank now have a line each.
+
+## [0.4.2] - 2026-11-29
+
+### Added
+- **A person's Journal page.** Everyone in your Journal has a Journal side to their page, next to their
+  profile: switch with Profile | Journal at the top. Clicking someone on the People page opens it.
+- **How you know them:** in character (Stranger, Acquaintance, Friend, Close friend, Family, Romance,
+  Ally, Mentor, Student, Rival, Foe) and out of character (Met, RP partner, Friend, Guildmate, Avoid).
+  It shows on the People page, on their page, and on the card when they're nearby.
+- **Notes:** what your character knows about them, notes for you out of character, tags, and their other
+  characters. The People search finds all of these.
+- **Connections** the game can tell: in your guild (with their rank and whether they're online) or which
+  guild they're in, on your friends or ignore list, in your group now, the roleplay addon they use, and
+  their level when you last saw them.
+
+## [0.4.1] - 2026-11-29
+
+### Fixed
+- On the People page, the line under the heading ran underneath the search box. The search box now sits on
+  the row of "Tell me when they're nearby", on the right.
+
+## [0.4.0] - 2026-11-29
+
+The start of the Journal milestone: the people you meet and choose to remember.
+
+### Added
+- **Your Journal.** A new Journal section in the side menu. Its People page lists only the people you add,
+  most recently seen first, with their roleplay name, race, class, title and guild. Each of your
+  characters has its own Journal, kept only on your computer.
+- **Add to Journal and Inspect** in the game's right-click menus on players: in the world, portraits,
+  party and raid frames, names in chat, and the friends and guild lists. The RP chat's message menu has
+  them too, and a profile page has an Add to Journal (or Remove) button. /rpf add adds your target.
+- When you add someone, RP Forge notes what the game tells about them (class, race, level, guild) and
+  keeps it up to date whenever you see them, with when and where you last did.
+- **When they're nearby:** a small card pops up when someone in your Journal comes near (their nameplate,
+  pointing at them, targeting them) or joins your group, with when and where you last saw them. Click it
+  to open their profile. At most once every half hour for each person, never in the first seconds after
+  logging in, and it can be turned off at the top of the People page.
+
+### Changed
+- The People page no longer lists everyone RP Forge has heard: only the people you add. RP Forge still
+  remembers the profiles it hears, so tooltips and Inspect work for anyone.
+- The RP chat message menu's "View profile" is now Inspect, with Add to Journal next to it.
+
 ## [0.3.41] - 2026-11-28
 
 ### Fixed

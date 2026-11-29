@@ -72,7 +72,6 @@ UI.RegisterSettingsPage({
                 .. "/w Name whisper    /r answer the last whisper    (with the Whispers window on)\n"
                 .. "After /w, names you know show up as you type: Up and Down pick, Tab or Enter takes one. For a "
                 .. "name it doesn't know, type the whole name (first and last) and press Enter.\n"
-                .. "The box stays on what you picked until you switch again.\n"
                 .. "(OOC), ((OOC)) and lines that start with OOC are dimmed, and your accent leaves them alone.\n"
                 .. "Right-click a message for more: copy it, see only that person's messages, whisper them or open "
                 .. "their profile. /rpf log opens the chat log.", 11, "text")
@@ -81,13 +80,12 @@ UI.RegisterSettingsPage({
         commands:SetJustifyH("LEFT")
         commands:SetSpacing(4)
 
-        -- Right column: names and mentions.
+        -- Right column: names and mentions. It's narrow (about 264 wide), so everything stacks.
         local M = RPF.Mentions
         local mentionsLabel = UI.Text(page, "NAMES AND MENTIONS", 10, "muted")
         mentionsLabel:SetPoint("TOPLEFT", RIGHT_X, -4)
         local highlight = UI.Toggle(page, "Highlight names",
-            "Names of people in the RP chat show in their colour. Your names stand out, and a message that "
-                .. "mentions you is marked.",
+            "Names show in their colour; yours stand out, and messages that mention you are marked.",
             function() return M.HighlightOn() end,
             function(on)
                 RPF.db.settings.chatHighlight = on
@@ -96,32 +94,58 @@ UI.RegisterSettingsPage({
         highlight:SetPoint("TOPLEFT", mentionsLabel, "BOTTOMLEFT", 0, -10)
         highlight:SetPoint("RIGHT", page, "RIGHT", 0, 0)
         local sound = UI.Toggle(page, "Sound when you're mentioned",
-            "Plays when someone in the RP chat says one of your names. While the RP chat is closed, the RP "
-                .. "button gets a dot.",
+            "While the RP chat is closed, the RP button gets a dot too.",
             function() return M.SoundOn() end,
             function(on) RPF.db.settings.mentionSoundOn = on end)
-        sound:SetPoint("TOPLEFT", highlight, "BOTTOMLEFT", 0, -16)
+        sound:SetPoint("TOPLEFT", highlight, "BOTTOMLEFT", 0, -14)
         sound:SetPoint("RIGHT", page, "RIGHT", 0, 0)
-        local choices = {}
-        for _, choice in ipairs(M.SOUNDS) do choices[#choices + 1] = { choice.key, choice.label } end
-        page.sound = UI.Segmented(page, choices, 96, function(value)
-            RPF.db.settings.mentionSound = value
-            M.PlaySound(value, true)
-        end)
+
+        -- Which sound: a button with a menu (picking one plays it).
+        local function SoundLabel(key)
+            for _, choice in ipairs(M.SOUNDS) do if choice.key == key then return choice.label end end
+            return key
+        end
+        page.sound = UI.Button(page, "", 160, 24)
         page.sound:SetPoint("TOPLEFT", sound, "BOTTOMLEFT", 28, -6)
+        page.sound.label:ClearAllPoints()
+        page.sound.label:SetPoint("LEFT", 8, 0)
+        page.sound.label:SetPoint("RIGHT", -20, 0)
+        page.sound.label:SetJustifyH("LEFT")
+        local arrow = UI.Text(page.sound, "v", 10, "muted", "CENTER")
+        arrow:SetPoint("RIGHT", -8, 0)
+        function page.sound:SetValue(key)
+            self.value = key
+            self.label:SetText("Sound: " .. SoundLabel(key))
+        end
+        page.sound:SetScript("OnClick", function(self)
+            local items = {}
+            for _, choice in ipairs(M.SOUNDS) do
+                local key = choice.key
+                items[#items + 1] = { choice.label, function()
+                    RPF.db.settings.mentionSound = key
+                    self:SetValue(key)
+                    M.PlaySound(key, true)
+                end, checked = self.value == key }
+            end
+            UI.ShowMenu(self, items)
+        end)
+        local play = UI.Button(page, "Play", 60, 24)
+        play:SetPoint("LEFT", page.sound, "RIGHT", 6, 0)
+        play:SetScript("OnClick", function() M.PlaySound(page.sound.value, true) end)
 
         local namesLabel = UI.Text(page, "YOUR NAMES (THIS CHARACTER)", 10, "muted")
         namesLabel:SetPoint("TOPLEFT", page.sound, "BOTTOMLEFT", -28, -22)
         page.namesKind = UI.Text(page, "", 10, "muted")
         page.namesKind:SetPoint("LEFT", namesLabel, "RIGHT", 8, 0)
-        page.names = UI.EditBox(page, 320, 24, function(text)
+        page.names = UI.EditBox(page, 200, 24, function(text)
             M.SetNames(text)
             if page.UpdateNames then page.UpdateNames() end
         end)
         page.names:SetPoint("TOPLEFT", namesLabel, "BOTTOMLEFT", 0, -8)
+        page.names:SetPoint("RIGHT", page, "RIGHT", 0, 0)
         page.names:SetMaxLetters(200)
-        local reset = UI.Button(page, "Automatic", 100, 24)
-        reset:SetPoint("LEFT", page.names, "RIGHT", 8, 0)
+        local reset = UI.Button(page, "Automatic", 90, 22)
+        reset:SetPoint("TOPLEFT", page.names, "BOTTOMLEFT", 0, -6)
         reset:SetScript("OnClick", function()
             M.SetNames(nil)
             page.UpdateNames()
@@ -133,18 +157,18 @@ UI.RegisterSettingsPage({
             GameTooltip:Show()
         end)
         reset:HookScript("OnLeave", function() GameTooltip:Hide() end)
-        local namesHint = UI.Text(page, "Separate with commas. A message with any of these mentions you.", 10, "muted")
-        namesHint:SetPoint("TOPLEFT", page.names, "BOTTOMLEFT", 0, -6)
+        local namesHint = UI.Text(page, "Separate with commas.", 10, "muted")
+        namesHint:SetPoint("LEFT", reset, "RIGHT", 10, 0)
         function page.UpdateNames()
             page.names:SetText(M.NamesText())
             page.names:SetCursorPosition(0)
-            page.namesKind:SetText(M.IsAutomatic() and "automatic" or "your own list")
+            page.namesKind:SetText(M.IsAutomatic() and "automatic" or "your own")
         end
 
         -- Clearing asks once more in a small menu, so it can't happen by accident.
         local logsLabel = UI.Text(page, "LOGS", 10, "muted")
-        logsLabel:SetPoint("TOPLEFT", page.names, "BOTTOMLEFT", 0, -40)
-        local clearChat = UI.Button(page, "Clear RP chat log", 160, 26)
+        logsLabel:SetPoint("TOPLEFT", reset, "BOTTOMLEFT", 0, -22)
+        local clearChat = UI.Button(page, "Clear RP chat", 127, 26)
         clearChat:SetPoint("TOPLEFT", logsLabel, "BOTTOMLEFT", 0, -8)
         clearChat:SetScript("OnClick", function(self)
             UI.ShowMenu(self, { { "Yes, clear the RP chat log", function()
@@ -152,18 +176,18 @@ UI.RegisterSettingsPage({
                 if chat then chat.ClearLog() end
             end } })
         end)
-        local clearWhispers = UI.Button(page, "Clear all whispers", 160, 26)
+        local clearWhispers = UI.Button(page, "Clear whispers", 127, 26)
         clearWhispers:SetPoint("LEFT", clearChat, "RIGHT", 10, 0)
         clearWhispers:SetScript("OnClick", function(self)
             UI.ShowMenu(self, { { "Yes, clear all whispers", function()
                 if RPF.Whispers then RPF.Whispers.ClearAll() end
             end } })
         end)
-        local openLog = UI.Button(page, "Open the chat log", 160, 26)
-        openLog:SetPoint("TOPLEFT", clearChat, "BOTTOMLEFT", 0, -10)
+        local openLog = UI.Button(page, "Open the chat log", 264, 26)
+        openLog:SetPoint("TOPLEFT", clearChat, "BOTTOMLEFT", 0, -8)
         openLog:SetScript("OnClick", function() if RPF.ChatLog then RPF.ChatLog.Open() end end)
-        local logsHint = UI.Text(page, "Or /rpf clearchat. Each whisper tab can be cleared too (right-click it). "
-            .. "The chat log shows one person's messages, or a few people's, and can search.", 11, "muted")
+        local logsHint = UI.Text(page, "Or /rpf clearchat. A whisper tab can be cleared on its own (right-click "
+            .. "it). The chat log shows one person's messages, or a few people's, and can search.", 10, "muted")
         logsHint:SetPoint("TOPLEFT", openLog, "BOTTOMLEFT", 0, -8)
         logsHint:SetPoint("RIGHT", page, "RIGHT", 0, 0)
         logsHint:SetJustifyH("LEFT")

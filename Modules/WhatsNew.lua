@@ -22,6 +22,113 @@ local function Chat() return RPF.GetModule("RPChat") end
 -- Newest first. id: stays the same forever (it remembers that you read it). action(): returns the button's
 -- label and what it does, or nil for no button.
 WhatsNew.NOTES = {
+    { id = "home-journal", version = "0.4.24", title = "Your Journal on Home",
+        body = "Home now has three Journal cards under the RP Forge card: the people from your Journal you saw "
+            .. "this week (click one to see what you've done together), today's Diary with a button to write, "
+            .. "and the last day of your road, with a button to open it as a book.",
+        action = function() return "Go Home", function() UI.OpenWindow("home") end end },
+    { id = "road-flights-gear", version = "0.4.24", title = "Flights, gear and times of day",
+        body = "Your road now notes your flights (\"Flew to Westfall.\") and new gear: \"My Magician's Mantle "
+            .. "made way for Berylline Pads.\" Gear counts when it's uncommon or better and you've never worn "
+            .. "it before, so swapping between pieces you have isn't news.\n\n"
+            .. "In the book, a day spread over the morning, afternoon, evening or night is written out a part "
+            .. "at a time.",
+        action = function() return "Open the book", function() if RPF.Book then RPF.Book.Open() end end end },
+    { id = "together", version = "0.4.23", title = "Together",
+        body = "Everyone in your Journal now has a Together tab on their page, next to Profile and Journal.\n\n"
+            .. "At a glance: when and where you first met, when you last saw them, how many days you've spent "
+            .. "in a group and for how long. Below that, what you did together, day by day: time grouped, "
+            .. "places you stayed together, running into them, groups you joined, tasks you saw through and "
+            .. "dungeons you went into while they were with you, how much they spoke in the RP chat, and your "
+            .. "Diary entries about them (click one to open it).",
+        action = function() return "Open your Journal", function() UI.OpenWindow("people") end end },
+    { id = "relationship-share", version = "0.4.22", title = "Share a relationship",
+        body = "A relationship has two sides, and now the other player can write theirs. Click \"Send to them\" "
+            .. "on a relationship: if they use RP Forge, they get what you wrote between your names, the type, "
+            .. "whether you're family, and the opinion your character shows. Your real opinions, importance, "
+            .. "honesty and the story stay with you.\n\n"
+            .. "When someone sends you their side, a card asks whether to look at it. On your Relationships page "
+            .. "it waits in a bar: Use it fills in their side, and Ignore leaves everything as it was. They can "
+            .. "send again whenever their side changes.",
+        action = function() return "Open Relationships", function() UI.OpenWindow("relationships") end end },
+    { id = "book", version = "0.4.15", title = "Your road as a book",
+        body = "Your road can now be read as a book. On the left page, each day is written out in your "
+            .. "character's voice: \"I stayed forty minutes at Darkshire. Later, Beggar's Haunt and Raven Hill. "
+            .. "I travelled with Kiri for an hour...\", followed by what you wrote in your Diary that day.\n\n"
+            .. "On the right page, every place you stayed has a snapshot of the map, with when, how "
+            .. "long, and who was with you. Click a snapshot to open it large.\n\n"
+            .. "Open it with the Book button in the Diary, Open as a book on a road day, or /rpf book.",
+        action = function() return "Open the book", function() if RPF.Book then RPF.Book.Open() end end end },
+    { id = "road-stays", version = "0.4.14", title = "Where you stayed, and with whom",
+        body = "A day of your road now says where you stayed and for how long (\"Darkshire, Duskwood  45 min\"), "
+            .. "who was with you there, and how long you spent with each person that day. Passing through a "
+            .. "place for a minute or two doesn't count as a stay.\n\n"
+            .. "Click a road map to open it large: drag it to move around, and use the mouse wheel to zoom in "
+            .. "and out.",
+        action = function() return "Open your Diary", function() UI.OpenWindow("diary") end end },
+    { id = "road-map", version = "0.4.11", title = "Your road on the map",
+        body = "Each day of your road now has a map. Open a \"Your road\" day in the Diary and click Map: a close "
+            .. "up of where you went, with the path you walked drawn on it and a pin for each thing that happened "
+            .. "(hover a pin to read it). Whole zone shows all of it. A day across several zones has a map for "
+            .. "each.\n\n"
+            .. "People are on your road too: \"Wrote Kiri into my Journal.\" when you add someone, and \"Ran into "
+            .. "Kiri.\" when you come across someone from your Journal (at most once every two hours each). Their "
+            .. "Journal page says when and where you met.\n\n"
+            .. "The list of a day also shows where each thing happened.",
+        action = function() return "Open your Diary", function() UI.OpenWindow("diary") end end },
+    { id = "road", version = "0.4.9", title = "Your road",
+        body = "Your Diary now keeps your road for you. As you play, RP Forge writes down, in your character's "
+            .. "voice, the tasks you take on, see through or lay aside; places you set foot in for the first "
+            .. "time; dungeons you venture into; the groups you join and who's in them; levels; falls; and rare finds.\n\n"
+            .. "Each day gets a \"Your road\" row in the Diary, next to what you wrote yourself. Click it to "
+            .. "read the day, and \"Write about this day\" to add your own entry for it. The Road button shows "
+            .. "only your road, and the search finds things in it too.\n\n"
+            .. "Turn it off with \"Keep my road\" at the top of the Diary.",
+        action = function() return "Open your Diary", function() UI.OpenWindow("diary") end end },
+    { id = "diary", version = "0.4.5", title = "Your Diary",
+        body = "A Diary for each of your characters, at the top of the Journal. Write about your day: what your "
+            .. "character did, who they met, what they made of it. Each entry gets the date and the place you're "
+            .. "in, and is in character or out of character.\n\n"
+            .. "An entry can be about your own character, or name people from your Journal. Their Journal page "
+            .. "shows how many entries are about them, with a button to write a new one.\n\n"
+            .. "Search your Diary, or show only IC, only OOC, or the entries about one person. Wrote it a day "
+            .. "late? Move it to the day before with the arrows. /rpf diary starts a new entry.",
+        action = function() return "Open your Diary", function() UI.OpenWindow("diary") end end },
+    { id = "relationships", version = "0.4.4", title = "Relationships",
+        body = "A new Relationships page in the Journal: your character and someone else, written down the way "
+            .. "you'd plan it for a story. The other person can be someone in your Journal, or any name you "
+            .. "type, NPCs included.\n\n"
+            .. "Say what kind of relationship it is and whether they're family, and what each is to the other "
+            .. "(\"Aldric is the mentor of Kiri\", \"Kiri is the student of Aldric\"). Set the opinion each "
+            .. "shows of the other, from -5 Hatred to +5 Adoring.\n\n"
+            .. "Turn on Advanced for what each really feels, how much it matters to each, and how honest each is. "
+            .. "RP Forge points out when what someone shows hides what they feel. There's room for the "
+            .. "relationship's story too.\n\n"
+            .. "Open it from the Relationship button on someone's page.",
+        action = function() return "Open Relationships", function() UI.OpenWindow("relationships") end end },
+    { id = "journal-person", version = "0.4.2", title = "How you know them",
+        body = "Everyone in your Journal now has a Journal side to their page, next to their profile. Click them "
+            .. "on the People page, or switch between Profile and Journal at the top of their page.\n\n"
+            .. "Note how your character knows them (stranger, friend, family, rival, foe and more) and how you "
+            .. "know the player (RP partner, friend, guildmate, or someone to avoid). Write what your character "
+            .. "knows about them, your own notes, tags, and their other characters.\n\n"
+            .. "It also shows what the game can tell: whether they're in your guild and their rank, on your "
+            .. "friends list, in your group, and which roleplay addon they use. Only you see any of it.",
+        action = function() return "Open your Journal", function() UI.OpenWindow("people") end end },
+    { id = "journal-people", version = "0.4.0", title = "Your Journal: people",
+        body = "The start of the Journal: the people you meet and want to remember. The People page now lists only "
+            .. "the people you add, so it's yours rather than everyone RP Forge has heard.\n\n"
+            .. "Right-click someone (in the world, their portrait, their name in chat, or a message in the RP chat) "
+            .. "and choose Add to Journal, or target them and type /rpf add. Inspect, in the same menus, opens "
+            .. "anyone's profile.\n\n"
+            .. "Each Journal is your character's own. More is coming: how you know them, what you did together, and "
+            .. "your own road.",
+        action = function() return "Open your Journal", function() UI.OpenWindow("people") end end },
+    { id = "journal-nearby", version = "0.4.0", title = "When they're nearby",
+        body = "When someone in your Journal comes near or joins your group, a small card pops up with when and "
+            .. "where you last saw them. Click it to open their profile.\n\n"
+            .. "At most once every half hour for each person. Turn it off at the top of the People page.",
+        action = function() return "Open your Journal", function() UI.OpenWindow("people") end end },
     { id = "ooc-brackets", version = "0.3.38", title = "OOC, *actions* and emotes",
         body = "Text in single brackets, (like this), now counts as out of character, as well as ((double)). "
             .. "So does a whole line that starts with OOC, such as \"OOC: brb\" or \"[OOC] lag\". The RP chat "
@@ -154,13 +261,11 @@ WhatsNew.NOTES = {
         body = "The Profile page in the side menu shows your own profile the way other players see it, with Edit "
             .. "profile and your profile switcher at the top.",
         action = function() return "Open your profile", function() UI.OpenWindow("myprofile") end end },
-    { id = "people", version = "0.2.10", title = "People and their profiles",
-        body = "The People page lists everyone whose roleplay profile RP Forge has heard, most recent first, with "
-            .. "their icon, name, title, race, class and status. Search by name, title or race, and click "
-            .. "someone to read their whole profile: details, first impressions, traits, appearance, history and "
-            .. "their theme tune.\n\n"
-            .. "It works for profiles from RP Forge, Total RP 3, MyRolePlay and XRP, and keeps them for later, "
-            .. "even when they're offline. /rpf view opens your target's profile.",
+    { id = "people", version = "0.2.10", title = "Reading profiles",
+        body = "Open anyone's roleplay profile: details, first impressions, traits, appearance, history and their "
+            .. "theme tune. It works for profiles from RP Forge, Total RP 3, MyRolePlay and XRP, and keeps them for "
+            .. "later, even when they're offline.\n\n"
+            .. "Right-click someone and choose Inspect, or target them and type /rpf view.",
         action = function() return "Open People", function() UI.OpenWindow("people") end end },
     { id = "theme-tune", version = "0.2.9", title = "Theme tune",
         body = "Pick a song from the game's music as your character's theme tune, on the Persona tab. Choose... "
@@ -258,7 +363,7 @@ function WhatsNew.UnreadCount()
 end
 
 -- Lines: the versions grouped by their first two numbers (0.3.38 is on the 0.3 line), each a milestone.
-local LINE_NAMES = { ["0.1"] = "Foundation", ["0.2"] = "Profile & Persona", ["0.3"] = "Chat & Session Log" }
+local LINE_NAMES = { ["0.1"] = "Foundation", ["0.2"] = "Profile & Persona", ["0.3"] = "Chat", ["0.4"] = "Journal" }
 local function Line(version) return tostring(version):match("^(%d+%.%d+)") or tostring(version) end
 WhatsNew.Line = Line
 

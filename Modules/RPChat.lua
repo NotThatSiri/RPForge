@@ -1661,7 +1661,10 @@ function Chat.MessageMenu(row)
         if not row.view.plain then
             items[#items + 1] = { "Whisper " .. who, function() Chat.WhisperTo(msg.sender) end }
         end
-        if UI.ViewProfile then
+        -- Inspect, and Add to (or Remove from) the Journal.
+        if RPF.Journal then
+            for _, item in ipairs(RPF.Journal.MenuItems(msg.sender)) do items[#items + 1] = item end
+        elseif UI.ViewProfile then
             items[#items + 1] = { "View profile", function() UI.ViewProfile(msg.sender) end }
         end
     end

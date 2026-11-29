@@ -24,6 +24,7 @@ local ACCOUNT_DEFAULTS = {
         chatHighlight = true, -- RP chat: names in their colour, yours marked
         mentionSoundOn = true, -- a sound when someone in the RP chat says one of your names
         mentionSound = "bell", -- which one (Modules\Mentions.lua)
+        journalToasts = true, -- a card pops up when someone in your Journal comes near or joins your group
     },
     profiles = {}, -- roleplay profiles, shared by all characters (Modules\Profiles.lua)
     people = {},   -- profiles heard from other players (Modules\Sharing.lua)
