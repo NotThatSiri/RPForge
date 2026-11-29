@@ -22,6 +22,14 @@ local function Chat() return RPF.GetModule("RPChat") end
 -- Newest first. id: stays the same forever (it remembers that you read it). action(): returns the button's
 -- label and what it does, or nil for no button.
 WhatsNew.NOTES = {
+    { id = "health", version = "0.5.4", title = "Health",
+        body = "Your character's health for roleplay fights, on your sheet: a bar, -5 / -1 / +1 / +5, an "
+            .. "amount to take or heal, your max, and Full for after a rest. It says how you're doing: Unhurt, "
+            .. "Hurt, Wounded, Badly wounded or Down.\n\n"
+            .. "It's shared with RP Forge users in your group or nearby: they see it on your tooltip and your "
+            .. "profile (\"Health: 12 / 20, Hurt\"), and you see theirs. Untick Share on the sheet to keep it to "
+            .. "yourself. From chat: /rpf hp -3, /rpf hp +4, /rpf hp max 20.",
+        action = function() return "Open your sheet", function() UI.OpenWindow("sheet") end end },
     { id = "sheet", version = "0.5.3", title = "Character sheet",
         body = "Each of your characters has a sheet now: Character > Sheet. It's a light take on a 5e sheet: "
             .. "the six abilities with their modifiers (14 is +2), a proficiency bonus, the usual skills (tick the "

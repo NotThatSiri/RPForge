@@ -138,31 +138,32 @@ local function Render()
         UI.SetTextColor(row.name, trained and "text" or "muted")
     end
     if not page.notes.edit:HasFocus() then page.notes:SetValue(sheet.notes) end
+    if page.health and RPF.Health then RPF.Health.RenderPanel(page.health) end
 end
 
 local function AbilityBox(parent, key, name)
     local box = CreateFrame("Button", nil, parent, UI.BACKDROP_TEMPLATE)
-    box:SetSize(150, 84)
+    box:SetSize(150, 72)
     UI.Backdrop(box, "panel", "border")
     box.key = key
     box.label = UI.Text(box, strupper(name), 10, "muted")
     box.label:SetPoint("TOP", 0, -8)
-    box.mod = UI.Text(box, "+0", 24, "accent", "CENTER")
-    box.mod:SetPoint("TOP", 0, -24)
+    box.mod = UI.Text(box, "+0", 22, "accent", "CENTER")
+    box.mod:SetPoint("TOP", 0, -22)
     box.minus = UI.Button(box, "-", 26, 20)
-    box.minus:SetPoint("BOTTOMLEFT", 8, 8)
+    box.minus:SetPoint("BOTTOMLEFT", 8, 6)
     box.minus:SetScript("OnClick", function()
         local sheet = Sheet.Data()
         Sheet.SetScore(key, sheet.abilities[key] - 1)
     end)
     box.plus = UI.Button(box, "+", 26, 20)
-    box.plus:SetPoint("BOTTOMRIGHT", -8, 8)
+    box.plus:SetPoint("BOTTOMRIGHT", -8, 6)
     box.plus:SetScript("OnClick", function()
         local sheet = Sheet.Data()
         Sheet.SetScore(key, sheet.abilities[key] + 1)
     end)
     box.score = UI.Text(box, "10", 12, "text", "CENTER")
-    box.score:SetPoint("BOTTOM", 0, 12)
+    box.score:SetPoint("BOTTOM", 0, 10)
     box:SetScript("OnEnter", function(self)
         UI.Backdrop(self, "panelAlt", "accent")
         GameTooltip:SetOwner(self, "ANCHOR_RIGHT")
@@ -237,15 +238,15 @@ UI.RegisterPage({
         for i, a in ipairs(Sheet.ABILITIES) do
             local box = AbilityBox(frame, a[1], a[2])
             local col, row = (i - 1) % 2, math.floor((i - 1) / 2)
-            box:SetPoint("TOPLEFT", 28 + col * 160, -92 - row * 94)
+            box:SetPoint("TOPLEFT", 28 + col * 160, -92 - row * 80)
             page.abilities[i] = box
         end
 
         -- Proficiency bonus.
         local profLabel = UI.Text(frame, "PROFICIENCY BONUS", 10, "muted")
-        profLabel:SetPoint("TOPLEFT", 28, -380)
+        profLabel:SetPoint("TOPLEFT", 28, -336)
         local profMinus = UI.Button(frame, "-", 26, 22)
-        profMinus:SetPoint("TOPLEFT", 28, -396)
+        profMinus:SetPoint("TOPLEFT", 28, -352)
         profMinus:SetScript("OnClick", function() Sheet.SetProficiency(Sheet.Data().proficiency - 1) end)
         page.prof = UI.Text(frame, "+2", 16, "accent", "CENTER")
         page.prof:SetPoint("LEFT", profMinus, "RIGHT", 6, 0)
@@ -255,12 +256,18 @@ UI.RegisterPage({
         profPlus:SetScript("OnClick", function() Sheet.SetProficiency(Sheet.Data().proficiency + 1) end)
         UI.Tooltip(profPlus, "Proficiency bonus", "Added to the skills your character is trained in. +2 at the start; 5e raises it with level.")
 
+        -- Health (Health.lua).
+        if RPF.Health then
+            page.health = RPF.Health.BuildPanel(frame)
+            page.health:SetPoint("TOPLEFT", 28, -388)
+        end
+
         -- Notes.
-        page.notes = UI.TextArea(frame, "NOTES: FEATURES, GEAR, ANYTHING ELSE", 120, 4000, function(text)
+        page.notes = UI.TextArea(frame, "NOTES: FEATURES, GEAR, ANYTHING ELSE", 80, 4000, function(text)
             local sheet = Sheet.Data()
             if sheet then sheet.notes = strtrim(text) ~= "" and text or nil end
         end)
-        page.notes:SetPoint("TOPLEFT", 28, -432)
+        page.notes:SetPoint("TOPLEFT", 28, -488)
         page.notes:SetPoint("BOTTOMRIGHT", frame, "BOTTOMLEFT", 338, 16)
 
         -- Skills.
@@ -278,6 +285,7 @@ UI.RegisterPage({
 })
 
 RPF.Listen("SHEET_CHANGED", function() if page and page:IsVisible() then Render() end end)
+RPF.Listen("HEALTH_CHANGED", function() if page and page:IsVisible() then Render() end end)
 
 -- /rpf check perception (or an ability: /rpf check str).
 RPF.AddCommand("check", "Roll a check from your sheet: /rpf check perception (or str, dex...)", function(rest)

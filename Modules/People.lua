@@ -374,6 +374,13 @@ local function RenderProfile()
             .. (entry and entry.where and (" in " .. entry.where) or ""), viewing)
     viewer.journal.label:SetText(entry and "Remove from Journal" or "Add to Journal")
     viewer.journal:SetShown(viewing ~= Sharing.MergedName("player"))
+    -- Their health, when they share it (Health.lua).
+    local hp = RPF.Health and RPF.Health.Of(viewing)
+    if hp then
+        local state, colour = RPF.Health.State(hp.cur, hp.max)
+        viewer.sub:SetText(viewer.sub:GetText() .. "   " .. UI.ColorCode(colour) .. "Health " .. hp.cur .. " / " .. hp.max
+            .. ", " .. state .. "|r")
+    end
     ShowTab()
 end
 RPF.Listen("JOURNAL_CHANGED", function(name)
@@ -692,3 +699,7 @@ local function RefreshTogether()
 end
 RPF.Listen("ROAD_CHANGED", RefreshTogether)
 RPF.Listen("DIARY_CHANGED", RefreshTogether)
+RPF.Listen("HEALTH_HEARD", function(sender)
+    if viewer and viewer.frame:IsVisible() and viewing and strlower((tostring(viewing):gsub("%-.*$", "")))
+        == strlower((tostring(sender):gsub("%-.*$", ""))) then RenderProfile() end
+end)
