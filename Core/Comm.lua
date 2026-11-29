@@ -80,6 +80,58 @@ local function JoinChannel(attempt)
     end)
 end
 
+-- Who's offline -------------------------------------------------------------------
+-- Whispering someone who has logged out makes the game say "No player named ... is currently playing."
+-- RP Forge whispers RP Forge users nearby (typing, dice, health), and people who spoke a moment ago may
+-- have logged out since. So: when the game says that about someone RP Forge just whispered, the line is
+-- hidden, and they aren't whispered for a while, until they're heard from again.
+
+local OFFLINE_FOR = 10 * 60 -- seconds before trying someone again
+local OURS_WITHIN = 5       -- seconds: a "no player named" this soon after our whisper is ours
+local offline = {}          -- bare name -> GetTime() it was found offline
+local whispered = {}        -- bare name -> GetTime() of our last whisper
+
+local function Bare(name) return strlower((tostring(name or ""):gsub("%-.*$", ""))) end
+Comm.Bare = Bare
+
+function Comm.IsOffline(name)
+    local at = offline[Bare(name)]
+    if not at then return false end
+    if GetTime() - at > OFFLINE_FOR then
+        offline[Bare(name)] = nil
+        return false
+    end
+    return true
+end
+
+-- Heard from them: they're online.
+function Comm.SeenOnline(name)
+    offline[Bare(name)] = nil
+end
+
+local notFoundPattern
+local function NotFound(message)
+    if not notFoundPattern then
+        local format = type(ERR_CHAT_PLAYER_NOT_FOUND_S) == "string" and ERR_CHAT_PLAYER_NOT_FOUND_S
+            or "No player named '%s' is currently playing."
+        notFoundPattern = "^" .. format:gsub("([%(%)%.%+%-%*%?%[%]%^%$])", "%%%1"):gsub("%%s", "(.+)") .. "$"
+    end
+    return tostring(message or ""):match(notFoundPattern)
+end
+
+-- A "no player named" line: if it's about someone RP Forge just whispered, note them offline and say so
+-- (true: hide the line). Your own whispers aren't RP Forge's, so their line still shows.
+function Comm.OnNotFound(message)
+    if RPF.IsSecret(message) then return false end
+    local name = NotFound(message)
+    if not name then return false end
+    local bare = Bare(name)
+    local at = whispered[bare]
+    if not at or GetTime() - at > OURS_WITHIN then return false end
+    offline[bare] = GetTime()
+    return true
+end
+
 -- Sending ------------------------------------------------------------------------
 
 local function Flush()
@@ -91,8 +143,10 @@ local function Flush()
             target = Comm.ChannelID()
             ok = target ~= nil
         end
+        if ok and item.channel == "WHISPER" and Comm.IsOffline(target) then ok = false end
         if ok then
             tokens = tokens - 1
+            if item.channel == "WHISPER" then whispered[Bare(target)] = GetTime() end
             RPF.SafeCall("send " .. item.channel, SendAddon, Comm.PREFIX, item.text, item.channel, target)
         end
     end
@@ -121,6 +175,7 @@ function Comm.Send(kind, payload, channel, target)
     if channel == "GUILD" and not IsInGuild() then return false end
     if (channel == "PARTY" or channel == "RAID") and not IsInGroup() then return false end
     if channel == "CHANNEL" and not Comm.ChannelID() then return false end
+    if channel == "WHISPER" and Comm.IsOffline(target) then return false end
     queue[#queue + 1] = { text = text, channel = channel, target = target }
     Flush()
     EnsureTicker()
@@ -152,6 +207,7 @@ end
 
 RPF.OnEvent("CHAT_MSG_ADDON", function(prefix, text, channel, sender)
     if prefix ~= Comm.PREFIX or Comm.IsSelf(sender) then return end
+    Comm.SeenOnline(sender)
     local protocol, kind, payload = tostring(text):match("^(%d+)\t([^\t]+)\t(.*)$")
     if not protocol then return end
     protocol = tonumber(protocol)
@@ -170,3 +226,20 @@ RPF.OnEvent("PLAYER_ENTERING_WORLD", function(isLogin, isReload)
         C_Timer.After(10, function() JoinChannel(1) end)
     end
 end)
+
+-- Hide the game's "No player named ..." for RP Forge's own whispers; anyone who speaks is online.
+RPF.Listen("DATA_READY", function()
+    if ChatFrame_AddMessageEventFilter then
+        ChatFrame_AddMessageEventFilter("CHAT_MSG_SYSTEM", function(_, _, message)
+            local ok, ours = pcall(Comm.OnNotFound, message)
+            return ok and ours or false
+        end)
+    end
+end)
+for _, event in ipairs({ "CHAT_MSG_SAY", "CHAT_MSG_YELL", "CHAT_MSG_EMOTE", "CHAT_MSG_TEXT_EMOTE",
+    "CHAT_MSG_PARTY", "CHAT_MSG_RAID", "CHAT_MSG_WHISPER", "CHAT_MSG_GUILD" }) do
+    RPF.OnEvent(event, function(_, sender)
+        if type(sender) == "string" and not RPF.IsSecret(sender) then Comm.SeenOnline(sender) end
+    end)
+end
+
