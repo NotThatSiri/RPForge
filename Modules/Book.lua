@@ -423,6 +423,16 @@ local function Build()
         end
     end)
 
+    -- What happened that day, line by line with times (as in the Diary), scrolling to the page's foot.
+    L.happenedTitle = Text(L, "WHAT HAPPENED", 10, "muted")
+    L.happened = CreateFrame("ScrollFrame", nil, L, "UIPanelScrollFrameTemplate")
+    L.happened:SetPoint("BOTTOMRIGHT", -40, 16)
+    UI.SkinScrollBar(L.happened)
+    L.happenedBody = CreateFrame("Frame", nil, L.happened)
+    L.happenedBody:SetSize(PAGE_W - 80, 10)
+    L.happened:SetScrollChild(L.happenedBody)
+    L.happenedRows = {}
+
     -- Right page.
     local R = book.right
     R.date = Title(R, "", 20, "accent")
@@ -548,6 +558,51 @@ local function RenderLeft()
     L.write:ClearAllPoints()
     L.write:SetPoint("TOPLEFT", 28, -(y + 6))
     L.write:SetShown(shownDay ~= nil)
+    y = y + 6 + (shownDay and 30 or 0)
+
+    -- What happened, under everything else.
+    local info = shownDay and RPF.Road.Day(shownDay)
+    local events = info and info.events or {}
+    L.happenedTitle:ClearAllPoints()
+    L.happenedTitle:SetPoint("TOPLEFT", 28, -y)
+    L.happenedTitle:SetShown(#events > 0)
+    L.happened:ClearAllPoints()
+    L.happened:SetPoint("TOPLEFT", 28, -(y + 18))
+    L.happened:SetPoint("BOTTOMRIGHT", -40, 16)
+    L.happened:SetShown(#events > 0)
+    local width = PAGE_W - 80
+    local textWidth = width - 46
+    local h, lastWhere = 0, nil
+    local m = Colour("muted")
+    local faded = string.format("|cff%02x%02x%02x", math.floor(m[1] * 255 + 0.5), math.floor(m[2] * 255 + 0.5), math.floor(m[3] * 255 + 0.5))
+    for i, event in ipairs(events) do
+        local row = L.happenedRows[i]
+        if not row then
+            row = { time = Text(L.happenedBody, "", 10, "muted"), text = Text(L.happenedBody, "", 12, "text") }
+            row.text:SetJustifyH("LEFT")
+            row.text:SetWordWrap(true)
+            L.happenedRows[i] = row
+        end
+        local where = event.where ~= lastWhere and event.where or nil
+        lastWhere = event.where
+        row.time:SetText(date("%H:%M", event.at or 0))
+        row.time:ClearAllPoints()
+        row.time:SetPoint("TOPLEFT", 0, -h - 1)
+        row.text:SetWidth(textWidth)
+        row.text:SetText(RPF.Road.Line(event) .. (where and ("  " .. faded .. "- " .. where .. "|r") or ""))
+        row.text:ClearAllPoints()
+        row.text:SetPoint("TOPLEFT", 46, -h)
+        row.time:Show()
+        row.text:Show()
+        h = h + math.max(15, row.text:GetStringHeight()) + 6
+    end
+    for i = #events + 1, #L.happenedRows do
+        L.happenedRows[i].time:Hide()
+        L.happenedRows[i].text:Hide()
+    end
+    L.happenedBody:SetWidth(width)
+    L.happenedBody:SetHeight(h + 6)
+    L.happened:SetVerticalScroll(0)
 end
 
 local function RenderRight()
@@ -575,7 +630,7 @@ local function RenderRight()
         cap:SetShown(stay ~= nil)
         if stay then
             -- The map close up on that stay: the way you came (from the end of the stay before, or the start
-            -- of the day), the path while you were there, and what happened along it. (While you stay somewhere
+            -- of the day) and the path while you were there, with dots for what happened there. (While you stay somewhere
             -- you hardly move, so the stay alone has almost no path to draw.)
             local finish = stay.t + stay.seconds + 60
             -- The day's last stay also takes everything after it, so nothing on the road is left out.
@@ -586,9 +641,10 @@ local function RenderRight()
             for _, p in ipairs(trail) do
                 if p[1] >= start and p[1] <= finish then points[#points + 1] = p end
             end
-            -- Dots for what happened on the way and while you were there (the same stretch as the path).
+            -- Dots for what happened while you were there (the day's full list is on the left page).
+            local stayEnd = stay.t + stay.seconds + 60
             for _, e in ipairs(events) do
-                if (e.at or 0) >= start and (e.at or 0) <= finish then pins[#pins + 1] = e end
+                if (e.at or 0) >= stay.t - 60 and (e.at or 0) <= stayEnd then pins[#pins + 1] = e end
             end
             if stay.map and stay.x then
                 points[#points + 1] = { stay.t, stay.map, stay.x, stay.y }

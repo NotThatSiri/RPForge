@@ -2,6 +2,16 @@
 
 All notable changes to RP Forge are listed here. Versions follow [Semantic Versioning](https://semver.org).
 
+## [0.4.26] - 2026-11-29
+
+### Added
+- **What happened** in the Book: the day's whole road, line by line with times and places, as in the
+  Diary, on the left page under your own entries. It scrolls when the day is long.
+
+### Changed
+- The Book's snapshots keep their dots to what happened during the stay (and the stay's own dot); the
+  full list is on the left page now. The path still shows the way you came.
+
 ## [0.4.25] - 2026-11-29
 
 ### Fixed
