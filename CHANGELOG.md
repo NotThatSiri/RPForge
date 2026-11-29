@@ -2,6 +2,90 @@
 
 All notable changes to RP Forge are listed here. Versions follow [Semantic Versioning](https://semver.org).
 
+## [0.3.41] - 2026-11-28
+
+### Fixed
+- Long items in menus ran out past the menu's edge, for example "Conversation with Sigoblanc Fireheart
+  and Nala'thira Luneth" in the message menu. Menus now grow to fit their longest item (up to a limit;
+  anything longer ends in "...").
+
+## [0.3.40] - 2026-11-28
+
+### Added
+- **Tabs in What's new:** All, and one for each line, 0.3, 0.2 and 0.1 (point at one to see its
+  milestone: Chat & Session Log, Profile & Persona, Foundation). After an update a New tab comes first
+  and is open. A dot on a tab means it has items you haven't read. New lines get their tab by themselves.
+
+## [0.3.39] - 2026-11-28
+
+### Changed
+- **What's new covers everything.** The panel now lists every feature RP Forge has, from the first
+  version: the RP Forge window and themes, your profile and banner, sharing with other RP addons, the
+  People page, the RP chat, accents and the rest. 32 items in all, each with a button that takes you there
+  where it can.
+- The first time What's new shows after an update, all of it counts as new, so everyone gets the whole
+  tour. After that, each update shows what came since the version you came from, and older items you
+  didn't open stop counting as new.
+
+## [0.3.38] - 2026-11-28
+
+### Added
+- **Game emotes in the RP chat box.** /kneel, /wave, /bow Name, /dance and every other emote the game
+  has (in your client's language too) do the emote, instead of being said. Other game and addon commands
+  work too (/roll, /who, /rpf ...). Commands only the game may run (/cast, /target, /use) say to use the
+  game's chat box.
+- "/e" (or /s, /y) with nothing after it and Enter switches the box to that mode. /p, /ra, /w and /r while
+  they're turned off say which setting turns them on.
+
+## [0.3.37] - 2026-11-28
+
+### Changed
+- **\*Actions\* in the emote colour.** In the RP chat, text between stars in say, yell, party, raid and
+  whispers ("Well met. \*bows\*") shows in the emote colour, also inside quoted speech in an emote. A
+  star left open ("\*waves") runs to the end. Item links are left alone.
+
+## [0.3.36] - 2026-11-28
+
+### Changed
+- **OOC in single brackets.** (Like this) now counts as out of character, as well as ((double)), nested
+  brackets, and a bracket left open to the end ("wait (brb"). So does a whole line that starts with OOC:
+  "OOC: brb", "[OOC] lag", "(ooc) gtg", "ooc - one sec".
+  - The RP chat dims it (in story style, an OOC line gets no quotes), and accents leave it alone, also
+    while you type.
+  - Brackets inside item links are left alone.
+
+## [0.3.35] - 2026-11-28
+
+### Added
+- **Names in colour.** Names of people in the RP chat show in their colour (their roleplay name's colour,
+  or their class colour): first names, roleplay names and nicknames of people in the chat and your group.
+  Other people's names count only when written with a capital, so "will" isn't Will.
+- **Mentions.** When someone says one of your names, it shows in the accent colour, the message gets an
+  accent band, and a sound plays (Bell, Warning, Ready check or Map ping; at most one every few seconds).
+  While the RP chat is closed, the RP button gets a dot and says how many times you were mentioned.
+  - Your names (per character) are your first name, your roleplay name and your nicknames, kept up to
+    date with your profile. You can write your own list instead, phrases too ("Old Tom"); "Automatic"
+    goes back.
+  - Settings > Chat has a new right-hand column: Highlight names, Sound when you're mentioned, the
+    sound, and your names.
+- **Message menu.** Right-click a message for: Copy message, Messages from (name), Conversation with
+  (both of them, when they had someone targeted), Whisper (name) and View profile. Left-click stays
+  free for links.
+- **Chat log window.** Shows one person's messages from the RP chat log, or a few people's:
+  - "+ Add person" puts more people in, from those in the log; click a name to take them out. With
+    nobody picked it shows everyone.
+  - "Messages to them too" also shows what others said with them targeted. A search box keeps only
+    messages with those words.
+  - New messages that fit appear as they come. /rpf log, /rpf log Name, or "Open the chat log" in
+    Settings > Chat.
+- **Group only.** "Everyone" in the RP chat's title switches to "Group only": just you and the people in
+  your party or raid. It follows people joining and leaving.
+
+### Changed
+- The RP chat log keeps the last 1000 messages (was 200), so the chat log window can look further back.
+  The windows still show the last 200.
+- Settings > Chat: shorter hints, and the log buttons moved to the right-hand column.
+
 ## [0.3.34] - 2026-11-28
 
 ### Added

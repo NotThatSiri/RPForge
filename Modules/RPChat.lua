@@ -2,7 +2,8 @@
 --
 -- A window of its own that shows only Say, Emote and Yell from people nearby (your normal chat is left
 -- alone). Each message shows the speaker's portrait in a round frame, their roleplay name in its colour
--- and the time. Speech inside emotes is coloured like Say, and ((OOC)) text is dimmed.
+-- and the time. Speech inside emotes is coloured like Say, and OOC text is dimmed: (OOC), ((OOC)) and lines
+-- that start with OOC.
 -- Two layouts (Settings > Chat): game style ("Kiri says: ...") or story style (Kiri: "...").
 -- Whispers have their own window (Whispers.lua), which uses the same message rows.
 -- The last messages are kept per character, so the window survives a reload.
@@ -13,7 +14,8 @@ local Sharing = RPF.Sharing
 local Chat = RPF.NewModule("RPChat")
 RPF.RPChat = Chat
 
-local MAX_MESSAGES = 200
+local MAX_MESSAGES = 200  -- rows a view shows
+local MAX_STORED = 1000   -- messages kept in the log (the chat log window looks further back)
 -- Messages in a row from the same person share one header (until someone else speaks, they switch
 -- between Say/Emote/Yell, change target, or pause longer than this).
 local GROUP_SECONDS = 15 * 60
@@ -38,6 +40,7 @@ local KIND_SETTING = {
 local CIRCLE_MASK = "Interface\\CHARACTERFRAME\\TempPortraitAlphaMask"
 local CLASS_CIRCLES = "Interface\\TargetingFrame\\UI-Classes-Circles"
 
+local Mentions = RPF.Mentions
 local messages = {} -- { at, kind, sender, guid, text, language }
 local window
 -- A view is a scroll area of message rows: { scroll, content, rows, plain }. The RP chat window has one,
@@ -59,7 +62,8 @@ local function TypeColor(kind)
 end
 
 local function Hex(r, g, b)
-    return string.format("|cff%02x%02x%02x", r * 255, g * 255, b * 255)
+    local function Byte(v) return math.floor(math.max(0, math.min(1, v)) * 255 + 0.5) end
+    return string.format("|cff%02x%02x%02x", Byte(r), Byte(g), Byte(b))
 end
 
 local function OOCColor() return UI.ColorCode("muted") end
@@ -73,15 +77,45 @@ local function Readable(r, g, b)
     return r, g, b
 end
 
--- Speech in "quotes" gets the Say colour; ((OOC)) is dimmed. Text keeps any links it already has.
-local function Decorate(text, kind)
+-- Speech in "quotes" gets the Say colour, and *actions* the Emote colour. OOC is dimmed: the whole line
+-- when it starts with OOC ("OOC: brb"), otherwise anything in (brackets) or ((double brackets)). A * or (
+-- left open runs to the end. Links are kept as they are (item names can have brackets).
+local function PaintPlain(text)
+    local out, pos = {}, 1
+    local emoteHex = Hex(TypeColor("EMOTE"))
+    local function Plain(s)
+        -- An odd * out: from the last one to the end is an action still going.
+        local open = ""
+        local _, stars = s:gsub("%*", "")
+        if stars % 2 == 1 then
+            local at = s:match(".*()%*")
+            open = emoteHex .. s:sub(at) .. "|r"
+            s = s:sub(1, at - 1)
+        end
+        s = s:gsub("(%*[^%*]+%*)", emoteHex .. "%1|r") .. open
+        s = s:gsub("(%b())", OOCColor() .. "%1|r")
+        return (s:gsub("(%([^)]*)$", OOCColor() .. "%1|r"))
+    end
+    while true do
+        local a, b = text:find("|H.-|h.-|h", pos)
+        if not a then break end
+        out[#out + 1] = Plain(text:sub(pos, a - 1))
+        out[#out + 1] = text:sub(a, b)
+        pos = b + 1
+    end
+    out[#out + 1] = Plain(text:sub(pos))
+    return table.concat(out)
+end
+
+-- ooc: the whole line is out of character.
+local function Decorate(text, kind, ooc)
+    if ooc then return OOCColor() .. text .. "|r" end
     local sayHex = Hex(TypeColor("SAY"))
     if kind == "EMOTE" or kind == "TEXT_EMOTE" then
         text = text:gsub('(".-")', sayHex .. "%1|r")
         text = text:gsub("(\226\128\156.-\226\128\157)", sayHex .. "%1|r") -- “curly quotes”
     end
-    text = text:gsub("(%(%(.-%)%))", OOCColor() .. "%1|r")
-    return text
+    return PaintPlain(text)
 end
 
 local function Style()
@@ -150,7 +184,86 @@ local function Header(msg, plain)
     return name .. Hex(r, g, b) .. tail .. "|r"
 end
 
-local function Body(msg)
+local function Plain(text)
+    return ((text or ""):gsub("|c%x%x%x%x%x%x%x%x", ""):gsub("|r", ""))
+end
+
+-- People in the chat ------------------------------------------------------------------------------
+
+-- The units of your party or raid (not you).
+local function GroupUnits()
+    local list = {}
+    if IsInRaid and IsInRaid() then
+        for i = 1, (GetNumGroupMembers and GetNumGroupMembers() or 0) do list[#list + 1] = "raid" .. i end
+    elseif IsInGroup and IsInGroup() then
+        for i = 1, 4 do list[#list + 1] = "party" .. i end
+    end
+    return list
+end
+
+-- { guid = true } for you and everyone in your group.
+local groupGuids
+local function GroupGuids()
+    if groupGuids then return groupGuids end
+    groupGuids = {}
+    local me = UnitGUID("player")
+    if me then groupGuids[me] = true end
+    for _, unit in ipairs(GroupUnits()) do
+        local guid = RPF.UnitGUID(unit)
+        if guid then groupGuids[guid] = true end
+    end
+    return groupGuids
+end
+
+-- The colour someone's name is shown in: their roleplay name's colour, their class colour, or gold.
+local function PersonColour(name, guid)
+    local fields = Sharing.GetProfile(name) or Sharing.GetProfile(ShortName(name))
+    local hex = fields and fields.NA and fields.NA:match("^|c%x%x(%x%x%x%x%x%x)")
+    if hex then
+        local r, g, b = tonumber(hex:sub(1, 2), 16) / 255, tonumber(hex:sub(3, 4), 16) / 255, tonumber(hex:sub(5, 6), 16) / 255
+        return Hex(Readable(r, g, b)), fields
+    end
+    local class = ClassOf(guid)
+    local c = class and RAID_CLASS_COLORS and RAID_CLASS_COLORS[class]
+    if c then return Hex(Readable(c.r, c.g, c.b)), fields end
+    return Hex(Readable(1, 0.82, 0)), fields
+end
+
+-- { word = colour } for the names of people in the chat and your group: first names, roleplay names and
+-- nicknames. Worked out again when someone new speaks or a name arrives.
+local nameColours
+local seenSpeakers = {}
+local function NamesChanged() nameColours = nil end
+function Chat.NameColours()
+    if nameColours then return nameColours end
+    local set, seen = {}, {}
+    local me = UnitGUID("player")
+    local function Add(name, guid)
+        if type(name) ~= "string" or name == "" or RPF.IsSecret(name) or guid == me then return end
+        local key = ShortName(name):lower()
+        if seen[key] then return end
+        seen[key] = true
+        local colour, fields = PersonColour(name, guid)
+        Mentions.AddWords(set, ShortName(name):match("^(%S+)") or "", colour)
+        if fields then
+            Mentions.AddWords(set, fields.NA, colour)
+            Mentions.AddWords(set, fields.NI, colour)
+        end
+    end
+    for i = #messages, math.max(1, #messages - 300), -1 do
+        local m = messages[i]
+        Add(m.sender, m.guid)
+        if m.target then Add(m.target, m.targetGuid) end
+    end
+    for _, unit in ipairs(GroupUnits()) do
+        local guid = RPF.UnitGUID(unit)
+        Add(guid and RPF.PlayerName(unit), guid)
+    end
+    nameColours = set
+    return set
+end
+
+local function Body(msg, view)
     local text = msg.text or ""
     if msg.kind == "TEXT_EMOTE" then
         -- "Kiri waves at you." -> "waves at you." under Kiri's name.
@@ -160,10 +273,20 @@ local function Body(msg)
     if msg.language and msg.language ~= "" and msg.language ~= GetDefaultLanguage("player") then
         text = "[" .. msg.language .. "] " .. text
     end
-    if Style() == "story" and (msg.kind == "SAY" or msg.kind == "YELL") then
+    -- A line that starts with OOC is dimmed whole, and isn't put in story quotes.
+    local ooc = RPF.Accents and RPF.Accents.IsOOC and RPF.Accents.IsOOC(msg.text) or false
+    if Style() == "story" and (msg.kind == "SAY" or msg.kind == "YELL") and not ooc then
         text = '"' .. text .. '"'
     end
-    return Decorate(text, msg.kind)
+    text = Decorate(text, msg.kind, ooc)
+    -- Names in their colour; yours (not in your own messages or whispers) in the accent colour.
+    local mentioned = false
+    if Mentions.HighlightOn() then
+        local mine = (msg.guid ~= UnitGUID("player") and not (view and view.plain)) and Mentions.MyNames() or nil
+        text, mentioned = Mentions.Highlight(text, Chat.NameColours(), mine)
+        if mine and not mentioned then mentioned = Mentions.HasPhrase(msg.text, mine) end
+    end
+    return text, mentioned
 end
 
 -- Portraits -------------------------------------------------------------------------------------
@@ -255,9 +378,24 @@ local function NewRow(view, msg, grouped)
         row.time:SetPoint("TOPRIGHT", -4, -5)
         row.header:SetPoint("RIGHT", row.time, "LEFT", -8, 0)
     end
-    -- Hover shows a faint band (and the time on grouped lines); a right-click opens the text to copy, so a
-    -- left-click stays free for links (items, spells, players) in the message.
+    -- Hover shows a faint band (and the time on grouped lines); a right-click opens a menu (copy, this
+    -- person's messages, whisper, profile), so a left-click stays free for links in the message.
     row:EnableMouse(true)
+    -- A message that mentions you: an accent band and a bar at its left.
+    local ac = UI.Color("accent")
+    row.mention = row:CreateTexture(nil, "BACKGROUND")
+    row.mention:SetTexture(UI.WHITE)
+    row.mention:SetPoint("TOPLEFT", PORTRAIT + 2, grouped and 1 or 0)
+    row.mention:SetPoint("BOTTOMRIGHT", 0, -1)
+    row.mention:SetVertexColor(ac[1], ac[2], ac[3], 0.10)
+    row.mention:Hide()
+    row.mentionBar = row:CreateTexture(nil, "BORDER")
+    row.mentionBar:SetTexture(UI.WHITE)
+    row.mentionBar:SetWidth(2)
+    row.mentionBar:SetPoint("TOPLEFT", PORTRAIT + 2, grouped and 1 or 0)
+    row.mentionBar:SetPoint("BOTTOMLEFT", PORTRAIT + 2, -1)
+    row.mentionBar:SetVertexColor(ac[1], ac[2], ac[3], 0.9)
+    row.mentionBar:Hide()
     row.hover = row:CreateTexture(nil, "BACKGROUND")
     row.hover:SetTexture(UI.WHITE)
     row.hover:SetPoint("TOPLEFT", PORTRAIT + 2, grouped and 1 or 0)
@@ -278,7 +416,7 @@ local function NewRow(view, msg, grouped)
         GameTooltip:Hide()
     end)
     row:SetScript("OnMouseUp", function(self, button)
-        if button == "RightButton" then Chat.CopyMessage(self.msg) end
+        if button == "RightButton" then Chat.MessageMenu(self) end
     end)
     -- Links work as in the game's chat: click to open (Shift-click to put it in your chat box), and
     -- pointing at an item shows its tooltip.
@@ -305,7 +443,10 @@ local function FillRow(row, firstTime)
     local msg = row.msg
     local r, g, b = TypeColor(msg.kind)
     row.body:SetTextColor(r, g, b, 1)
-    row.body:SetText(Body(msg))
+    local text, mentioned = Body(msg, row.view)
+    row.body:SetText(text)
+    row.mention:SetShown(mentioned)
+    row.mentionBar:SetShown(mentioned)
     if not row.grouped then
         local _, fields = SpeakerName(msg)
         row.header:SetText(Header(msg, row.view.plain))
@@ -378,10 +519,12 @@ function Chat.ShowMessages(view, list)
         row:SetParent(nil)
     end
     view.rows = {}
-    local previous
-    for _, msg in ipairs(list) do
-        AddRow(view, msg, previous)
-        previous = msg
+    -- Only the last rows a view holds.
+    local first = math.max(1, #list - MAX_MESSAGES + 1)
+    local previous = list[first - 1]
+    for i = first, #list do
+        AddRow(view, list[i], previous)
+        previous = list[i]
     end
     Layout(view, true)
 end
@@ -403,14 +546,53 @@ Chat.TypeColor = TypeColor
 
 -- Show every stored message again in the open windows.
 function Chat.Refresh()
+    NamesChanged()
     if window and window:IsShown() then Chat.RefreshView(mainView) end
     if RPF.Whispers then RPF.Whispers.Refresh() end
+    if RPF.ChatLog then RPF.ChatLog.RefreshRows() end
+end
+
+-- The stored messages, oldest first (read only).
+function Chat.Messages() return messages end
+function Chat.MainRows() return mainView.rows end
+Chat.ShortName = ShortName
+Chat.Plain = Plain
+
+-- A person's name as the chat shows it (roleplay name or class-coloured name), and without colours.
+function Chat.DisplayName(sender, guid)
+    local name = SpeakerName({ sender = sender, guid = guid })
+    return name, Plain(name)
+end
+
+-- "Group only": the RP chat shows only you and the people in your party or raid.
+local function GroupOnly() return RPF.db.settings.chatGroupOnly == true end
+local function Shows(msg)
+    return not GroupOnly() or (msg.guid ~= nil and GroupGuids()[msg.guid] == true)
+end
+local function Visible()
+    if not GroupOnly() then return messages end
+    local list = {}
+    for _, msg in ipairs(messages) do if Shows(msg) then list[#list + 1] = msg end end
+    return list
+end
+Chat.InGroup = function(guid) return guid ~= nil and GroupGuids()[guid] == true end
+
+local function ShowMain()
+    if window then Chat.ShowMessages(mainView, Visible()) end
+end
+
+function Chat.SetGroupOnly(on)
+    RPF.db.settings.chatGroupOnly = on and true or false
+    ShowMain()
+    if window and window.UpdateFilter then window.UpdateFilter() end
 end
 
 -- Empty the RP chat log (whispers are kept: they have their own Clear).
 function Chat.ClearLog()
     wipe(messages)
-    if window then Chat.ShowMessages(mainView, messages) end
+    NamesChanged()
+    ShowMain()
+    if RPF.ChatLog then RPF.ChatLog.Refresh() end
 end
 
 -- Sending -------------------------------------------------------------------------------------------
@@ -710,9 +892,95 @@ end
 -- Send what's in the typing box. Called straight from the Enter key: outside instances the game only
 -- lets addons post Say and Yell from a key press, so every part is sent right now, in order.
 local MyTypingChanged -- defined with the typing indicator below
+-- Game commands typed in the RP chat box ---------------------------------------------------------------
+
+-- "/kneel" -> "KNEEL": the game's emote commands, in every language the client has.
+local emoteTokens
+local function EmoteToken(command)
+    if hash_EmoteTokenList and hash_EmoteTokenList[command:upper()] then return hash_EmoteTokenList[command:upper()] end
+    if not emoteTokens then
+        emoteTokens = {}
+        for i = 1, math.max(MAXEMOTEINDEX or 0, 1000) do
+            local token = _G["EMOTE" .. i .. "_TOKEN"]
+            if token then
+                for j = 1, 10 do
+                    local cmd = _G["EMOTE" .. i .. "_CMD" .. j]
+                    if type(cmd) == "string" then emoteTokens[cmd:lower()] = token end
+                end
+            end
+        end
+    end
+    return emoteTokens[command:lower()]
+end
+
+-- Run a slash command that isn't one of the RP chat's own: emotes (/kneel, /wave Kiri), and other game and
+-- addon commands (/roll, /who, /rpf). Commands only the game itself may run (/cast, /target) are refused
+-- with a hint. Returns true when the text was a command.
+function Chat.RunSlash(text)
+    local command, rest = (text or ""):match("^(/%S+)%s*(.-)%s*$")
+    if not command or command:sub(1, 2) == "//" then return false end
+    local upper = command:upper()
+    local token = EmoteToken(command)
+    if token then
+        local perform = DoEmote or (C_ChatInfo and C_ChatInfo.PerformEmote)
+        if perform then RPF.SafeCall("emote", perform, token, rest ~= "" and rest or nil) end
+        return true
+    end
+    -- One of ours with nothing after it ("/e" and Enter): switch to it. Or one that is turned off.
+    local lower = command:lower() .. " "
+    local mode = PREFIXES[lower]
+    if mode then
+        if GROUP_MODES[mode] and not RPF.db.settings.chatGroup then
+            RPF.Print("turn on \"Party and raid in RP chat\" in Settings > Chat to use " .. command .. " here.")
+        else
+            SwitchMode(mode)
+            if window and window.ShowMode then window.ShowMode() end
+        end
+        return true
+    end
+    for _, list in ipairs({ WHISPER_COMMANDS, REPLY_COMMANDS }) do
+        for _, prefix in ipairs(list) do
+            if prefix == lower then
+                RPF.Print("turn on \"Whispers window\" in Settings > Chat to use " .. command .. " here.")
+                return true
+            end
+        end
+    end
+    if ChatFrame_ImportAllListsToHash then pcall(ChatFrame_ImportAllListsToHash) end
+    if hash_SecureCmdList and hash_SecureCmdList[upper] then
+        RPF.Print(command .. " only works in the game's chat box.")
+        return true
+    end
+    local handler = hash_SlashCmdList and hash_SlashCmdList[upper]
+    if not handler and SlashCmdList then
+        -- Look through the commands addons and the game registered (SLASH_NAME1 = "/roll" ...).
+        for name, fn in pairs(SlashCmdList) do
+            for i = 1, 20 do
+                local cmd = _G["SLASH_" .. name .. i]
+                if not cmd then break end
+                if cmd:upper() == upper then handler = fn break end
+            end
+            if handler then break end
+        end
+    end
+    if handler then
+        RPF.SafeCall(command, handler, rest, nil)
+        return true
+    end
+    RPF.Print("unknown command " .. command .. ". (In the RP chat box: /s, /e, /y, game emotes like /kneel, and "
+        .. "other game commands.)")
+    return true
+end
+
 local function SendFromBox(box)
     local text = box:GetText() or ""
     local command, target, rest = ParseCommand(text, true)
+    -- Any other /command (an emote, /roll ...) runs instead of being said.
+    if not command and Chat.RunSlash(text) then
+        box:SetText("")
+        MyTypingChanged("")
+        return
+    end
     if command == "WHISPER" or command == "REPLY" then
         -- Whispers belong in the Whispers window: it opens on that person, and any text goes to them.
         local to = command == "REPLY" and Chat.ReplyTarget() or target
@@ -1065,11 +1333,29 @@ local function Build()
     local clear = TitleButton("Clear", cog, function(self)
         UI.ShowMenu(self, { { "Clear the RP chat log", function() Chat.ClearLog() end } })
     end, "Clear the messages in this window.")
-    local whispers = TitleButton("Whispers", clear, function()
+    -- Everyone nearby, or only your group.
+    local filter = TitleButton("Everyone", clear, function()
+        Chat.SetGroupOnly(not GroupOnly())
+    end, "Show everyone nearby, or only you and the people in your party or raid. Click to switch.")
+    function window.UpdateFilter()
+        local on = GroupOnly()
+        filter.unread = on -- shown in the accent colour while on
+        filter.label:SetText(on and "Group only" or "Everyone")
+        UI.SetTextColor(filter.label, on and "accent" or "muted")
+        filter:SetWidth(filter.label:GetStringWidth() + 4)
+        local inGroup = IsInGroup and IsInGroup()
+        hint:SetText(on and (inGroup and "Only your party or raid" or "Only your group (you're not in one)")
+            or "Say, Emote and Yell nearby")
+    end
+    local whispers = TitleButton("Whispers", filter, function()
         if RPF.Whispers then RPF.Whispers.Toggle() end
     end, "Open or close the Whispers window.")
+    -- The hint gives way to the buttons when the window is narrow.
+    hint:SetWordWrap(false)
+    hint:SetJustifyH("LEFT")
     function window.UpdateWhispers()
         whispers:SetShown(RPF.db.settings.chatWhispers == true)
+        hint:SetPoint("RIGHT", whispers:IsShown() and whispers or filter, "LEFT", -8, 0)
         local unread = RPF.Whispers and RPF.Whispers.Unread() or 0
         whispers.unread = unread > 0
         whispers.label:SetText(unread > 0 and ("Whispers (" .. unread .. ")") or "Whispers")
@@ -1077,6 +1363,7 @@ local function Build()
         whispers:SetWidth(whispers.label:GetStringWidth() + 4)
     end
     window.UpdateWhispers()
+    window.UpdateFilter()
     UI.Divider(window, -25, 1)
 
     mainView = Chat.NewView(window)
@@ -1249,7 +1536,7 @@ local function Build()
     window:SetScript("OnSizeChanged", function() Layout(mainView, false) end)
     if window.SetResizeBounds then window:SetResizeBounds(320, 300, 1000, 900) elseif window.SetMinResize then window:SetMinResize(320, 300) end
 
-    Chat.ShowMessages(mainView, messages)
+    Chat.ShowMessages(mainView, Visible())
 end
 
 function Chat.Show()
@@ -1261,6 +1548,8 @@ function Chat.Show()
     window:Show()
     ShowTyping()
     RPF.db.settings.chatOpen = true
+    Chat.mentionsUnread = 0
+    if Chat.UpdateUnread then Chat.UpdateUnread() end
     if window.UpdateWhispers then window.UpdateWhispers() end
     Chat.RefreshView(mainView)
     Layout(mainView, true)
@@ -1325,6 +1614,60 @@ function Chat.CopyMessage(msg)
     copyFrame.box:HighlightText()
 end
 
+-- The message menu -----------------------------------------------------------------------------------------
+
+-- The menu opens at the mouse: a small frame there to hang it on.
+local cursorAnchor
+local function AtCursor()
+    if not cursorAnchor then
+        cursorAnchor = CreateFrame("Frame", nil, UIParent)
+        cursorAnchor:SetSize(1, 1) -- the menu takes the width its items need
+    end
+    local x, y = GetCursorPosition()
+    local scale = UIParent:GetEffectiveScale()
+    cursorAnchor:ClearAllPoints()
+    cursorAnchor:SetPoint("TOPLEFT", UIParent, "BOTTOMLEFT", x / scale, y / scale)
+    return cursorAnchor
+end
+
+function Chat.WhisperTo(name)
+    if RPF.db.settings.chatWhispers and RPF.Whispers then
+        RPF.Whispers.Open(name)
+    elseif ChatFrame_SendTell then
+        ChatFrame_SendTell(ShortName(name))
+    end
+end
+
+-- Right-click on a message: copy it, show only this person's messages (or this conversation), whisper
+-- them, or open their profile.
+function Chat.MessageMenu(row)
+    local msg = row.msg
+    local mine = msg.guid == UnitGUID("player")
+    local _, who = Chat.DisplayName(msg.sender, msg.guid)
+    local items = { { "Copy message", function() Chat.CopyMessage(msg) end } }
+    if not row.view.plain and RPF.ChatLog then
+        items[#items + 1] = { mine and "My messages" or ("Messages from " .. who), function()
+            RPF.ChatLog.Open({ msg.sender })
+        end }
+        if msg.target then
+            local _, to = Chat.DisplayName(msg.target, msg.targetGuid)
+            items[#items + 1] = { "Conversation with " .. (mine and to or (who .. " and " .. to)), function()
+                RPF.ChatLog.Open({ msg.sender, msg.target }, true)
+            end }
+        end
+    end
+    if not mine then
+        items[#items + 1] = "-"
+        if not row.view.plain then
+            items[#items + 1] = { "Whisper " .. who, function() Chat.WhisperTo(msg.sender) end }
+        end
+        if UI.ViewProfile then
+            items[#items + 1] = { "View profile", function() UI.ViewProfile(msg.sender) end }
+        end
+    end
+    UI.ShowMenu(AtCursor(), items)
+end
+
 -- Button on the game's chat ------------------------------------------------------------------------------
 
 -- A small "RP" button above the General chat tab: opens and closes the RP chat.
@@ -1356,7 +1699,7 @@ function Chat.UpdateChatButton()
         function chatButton.UpdateDot()
             local a = UI.Color("accent")
             chatButton.dot:SetVertexColor(a[1], a[2], a[3], 1)
-            chatButton.dot:SetShown(UnreadWhispers() > 0)
+            chatButton.dot:SetShown(UnreadWhispers() > 0 or (Chat.mentionsUnread or 0) > 0)
         end
         chatButton:SetScript("OnClick", function()
             if UnreadWhispers() > 0 then RPF.Whispers.Show() else Chat.Toggle() end
@@ -1368,6 +1711,10 @@ function Chat.UpdateChatButton()
             if unread > 0 then
                 GameTooltip:AddLine(unread .. (unread == 1 and " unread whisper" or " unread whispers")
                     .. ". Click to read.", 1, 0.82, 0.45, true)
+            elseif (Chat.mentionsUnread or 0) > 0 then
+                local n = Chat.mentionsUnread
+                GameTooltip:AddLine("You were mentioned " .. (n == 1 and "once" or (n .. " times"))
+                    .. ". Click to open the RP chat.", 1, 0.82, 0.45, true)
             else
                 GameTooltip:AddLine("Click to open or close the RP chat window.", 0.9, 0.9, 0.9, true)
             end
@@ -1422,10 +1769,27 @@ local function OnChat(event, text, sender, language, _, _, _, _, _, _, _, _, gui
         if RPF.Whispers then RPF.Whispers.Add(msg, sender) end
         return
     end
-    local previous = messages[#messages]
+    -- Someone new: their name can be highlighted from now on.
+    local speakerKey = ShortName(sender):lower()
+    if not seenSpeakers[speakerKey] then
+        seenSpeakers[speakerKey] = true
+        NamesChanged()
+    end
+    -- Mentioned you: a sound, and a dot on the RP button while the RP chat is closed.
+    if guid ~= UnitGUID("player") and Mentions.MentionsMe(text) then
+        Mentions.PlaySound()
+        if not (window and window:IsShown()) then
+            Chat.mentionsUnread = (Chat.mentionsUnread or 0) + 1
+            Chat.UpdateUnread()
+        end
+    end
     messages[#messages + 1] = msg
-    while #messages > MAX_MESSAGES do table.remove(messages, 1) end
-    if window then Chat.AddMessage(mainView, msg, previous) end
+    while #messages > MAX_STORED do table.remove(messages, 1) end
+    if window and Shows(msg) then
+        local last = mainView.rows[#mainView.rows]
+        Chat.AddMessage(mainView, msg, last and last.msg)
+    end
+    if RPF.ChatLog then RPF.ChatLog.OnMessage(msg) end
 end
 
 for event in pairs(EVENTS) do
@@ -1450,9 +1814,17 @@ RPF.Listen("PROFILE_CHANGED", function()
 end)
 
 -- Joining or leaving a group changes where Party and Raid go.
+-- It also changes who "Group only" shows, and whose names are highlighted.
 RPF.OnEvent("GROUP_ROSTER_UPDATE", function()
+    groupGuids = nil
+    NamesChanged()
     if window and window.ShowMode then window.ShowMode() end
+    if window and window.UpdateFilter then window.UpdateFilter() end
+    if GroupOnly() then ShowMain() end
 end)
+
+-- Your names or the highlight setting changed.
+RPF.Listen("MENTIONS_CHANGED", function() Chat.Refresh() end)
 
 -- Settings can turn party and raid or whispers on and off: show the right mode and hint.
 function Chat.UpdateMode()
