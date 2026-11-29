@@ -84,9 +84,10 @@ add them; RP Forge still remembers the profiles it hears, so tooltips and inspec
 | 1 | People you add | The People page becomes the Journal's people: only people you add. Right-click someone (in the world, their portrait, their name in chat, an RP chat message) to Inspect them or Add to Journal |
 | 2 | A person's page | Who they are (from their profile); how you're connected (same guild and rank, friends list, grouped now, uses RP Forge); your IC and OOC relationship (Avoid is OOC only); notes, tags and alts |
 | 3 | Relationships | Your character and a counterpart (someone in your Journal, or any name you type, such as an NPC); what each is to the other, family or not; the opinion each shows of the other, -5 to +5; in advanced, the real opinion each way, how much it matters to each, and how honest each is. Fill in both sides yourself, or send your half to a counterpart who uses RP Forge to fill in theirs (only shown opinions travel) |
-| 4 | Together | First met, last seen, how often and how long; a timeline of what you did together (grouped, traded, duels, dungeons, quests, roleplay in the RP chat), with your own dated notes |
-| 5 | Your road | Quests taken, finished and laid aside, written in an RP voice; notable items; places visited; events such as levels, deaths and dungeon runs; grouped by day |
-| 6 | Home | Journal cards on Home: people met lately, and the last day's road |
+| 4 | Diary | Your own journal, by day: dated entries you write, each in character or out of character, with the date and place filled in. An entry can be about your own character or name people from your Journal; a person's page lists the entries about them. Browse by day and month, search, and filter by person or IC/OOC |
+| 5 | Your road (activity tracker) | Written into the Diary automatically, in an RP voice: quests taken, finished and laid aside; notable items; places visited; events such as levels, deaths and dungeon runs. Each day shows your own entries and your road together |
+| 6 | Together | For each person: first met, last seen, how often and how long; a timeline of what you did together (grouped, traded, duels, dungeons, quests, roleplay in the RP chat) alongside your Diary entries about them |
+| 7 | Home | Journal cards on Home: people met lately, today's Diary, and the last day's road |
 
 ## Principles
 
