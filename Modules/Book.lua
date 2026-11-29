@@ -646,6 +646,15 @@ local function RenderRight()
             for _, e in ipairs(events) do
                 if (e.at or 0) >= stay.t - 60 and (e.at or 0) <= stayEnd then pins[#pins + 1] = e end
             end
+            if not stay.x then
+                -- No position noted when the stay began: where the path was during it.
+                for _, p in ipairs(trail) do
+                    if p[1] >= stay.t and p[1] <= stay.t + stay.seconds then
+                        stay.map, stay.x, stay.y = p[2], p[3], p[4]
+                        break
+                    end
+                end
+            end
             if stay.map and stay.x then
                 points[#points + 1] = { stay.t, stay.map, stay.x, stay.y }
                 -- The place itself gets a dot, whether or not anything happened there.

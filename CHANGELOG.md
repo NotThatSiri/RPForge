@@ -2,6 +2,16 @@
 
 All notable changes to RP Forge are listed here. Versions follow [Semantic Versioning](https://semver.org).
 
+## [0.4.27] - 2026-11-29
+
+### Fixed
+- Walking round a city (Stormwind's districts, a minute or two each) left no stay at all, so the Book
+  had no snapshot for it. Short visits in the same zone now add up: when none of them is a stay on its
+  own, together they're one stay in the zone ("Stormwind City, 6 min"). A real stay (two minutes or
+  more in one spot) still shows under its own name.
+- A stay that began without a map position (just after a hearthstone or a loading screen) gets one as
+  soon as the game gives it, and the Book falls back to where your path was during the stay.
+
 ## [0.4.26] - 2026-11-29
 
 ### Added
