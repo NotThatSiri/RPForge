@@ -115,7 +115,10 @@ function RoadMap.MapsOf(trail, events)
             count[zone] = (count[zone] or 0) + 3
         end
     end
-    for map, n in pairs(count) do list[#list + 1] = { map = map, count = n } end
+    for map, n in pairs(count) do
+        -- (Points noted on a continent's map, before 0.4.21, are left out.)
+        if RPF.Road.IsZoneMap(map) then list[#list + 1] = { map = map, count = n } end
+    end
     table.sort(list, function(a, b) return a.count > b.count end)
     return list
 end

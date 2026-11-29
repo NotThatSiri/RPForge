@@ -99,13 +99,23 @@ local function XY(map)
     return Round(x), Round(y)
 end
 
--- Where you are, on the whole zone's map.
+-- Is this a zone's map (or a dungeon's), and not a continent's or the world's? Those are too far out to
+-- show a road on (the game gives them on flights and loading screens).
+function Road.IsZoneMap(map)
+    if not (map and C_Map and C_Map.GetMapInfo) then return map ~= nil end
+    local ok, info = pcall(C_Map.GetMapInfo, map)
+    if not ok or not info or not info.mapType then return true end
+    return info.mapType >= ZONE
+end
+
+-- Where you are, on the whole zone's map. nil on a continent's or the world's map.
 function Road.Position()
     if not (C_Map and C_Map.GetBestMapForUnit and C_Map.GetPlayerMapPosition) then return nil end
     local ok, map = pcall(C_Map.GetBestMapForUnit, "player")
     map = ok and Plain(map) or nil
     if type(map) ~= "number" then return nil end
     local zone = Road.ZoneOf(map)
+    if not Road.IsZoneMap(zone) then return nil end
     local x, y = XY(zone)
     if x then return zone, x, y end
     x, y = XY(map)

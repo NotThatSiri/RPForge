@@ -2,6 +2,13 @@
 
 All notable changes to RP Forge are listed here. Versions follow [Semantic Versioning](https://semver.org).
 
+## [0.4.21] - 2026-11-29
+
+### Fixed
+- A road day could list the continent's map (Eastern Kingdoms) next to the zone's: on flights and loading
+  screens the game gives your position on the continent, and RP Forge noted it. Positions on continent
+  and world maps are no longer noted, and ones noted before are left out of the maps.
+
 ## [0.4.20] - 2026-11-29
 
 ### Fixed
