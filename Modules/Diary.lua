@@ -426,6 +426,9 @@ local function BuildRoadView(frame)
     end)
     v.snap = RPF.RoadMap.New(v)
     v.snap:SetPoint("TOPLEFT", 0, -80)
+    RPF.RoadMap.ClickToEnlarge(v.snap, function()
+        return (v.day and (Diary.LongDate(v.day.at) .. "  -  ") or "") .. (RPF.RoadMap.Name(v.shownMap) or "")
+    end)
     v.noMap = UI.Text(v, "No map for this day yet: your path is noted as you travel outside dungeons, and "
         .. "the things on your road from now on get a pin.", 11, "muted")
     v.noMap:SetPoint("TOPLEFT", 0, -52)
@@ -506,30 +509,71 @@ local function RenderRoad(key)
         v.snap:Hide()
         v.noMap:Hide()
     end
-    local y = 0
-    local lastWhere
-    for i, event in ipairs(day.events) do
-        local line = v.lines[i]
+    -- The list: where you stayed, who you were with, then everything that happened.
+    local y, n = 0, 0
+    local width = math.max(100, (v.scroll:GetWidth() or 400) - 50)
+    local function Add(left, text, heading)
+        n = n + 1
+        local line = v.lines[n]
         if not line then
             line = { time = UI.Text(v.body, "", 10, "muted"), text = UI.Text(v.body, "", 12, "text") }
             line.text:SetJustifyH("LEFT")
-            v.lines[i] = line
+            v.lines[n] = line
         end
-        line.time:SetText(date("%H:%M", event.at or 0))
+        line.time:SetText(left or "")
         line.time:ClearAllPoints()
         line.time:SetPoint("TOPLEFT", 0, -y - 1)
+        line.text:SetText(text)
+        line.text:ClearAllPoints()
+        if heading then
+            line.text:SetPoint("TOPLEFT", 0, -y)
+            line.text:SetWidth(width + 44)
+            UI.SetTextColor(line.text, "muted")
+            line.text:SetFont(UI.FONT, 10, "")
+        else
+            line.text:SetPoint("TOPLEFT", 44, -y)
+            line.text:SetWidth(width)
+            UI.SetTextColor(line.text, "text")
+            line.text:SetFont(UI.FONT, 12, "")
+        end
+        line.time:Show()
+        line.text:Show()
+        y = y + math.max(16, line.text:GetStringHeight()) + (heading and 6 or 8)
+    end
+    local Road = RPF.Road
+    local function Who(list, most)
+        local names = {}
+        for i = 1, math.min(#list, most) do names[i] = Road.Names({ list[i].name }) end
+        return table.concat(names, ", ") .. (#list > most and (" and " .. (#list - most) .. " more") or "")
+    end
+    local stays = Road.Stays(day.day)
+    if #stays > 0 then
+        Add(nil, "WHERE YOU STAYED", true)
+        for _, stay in ipairs(stays) do
+            local place = stay.place .. (stay.zone ~= stay.place and (", " .. stay.zone) or "")
+            Add(date("%H:%M", stay.t), place .. "  " .. UI.ColorCode("muted") .. Road.Duration(stay.seconds) .. "|r"
+                .. (#stay.with > 0 and ("\n" .. UI.ColorCode("muted") .. "with " .. Who(stay.with, 4) .. "|r") or ""))
+        end
+        y = y + 6
+    end
+    local together = Road.Together(day.day)
+    if #together > 0 then
+        Add(nil, "TOGETHER", true)
+        for _, item in ipairs(together) do
+            Add(nil, Road.Names({ item.name }) .. "  " .. UI.ColorCode("muted") .. Road.Duration(item.seconds) .. "|r")
+        end
+        y = y + 6
+    end
+    if #stays > 0 or #together > 0 then Add(nil, "WHAT HAPPENED", true) end
+    local lastWhere
+    for _, event in ipairs(day.events) do
         -- Where it happened, when that changes.
         local where = event.where ~= lastWhere and event.where or nil
         lastWhere = event.where
-        line.text:SetText(RPF.Road.Line(event) .. (where and ("  " .. UI.ColorCode("muted") .. "- " .. where .. "|r") or ""))
-        line.text:ClearAllPoints()
-        line.text:SetPoint("TOPLEFT", 44, -y)
-        line.text:SetWidth(math.max(100, (v.scroll:GetWidth() or 400) - 50))
-        line.time:Show()
-        line.text:Show()
-        y = y + math.max(16, line.text:GetStringHeight()) + 8
+        Add(date("%H:%M", event.at or 0),
+            Road.Line(event) .. (where and ("  " .. UI.ColorCode("muted") .. "- " .. where .. "|r") or ""))
     end
-    for i = #day.events + 1, #v.lines do
+    for i = n + 1, #v.lines do
         v.lines[i].time:Hide()
         v.lines[i].text:Hide()
     end

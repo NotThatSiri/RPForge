@@ -22,6 +22,13 @@ local function Chat() return RPF.GetModule("RPChat") end
 -- Newest first. id: stays the same forever (it remembers that you read it). action(): returns the button's
 -- label and what it does, or nil for no button.
 WhatsNew.NOTES = {
+    { id = "road-stays", version = "0.4.14", title = "Where you stayed, and with whom",
+        body = "A day of your road now says where you stayed and for how long (\"Darkshire, Duskwood  45 min\"), "
+            .. "who was with you there, and how long you spent with each person that day. Passing through a "
+            .. "place for a minute or two doesn't count as a stay.\n\n"
+            .. "Click a road map to open it large: drag it to move around, and use the mouse wheel to zoom in "
+            .. "and out.",
+        action = function() return "Open your Diary", function() UI.OpenWindow("diary") end end },
     { id = "road-map", version = "0.4.11", title = "Your road on the map",
         body = "Each day of your road now has a map. Open a \"Your road\" day in the Diary and click Map: a close "
             .. "up of where you went, with the path you walked drawn on it and a pin for each thing that happened "

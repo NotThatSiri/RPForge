@@ -191,7 +191,9 @@ function RoadMap.New(parent)
 
     -- Draw mapID at (at most) width x height, keeping the map's shape. Returns the size used.
     -- closeUp: zoom in on where you went (the path and the pins), instead of the whole zone.
-    function snap:Draw(mapID, trail, events, width, height, closeUp)
+    -- view (optional): { zoom, left, top } to show exactly that part (the large map, dragged or zoomed).
+    function snap:Draw(mapID, trail, events, width, height, closeUp, view)
+        self.args = { mapID, trail, events, width, height, closeUp }
         HideAll(self.tiles); HideAll(self.lines); HideAll(self.dots); HideAll(self.pins)
         local layer, textures = RoadMap.Art(mapID)
         if not layer then
@@ -217,12 +219,14 @@ function RoadMap.New(parent)
                 zoom, left, top = RoadMap.Zoom(box, viewW / viewH)
             end
         end
+        if view then zoom, left, top = view.zoom, view.left, view.top end
         local scale = fit * zoom
         local w, h = layerW * scale, layerH * scale
-        self.holder:ClearAllPoints()
-        self.holder:SetPoint("TOPLEFT", self, "TOPLEFT", 1 - left * w, -1 + top * h)
         self.holder:SetSize(w, h)
         self.zoom = zoom
+        self.view = { zoom = zoom, left = left, top = top }
+        self.fullW, self.fullH = w, h
+        self:Place()
         local cols = math.max(1, math.ceil(layerW / tileW))
         for i, texture in ipairs(textures) do
             local col, row = (i - 1) % cols, math.floor((i - 1) / cols)
@@ -305,5 +309,106 @@ function RoadMap.New(parent)
         return w + 2, h + 2
     end
 
+    -- Put the map where the view says.
+    function snap:Place()
+        local v = self.view
+        self.holder:ClearAllPoints()
+        self.holder:SetPoint("TOPLEFT", self, "TOPLEFT", 1 - v.left * self.fullW, -1 + v.top * self.fullH)
+    end
+
+    -- Move the map by dx, dy (pixels; up is positive), keeping it inside the view.
+    function snap:Pan(dx, dy)
+        local v = self.view
+        if not v or not self.fullW then return end
+        local most = 1 - 1 / v.zoom
+        v.left = math.max(0, math.min(most, v.left - dx / self.fullW))
+        v.top = math.max(0, math.min(most, v.top + dy / self.fullH))
+        self:Place()
+    end
+
+    -- Zoom in (factor > 1) or out, around the middle of the view; never further out than the whole map.
+    function snap:ZoomBy(factor)
+        local v, a = self.view, self.args
+        if not v or not a then return end
+        local zoom = math.max(1, math.min(RoadMap.MAX_ZOOM, v.zoom * factor))
+        local cx, cy = v.left + 0.5 / v.zoom, v.top + 0.5 / v.zoom
+        local most = 1 - 1 / zoom
+        local view = { zoom = zoom, left = math.max(0, math.min(most, cx - 0.5 / zoom)),
+            top = math.max(0, math.min(most, cy - 0.5 / zoom)) }
+        self:Draw(a[1], a[2], a[3], a[4], a[5], a[6], view)
+    end
+
     return snap
+end
+
+RoadMap.MAX_ZOOM = 10
+
+-- The large map: a window over the game with the same map, bigger. Drag to move around, mouse wheel to
+-- zoom, Escape or X to close.
+local large
+function RoadMap.OpenLarge(mapID, trail, events, view, title)
+    if not large then
+        large = CreateFrame("Frame", "RPForgeRoadMap", UIParent, UI.BACKDROP_TEMPLATE)
+        large:SetSize(940, 680)
+        large:SetPoint("CENTER")
+        large:SetFrameStrata("DIALOG")
+        large:SetToplevel(true)
+        large:EnableMouse(true)
+        UI.Backdrop(large, "window", "accent")
+        tinsert(UISpecialFrames, "RPForgeRoadMap")
+        large.title = UI.Text(large, "", 15, "accent")
+        large.title:SetPoint("TOPLEFT", 16, -12)
+        local hint = UI.Text(large, "Drag to move around, mouse wheel to zoom.", 10, "muted")
+        hint:SetPoint("LEFT", large.title, "RIGHT", 14, 0)
+        large.close = UI.Button(large, "X", 26, 24)
+        large.close:SetPoint("TOPRIGHT", -10, -8)
+        large.close:SetScript("OnClick", function() large:Hide() end)
+        large.snap = RoadMap.New(large)
+        large.snap:SetPoint("TOP", 0, -40)
+        local snap = large.snap
+        snap.dragFrom = false
+        snap:EnableMouse(true)
+        snap:EnableMouseWheel(true)
+        snap:SetScript("OnMouseDown", function(self, button)
+            if button ~= "LeftButton" then return end
+            local x, y = GetCursorPosition()
+            self.dragFrom = { x, y }
+        end)
+        snap:SetScript("OnMouseUp", function(self) self.dragFrom = false end)
+        snap:SetScript("OnHide", function(self) self.dragFrom = false end)
+        snap:SetScript("OnUpdate", function(self)
+            if not self.dragFrom then return end
+            local x, y = GetCursorPosition()
+            local scale = self:GetEffectiveScale()
+            local dx, dy = (x - self.dragFrom[1]) / scale, (y - self.dragFrom[2]) / scale
+            if dx ~= 0 or dy ~= 0 then
+                self:Pan(dx, dy)
+                self.dragFrom = { x, y }
+            end
+        end)
+        snap:SetScript("OnMouseWheel", function(self, delta) self:ZoomBy(delta > 0 and 1.25 or 0.8) end)
+    end
+    large.title:SetText(title or RoadMap.Name(mapID) or "")
+    large:Show()
+    large:Raise()
+    large.snap:Draw(mapID, trail, events, 920, 630, false, view)
+    return large
+end
+
+-- Make a snapshot open the large map when clicked (keeping its view).
+function RoadMap.ClickToEnlarge(snap, title)
+    snap:EnableMouse(true)
+    snap:SetScript("OnMouseUp", function(self, button)
+        if button ~= "LeftButton" or not self.args then return end
+        local a = self.args
+        local v = self.view
+        RoadMap.OpenLarge(a[1], a[2], a[3], v and { zoom = v.zoom, left = v.left, top = v.top },
+            type(title) == "function" and title() or title)
+    end)
+    snap:SetScript("OnEnter", function(self)
+        GameTooltip:SetOwner(self, "ANCHOR_TOP")
+        GameTooltip:AddLine("Click to open the map large.", 1, 1, 1)
+        GameTooltip:Show()
+    end)
+    snap:SetScript("OnLeave", function() GameTooltip:Hide() end)
 end

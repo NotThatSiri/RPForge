@@ -16,6 +16,10 @@
 -- travel RP Forge notes your path, a point every few steps: road.trails["2026-11-29"] = { { t, map, x, y } }.
 -- Trails are kept for TRAIL_DAYS days.
 --
+-- Stays: each place you're in (a named spot, or the zone) is a visit, road.visits[day] = { { t, last,
+-- place, zone, map, x, y, with = { [name] = seconds } } }; last moves on every few seconds while you're
+-- there, so logging out ends it. Time together: road.together[day][name] = seconds grouped with them.
+--
 -- RPF.char.journal.road = { events = { { at, kind, ... }, ... }, visited = { [place] = true }, titles = {} }
 -- Kept per character, on your computer, at most MAX_EVENTS (the oldest go first).
 local _, RPF = ...
@@ -48,6 +52,8 @@ local function Store()
     road.titles = road.titles or {}
     road.trails = road.trails or {}
     road.lastMet = road.lastMet or {}
+    road.visits = road.visits or {}
+    road.together = road.together or {}
     return road
 end
 
@@ -327,6 +333,7 @@ local function CheckPlace()
             Road.Record("dungeon", { name = dungeon, where = dungeon })
         end
         road.lastDungeon, road.lastDungeonAt = dungeon, time()
+        Road.Visit(dungeon, dungeon)
         return
     end
     local zone = GetRealZoneText and Plain(GetRealZoneText())
@@ -345,6 +352,7 @@ local function CheckPlace()
         end
     end
     road.seeded = true
+    if type(sub) == "string" and sub ~= "" and sub ~= zone then Road.Visit(sub, zone) else Road.Visit(zone, zone) end
 end
 Road.CheckPlace = CheckPlace
 
@@ -419,6 +427,8 @@ local function GroupNow()
     end
     return names, raid
 end
+
+function Road.GroupNames() return (GroupNow()) end
 
 local function AsSet(list)
     local set = {}
@@ -555,7 +565,129 @@ end
 RPF.Listen("DATA_READY", function()
     Road.PruneTrails()
     if C_Timer and C_Timer.NewTicker then
-        C_Timer.NewTicker(TRAIL_EVERY, function() RPF.SafeCall("road trail", Road.SampleTrail) end)
+        C_Timer.NewTicker(TRAIL_EVERY, function()
+            RPF.SafeCall("road trail", Road.SampleTrail)
+            RPF.SafeCall("road tick", Road.Tick)
+        end)
     end
 end)
+
+-- Stays and time together ----------------------------------------------------------------------------------------
+
+local MIN_STAY = 2 * 60   -- shorter visits are passing through
+local MAX_TICK = 15       -- a longer gap between ticks (a loading screen, a freeze) counts as this
+local current             -- the visit you're in now
+local lastTick
+
+-- You're in a place now (called when the place changes). A new visit, unless it's the one you're in.
+function Road.Visit(place, zone)
+    local road = Store()
+    if not road or not Road.On() or not place then return end
+    local now = time()
+    local key = Road.DayKey(now)
+    if current and current.place == place and current.zone == zone and Road.DayKey(current.t) == key then
+        current.last = now
+        return
+    end
+    road.visits[key] = road.visits[key] or {}
+    local map, x, y = Road.Position()
+    current = { t = now, last = now, place = place, zone = zone, map = map, x = x, y = y, with = {} }
+    table.insert(road.visits[key], current)
+end
+
+-- Every few seconds: the visit goes on, and the time with the people in your group adds up.
+function Road.Tick()
+    local road = Store()
+    local now = time()
+    local gap = lastTick and (now - lastTick) or 0
+    local elapsed = math.min(gap, MAX_TICK)
+    lastTick = now
+    if not road or not Road.On() or elapsed <= 0 then return end
+    -- A long gap (the computer slept): the stay before it ends there, and a new one starts now.
+    if current and gap > 120 then
+        local place, zone = current.place, current.zone
+        current = nil
+        Road.Visit(place, zone)
+    end
+    -- Past midnight: the stay goes on in the new day.
+    if current and Road.DayKey(current.t) ~= Road.DayKey(now) then
+        local place, zone = current.place, current.zone
+        current = nil
+        Road.Visit(place, zone)
+    end
+    if current then current.last = now end
+    local names = Road.GroupNames and Road.GroupNames() or nil
+    if names and #names > 0 then
+        local key = Road.DayKey(now)
+        road.together[key] = road.together[key] or {}
+        local day = road.together[key]
+        for _, name in ipairs(names) do
+            day[name] = (day[name] or 0) + elapsed
+            if current then current.with[name] = (current.with[name] or 0) + elapsed end
+        end
+    end
+end
+
+-- A day's stays, in order: { { place, zone, t, seconds, map, x, y, with = { { name, seconds } } } }.
+-- Short visits (passing through) are left out; the same place either side of one is one stay.
+function Road.Stays(dayKey)
+    local road = Store()
+    local stays = {}
+    for _, v in ipairs(road and road.visits[dayKey] or {}) do
+        local seconds = math.max(0, (v.last or v.t) - v.t)
+        local prev = stays[#stays]
+        if seconds < MIN_STAY then
+            -- Passing through: left out, so the stays either side of it can join up.
+        elseif prev and prev.place == v.place and prev.zone == v.zone then
+            prev.seconds = prev.seconds + seconds
+            for name, sec in pairs(v.with or {}) do prev.withSet[name] = (prev.withSet[name] or 0) + sec end
+        else
+            local withSet = {}
+            for name, sec in pairs(v.with or {}) do withSet[name] = sec end
+            stays[#stays + 1] = { place = v.place, zone = v.zone, t = v.t, seconds = seconds, map = v.map, x = v.x,
+                y = v.y, withSet = withSet }
+        end
+    end
+    local list = {}
+    for _, stay in ipairs(stays) do
+        if stay.seconds >= MIN_STAY then
+            stay.with = {}
+            for name, sec in pairs(stay.withSet) do stay.with[#stay.with + 1] = { name = name, seconds = sec } end
+            table.sort(stay.with, function(a, b) return a.seconds > b.seconds end)
+            stay.withSet = nil
+            list[#list + 1] = stay
+        end
+    end
+    return list
+end
+
+-- Who you were with that day, longest first: { { name, seconds } }.
+function Road.Together(dayKey)
+    local road = Store()
+    local list = {}
+    for name, sec in pairs(road and road.together[dayKey] or {}) do list[#list + 1] = { name = name, seconds = sec } end
+    table.sort(list, function(a, b) return a.seconds > b.seconds end)
+    return list
+end
+
+-- "a moment", "12 min", "1 h", "5 h 38 min".
+function Road.Duration(seconds)
+    local minutes = math.floor((seconds or 0) / 60 + 0.5)
+    if minutes < 1 then return "a moment" end
+    if minutes < 60 then return minutes .. " min" end
+    local hours, rest = math.floor(minutes / 60), minutes % 60
+    return hours .. " h" .. (rest > 0 and (" " .. rest .. " min") or "")
+end
+
+-- Old visits go with the trails (the together totals are small and stay).
+local prune = Road.PruneTrails
+function Road.PruneTrails()
+    prune()
+    local road = Store()
+    if not road then return end
+    local oldest = Road.DayKey(time() - 60 * 86400)
+    for key in pairs(road.visits) do
+        if key < oldest then road.visits[key] = nil end
+    end
+end
 

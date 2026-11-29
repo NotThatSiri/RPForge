@@ -2,6 +2,17 @@
 
 All notable changes to RP Forge are listed here. Versions follow [Semantic Versioning](https://semver.org).
 
+## [0.4.14] - 2026-11-29
+
+### Added
+- **Where you stayed.** A road day's list starts with your stays: each place you spent two minutes or
+  more (a named spot, or the zone), when you got there, how long you stayed, and who was with you there.
+  A short pass through somewhere else doesn't split a stay. A stay ends when you leave; if the computer
+  sleeps, it ends there and doesn't stretch over the gap.
+- **Together:** how long you spent in a group with each person that day.
+- **The large map:** click a road map to open it in a big window. Drag to move around, and use the mouse
+  wheel to zoom in and out. Escape or X closes it.
+
 ## [0.4.13] - 2026-11-29
 
 ### Changed
