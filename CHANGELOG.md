@@ -2,6 +2,28 @@
 
 All notable changes to RP Forge are listed here. Versions follow [Semantic Versioning](https://semver.org).
 
+## [0.4.9] - 2026-11-29
+
+Journal part 5: your road, the activity tracker.
+
+### Added
+- **Your road.** RP Forge writes down what happens as you play, in your character's voice, for each of
+  your characters:
+  - quests you take on, see through, or lay aside ("Took on a task: The Fargodeep Mine.");
+  - zones you set foot in for the first time, and named places in them you come upon;
+  - dungeons and raids you venture into (once a visit);
+  - levels, falls, and items you come by that are rare or better.
+- In the **Diary**, each day with something on your road gets a "Your road" row with a summary
+  ("3 quests, 2 new places, level 12"). Click it to read the day line by line, with times. "Write about
+  this day" starts an entry for that day.
+- The Diary's filters gain **Road** (only your road). IC, OOC and a person show only your entries, and
+  the search looks in your road too.
+- **Keep my road** at the top of the Diary turns it off. It's on by default.
+
+### Changed
+- The Diary's person filter is a smaller button (Anyone, or the person's first name), to make room for
+  Road.
+
 ## [0.4.8] - 2026-11-29
 
 ### Fixed

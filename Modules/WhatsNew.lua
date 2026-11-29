@@ -22,6 +22,15 @@ local function Chat() return RPF.GetModule("RPChat") end
 -- Newest first. id: stays the same forever (it remembers that you read it). action(): returns the button's
 -- label and what it does, or nil for no button.
 WhatsNew.NOTES = {
+    { id = "road", version = "0.4.9", title = "Your road",
+        body = "Your Diary now keeps your road for you. As you play, RP Forge writes down, in your character's "
+            .. "voice, the tasks you take on, see through or lay aside; places you set foot in for the first "
+            .. "time; dungeons you venture into; levels; falls; and rare finds.\n\n"
+            .. "Each day gets a \"Your road\" row in the Diary, next to what you wrote yourself. Click it to "
+            .. "read the day, and \"Write about this day\" to add your own entry for it. The Road button shows "
+            .. "only your road, and the search finds things in it too.\n\n"
+            .. "Turn it off with \"Keep my road\" at the top of the Diary.",
+        action = function() return "Open your Diary", function() UI.OpenWindow("diary") end end },
     { id = "diary", version = "0.4.5", title = "Your Diary",
         body = "A Diary for each of your characters, at the top of the Journal. Write about your day: what your "
             .. "character did, who they met, what they made of it. Each entry gets the date and the place you're "

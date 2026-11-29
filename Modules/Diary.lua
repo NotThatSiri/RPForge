@@ -2,8 +2,8 @@
 --
 -- Your own journal, by day: entries you write, each in character or out of character, with the date and
 -- place filled in for you. An entry can be about your own character or name people from your Journal;
--- a person's Journal page links to the entries about them. Later, your road (quests, places, events) is
--- written into the same days automatically.
+-- a person's Journal page links to the entries about them. Your road (quests, places, events; see
+-- Road.lua) shows in the same list, a row for each day.
 --
 -- RPF.char.journal.diary[id] = { when, where, ic, title, text, people = { name, ... }, created, updated }
 -- when is the entry's day and time (you can move it to another day); ic is true (in character) or false.
@@ -35,6 +35,7 @@ end
 function Diary.LongDate(when) return (date("%A %d %B %Y", when):gsub("^(%a+) 0", "%1 ")) end
 function Diary.ShortDate(when) return (date("%d %b", when):gsub("^0", "")) end
 function Diary.Month(when) return date("%B %Y", when) end
+function Diary.DayKey(when) return date("%Y-%m-%d", when) end
 
 -- Data -------------------------------------------------------------------------------------------------
 
@@ -78,6 +79,41 @@ function Diary.All(filter)
         return (tonumber(a.id:match("%d+")) or 0) > (tonumber(b.id:match("%d+")) or 0)
     end)
     return list
+end
+
+-- What the Diary page lists: entries, and a row for each day of your road, newest first. Items are
+-- { id, at, entry } or { id = "road:<day>", at, road = day }. The road is left out when filtering by IC,
+-- OOC or a person; filter.kind = "road" shows only the road.
+function Diary.List(filter)
+    filter = filter or {}
+    local items = {}
+    if filter.kind ~= "road" then
+        for _, item in ipairs(Diary.All(filter)) do
+            items[#items + 1] = { id = item.id, entry = item.entry, at = item.entry.when or 0 }
+        end
+    end
+    if (filter.kind == nil or filter.kind == "road") and not filter.person and RPF.Road then
+        local words = {}
+        for word in strlower(filter.search or ""):gmatch("%S+") do words[#words + 1] = word end
+        for _, day in ipairs(RPF.Road.Days()) do
+            local ok = true
+            if #words > 0 then
+                local lines = { "your road", Diary.LongDate(day.at) }
+                for _, event in ipairs(day.events) do lines[#lines + 1] = Plain(RPF.Road.Line(event)) end
+                local haystack = strlower(table.concat(lines, " "))
+                for _, word in ipairs(words) do
+                    if not haystack:find(word, 1, true) then ok = false break end
+                end
+            end
+            if ok then items[#items + 1] = { id = "road:" .. day.day, at = day.at, road = day } end
+        end
+    end
+    table.sort(items, function(a, b)
+        if a.at ~= b.at then return a.at > b.at end
+        if (a.road ~= nil) ~= (b.road ~= nil) then return b.road ~= nil end
+        return (tonumber(a.id:match("%d+")) or 0) > (tonumber(b.id:match("%d+")) or 0)
+    end)
+    return items
 end
 
 -- How many entries name someone.
@@ -205,14 +241,19 @@ local function Title(entry)
 end
 
 RenderList = function()
-    local all = Diary.All(filter)
+    local all = Diary.List(filter)
     local pages = math.max(1, math.ceil(#all / ROWS))
     listPage = math.max(1, math.min(pages, listPage))
     for i, row in ipairs(page.rows) do
         local item = all[(listPage - 1) * ROWS + i]
         row.id = item and item.id
         row:SetShown(item ~= nil)
-        if item then
+        if item and item.road then
+            row.date:SetText(Diary.ShortDate(item.at))
+            row.title:SetText(UI.ColorCode("muted") .. "Your road|r")
+            row.sub:SetText(RPF.Road.Summary(item.road.events))
+            UI.Backdrop(row, item.id == selected and "selected" or "panel", item.id == selected and "accent" or "border")
+        elseif item then
             local e = item.entry
             row.date:SetText(Diary.ShortDate(e.when or 0))
             row.title:SetText(Title(e))
@@ -227,12 +268,13 @@ RenderList = function()
     page.next:SetShown(pages > 1)
     page.prev:SetEnabled(listPage > 1)
     page.next:SetEnabled(listPage < pages)
-    local total = #Diary.All()
+    local total = #Diary.List()
     page.empty:SetShown(#all == 0)
     page.empty:SetText(total == 0 and ("Nothing written yet.\n\nClick + New entry to write about your day: what "
-        .. "your character did, who they met, what they thought of it.") or "No entries match.")
+        .. "your character did, who they met, what they thought of it. Your road (quests, places, levels) "
+        .. "fills in here by itself as you play.") or "Nothing matches.")
     page.kind:SetValue(filter.kind or "all")
-    page.person.label:SetText(filter.person and ("About " .. Plain(Shown(filter.person))) or "About anyone")
+    page.person.label:SetText(filter.person and Plain(Shown(filter.person)):match("^(%S+)") or "Anyone")
 end
 
 local function PersonMenu(owner)
@@ -253,6 +295,7 @@ end
 
 local function FilterMenu(owner)
     local items = { { "About anyone", function() filter.person = nil; listPage = 1; RenderList() end, checked = filter.person == nil } }
+    -- (Entries about a person never include the road.)
     local named = Diary.PeopleNamed()
     if #named > 0 then items[#items + 1] = "-" end
     for _, name in ipairs(named) do
@@ -322,7 +365,7 @@ local function BuildEditor(frame)
             { "Delete this entry", function()
                 selected = nil
                 Diary.Delete(id)
-                local first = Diary.All(filter)[1]
+                local first = Diary.List(filter)[1]
                 Select(first and first.id)
             end },
             { "Keep it", nil },
@@ -330,6 +373,36 @@ local function BuildEditor(frame)
     end)
     e.stamp = UI.Text(e, "", 10, "muted")
     e.stamp:SetPoint("BOTTOMLEFT", 0, 6)
+end
+
+local function BuildRoadView(frame)
+    local v = CreateFrame("Frame", nil, frame)
+    v:SetPoint("TOPLEFT", 324, -64)
+    v:SetPoint("BOTTOMRIGHT", -28, 16)
+    page.roadView = v
+    v.date = UI.Text(v, "", 15, "accent")
+    v.date:SetPoint("TOPLEFT", 0, -4)
+    local sub = UI.Text(v, "Your road: what happened, written down for you as it happened.", 10, "muted")
+    sub:SetPoint("TOPLEFT", v.date, "BOTTOMLEFT", 0, -6)
+    v.scroll = CreateFrame("ScrollFrame", nil, v, "UIPanelScrollFrameTemplate")
+    v.scroll:SetPoint("TOPLEFT", 0, -48)
+    v.scroll:SetPoint("BOTTOMRIGHT", -18, 34)
+    UI.SkinScrollBar(v.scroll)
+    v.body = CreateFrame("Frame", nil, v.scroll)
+    v.body:SetSize(400, 10)
+    v.scroll:SetScrollChild(v.body)
+    v.scroll:SetScript("OnSizeChanged", function(_, w) v.body:SetWidth(math.max(100, w)) end)
+    v.lines = {}
+    -- Write about the day: a new entry on that day.
+    v.write = UI.Button(v, "Write about this day", 160, 24, "primary")
+    v.write:SetPoint("BOTTOMRIGHT", 0, 0)
+    v.write:SetScript("OnClick", function()
+        local day = v.day
+        if not day then return end
+        local id = Diary.Write()
+        if id and Diary.DayKey(time()) ~= day.day then Diary.Set(id, "when", day.at) end
+    end)
+    v:Hide()
 end
 
 local function LayoutChips(entry)
@@ -357,9 +430,44 @@ local function LayoutChips(entry)
     e.yourself:SetShown(#people == 0)
 end
 
+local function RenderRoad(key)
+    local v = page.roadView
+    local day = RPF.Road and RPF.Road.Day(key)
+    v:SetShown(day ~= nil)
+    if not day then return end
+    v.day = day
+    v.date:SetText(Diary.LongDate(day.at))
+    local y = 0
+    for i, event in ipairs(day.events) do
+        local line = v.lines[i]
+        if not line then
+            line = { time = UI.Text(v.body, "", 10, "muted"), text = UI.Text(v.body, "", 12, "text") }
+            line.text:SetJustifyH("LEFT")
+            v.lines[i] = line
+        end
+        line.time:SetText(date("%H:%M", event.at or 0))
+        line.time:ClearAllPoints()
+        line.time:SetPoint("TOPLEFT", 0, -y - 1)
+        line.text:SetText(RPF.Road.Line(event))
+        line.text:ClearAllPoints()
+        line.text:SetPoint("TOPLEFT", 44, -y)
+        line.text:SetWidth(math.max(100, (v.scroll:GetWidth() or 400) - 50))
+        line.time:Show()
+        line.text:Show()
+        y = y + math.max(16, line.text:GetStringHeight()) + 8
+    end
+    for i = #day.events + 1, #v.lines do
+        v.lines[i].time:Hide()
+        v.lines[i].text:Hide()
+    end
+    v.body:SetHeight(y + 10)
+end
+
 RenderEditor = function()
     local e, entry = page.editor, Selected()
+    local roadKey = type(selected) == "string" and selected:match("^road:(.+)$")
     e:SetShown(entry ~= nil)
+    if roadKey then RenderRoad(roadKey) else page.roadView:Hide() end
     if not entry then return end
     e.date:SetText(Diary.LongDate(entry.when or time()))
     e.forward:SetEnabled((entry.when or 0) + DAY <= time())
@@ -397,17 +505,31 @@ UI.RegisterPage({
             listPage = 1
             RenderList()
         end)
-        page.kind = UI.Segmented(frame, { { "all", "All" }, { "ic", "IC" }, { "ooc", "OOC" } }, 44, function(value)
+        page.kind = UI.Segmented(frame, { { "all", "All" }, { "ic", "IC" }, { "ooc", "OOC" }, { "road", "Road" } }, 44, function(value)
             filter.kind = value ~= "all" and value or nil
             listPage = 1
             RenderList()
         end)
         page.kind:SetPoint("TOPLEFT", 28, -94)
-        page.person = UI.Button(frame, "About anyone", 132, 26)
-        page.person:SetPoint("TOPLEFT", 28 + 3 * 44 + 12 + 8, -94)
+        page.person = UI.Button(frame, "Anyone", 72, 26)
+        page.person:SetPoint("TOPLEFT", 28 + 4 * 44 + 18 + 6, -94)
         page.person.label:SetWordWrap(false)
-        page.person.label:SetWidth(120)
+        page.person.label:SetWidth(64)
         page.person:SetScript("OnClick", function(self) FilterMenu(self) end)
+        UI.Tooltip(page.person, "Who it's about", "Show only the entries about one person.")
+
+        -- Keep your road (on by default).
+        page.road = UI.Toggle(frame, "Keep my road", nil, function() return RPF.Road and RPF.Road.On() end,
+            function(on) RPF.db.settings.journalRoad = on end)
+        page.road:SetPoint("TOPRIGHT", -28, -26)
+        page.road:SetWidth(130)
+        page.road:HookScript("OnEnter", function(self)
+            GameTooltip:SetOwner(self, "ANCHOR_BOTTOM")
+            GameTooltip:AddLine("Your road: RP Forge writes down quests you take on, finish or lay aside, new "
+                .. "places, dungeons, levels, falls and rare finds, a row for each day in your Diary.", 0.9, 0.9, 0.9, true)
+            GameTooltip:Show()
+        end)
+        page.road:HookScript("OnLeave", function() GameTooltip:Hide() end)
 
         page.rows = {}
         for i = 1, ROWS do
@@ -440,10 +562,12 @@ UI.RegisterPage({
         page.next:SetScript("OnClick", function() listPage = listPage + 1; RenderList() end)
 
         BuildEditor(frame)
+        BuildRoadView(frame)
     end,
     onShow = function()
-        if not Selected() then
-            local first = Diary.All(filter)[1]
+        page.road:Refresh()
+        if not Selected() and not (type(selected) == "string" and selected:match("^road:")) then
+            local first = Diary.List(filter)[1]
             selected = first and first.id
         end
         RenderList()
@@ -471,6 +595,7 @@ function Diary.Write(about)
         UI.OpenWindow("diary")
     end
     if page then page.editor.title.box:SetFocus() end
+    return id
 end
 
 -- Open the Diary showing only the entries about someone.
@@ -481,6 +606,13 @@ function Diary.OpenFor(name)
     selected = first and first.id
     UI.OpenWindow("diary")
 end
+
+RPF.Listen("ROAD_CHANGED", function()
+    if page and page:IsVisible() then
+        RenderList()
+        RenderEditor()
+    end
+end)
 
 RPF.Listen("DIARY_CHANGED", function()
     if page and page:IsVisible() then
