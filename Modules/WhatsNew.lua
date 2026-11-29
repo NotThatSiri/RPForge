@@ -22,6 +22,15 @@ local function Chat() return RPF.GetModule("RPChat") end
 -- Newest first. id: stays the same forever (it remembers that you read it). action(): returns the button's
 -- label and what it does, or nil for no button.
 WhatsNew.NOTES = {
+    { id = "relationship-share", version = "0.4.22", title = "Share a relationship",
+        body = "A relationship has two sides, and now the other player can write theirs. Click \"Send to them\" "
+            .. "on a relationship: if they use RP Forge, they get what you wrote between your names, the type, "
+            .. "whether you're family, and the opinion your character shows. Your real opinions, importance, "
+            .. "honesty and the story stay with you.\n\n"
+            .. "When someone sends you their side, a card asks whether to look at it. On your Relationships page "
+            .. "it waits in a bar: Use it fills in their side, and Ignore leaves everything as it was. They can "
+            .. "send again whenever their side changes.",
+        action = function() return "Open Relationships", function() UI.OpenWindow("relationships") end end },
     { id = "book", version = "0.4.15", title = "Your road as a book",
         body = "Your road can now be read as a book. On the left page, each day is written out in your "
             .. "character's voice: \"I stayed forty minutes at Darkshire. Later, Beggar's Haunt and Raven Hill. "

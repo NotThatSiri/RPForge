@@ -2,6 +2,22 @@
 
 All notable changes to RP Forge are listed here. Versions follow [Semantic Versioning](https://semver.org).
 
+## [0.4.22] - 2026-11-29
+
+Finishes Journal part 3: sharing relationships between RP Forge users.
+
+### Added
+- **Send to them** on a relationship sends your side to the other player, if they use RP Forge: what you
+  wrote between your names (both ways), the type, whether you're family, and the opinion your character
+  shows. Your real opinions, importance, honesty and the story never leave your computer. You're told
+  when it arrives ("Kiri has your side"), or if no answer comes ("they may be offline, or not use RP
+  Forge").
+- When someone sends you their side, a card asks: **Look at it** or **Not now**. It waits on your
+  Relationships page (the list says "New from them"), in a bar with what they sent: **Use it** fills in
+  their words and the opinion they show, and fills in your own words, the type and family only where
+  they're still empty. **Ignore** leaves everything as it was. Nothing changes without you choosing.
+- Shares from people on your ignore list are dropped.
+
 ## [0.4.21] - 2026-11-29
 
 ### Fixed

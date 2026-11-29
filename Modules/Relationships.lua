@@ -13,7 +13,10 @@
 --   honestyMine / honestyTheirs        how honest each is in it (1 Open ... 4 Deceptive)
 --   story       its story so far, in your own words
 --
--- Kept per character in RPF.char.journal.relationships[id]. Nothing is shared.
+-- Kept per character in RPF.char.journal.relationships[id]. Nothing is shared unless you send it: "Send to
+-- them" gives a counterpart who uses RP Forge your side (the words between the names, the type, family,
+-- and the opinion you show; never the real opinions, importance, honesty or the story). They see it and
+-- choose to use it or not: RPF.char.journal.shares[from] holds what came in until then.
 local _, RPF = ...
 local UI = RPF.UI
 local Sharing = RPF.Sharing
@@ -314,6 +317,7 @@ local function Selected() return selected and Rel.Get(selected) end
 
 local function RowSub(rel)
     local parts = {}
+    if rel.counterpart and Rel.ShareFrom(rel.counterpart) then parts[#parts + 1] = UI.ColorCode("accent") .. "New from them|r" end
     local typeLabel, colour = Journal.RelationLabel(Journal.IC_RELATIONS, rel.type)
     if typeLabel then parts[#parts + 1] = UI.ColorCode(colour) .. typeLabel .. "|r" end
     parts[#parts + 1] = UI.ColorCode(OpinionColour(rel.shownMine or 0)) .. Rel.OpinionText(rel.shownMine or 0) .. "|r"
@@ -430,6 +434,12 @@ local function BuildEditor(frame)
         function(on) Rel.Set(selected, "familial", on or nil) end)
     e.familial:SetPoint("TOPLEFT", 200, -69)
     e.familial:SetWidth(100)
+    e.send = UI.Button(e, "Send to them", 110, 24)
+    e.send:SetPoint("TOPRIGHT", 0, -68)
+    e.send:SetScript("OnClick", function() Rel.Send(selected) end)
+    UI.Tooltip(e.send, "Send your side to them", "If they use RP Forge, they get what you wrote between the names, the "
+        .. "type, whether you're family, and the opinion your character shows. They choose whether to use it. Your "
+        .. "real opinions, importance, honesty and the story stay with you.")
 
     -- Roles, both ways: "Kiri [is the mentor of] Bram". The words between the names are yours to write.
     Label("WHAT EACH IS TO THE OTHER (WRITE YOUR OWN, OR PICK ONE)", -104)
@@ -527,6 +537,27 @@ local function BuildEditor(frame)
     e.story = UI.TextArea(e, "ITS STORY SO FAR", 80, 4000, function(text) Rel.Set(selected, "story", text, true) end)
     e.story:SetPoint("BOTTOMRIGHT", 0, 0)
 
+    -- Their side, when they sent it: what it says, Use it, Ignore.
+    e.incoming = UI.Panel(e, "panelAlt", "accent")
+    e.incoming:SetHeight(52)
+    e.incoming:SetPoint("BOTTOMLEFT", 0, 0)
+    e.incoming:SetPoint("BOTTOMRIGHT", 0, 0)
+    e.incoming.text = UI.Text(e.incoming, "", 11, "text")
+    e.incoming.text:SetPoint("TOPLEFT", 10, -8)
+    e.incoming.text:SetPoint("RIGHT", -190, 0)
+    e.incoming.text:SetWordWrap(true)
+    e.incoming.text:SetSpacing(2)
+    e.incoming.use = UI.Button(e.incoming, "Use it", 80, 24, "primary")
+    e.incoming.use:SetPoint("RIGHT", -96, 0)
+    e.incoming.use:SetScript("OnClick", function() Rel.Accept(selected) end)
+    e.incoming.ignore = UI.Button(e.incoming, "Ignore", 80, 24)
+    e.incoming.ignore:SetPoint("RIGHT", -8, 0)
+    e.incoming.ignore:SetScript("OnClick", function()
+        local rel = Selected()
+        if rel and rel.counterpart then Rel.Decline(rel.counterpart) end
+    end)
+    e.incoming:Hide()
+
     -- The names in the role and opinion lines.
     function e.RefreshNames()
         local rel = Selected()
@@ -582,9 +613,22 @@ RenderEditor = function()
     e.honMine:SetValue(rel.honestyMine)
     e.honTheirs:SetValue(rel.honestyTheirs)
     -- The story fills what's left below.
+    -- Their side, if it came in.
+    local share = rel.counterpart and Rel.ShareFrom(rel.counterpart)
+    e.incoming:SetShown(share ~= nil)
+    if share then
+        local them = First(Rel.Shown(rel.counterpart))
+        local parts = {}
+        if share.mine then parts[#parts + 1] = them .. " " .. share.mine .. " " .. First(Rel.MyName()) end
+        if share.theirs then parts[#parts + 1] = First(Rel.MyName()) .. " " .. share.theirs .. " " .. them end
+        parts[#parts + 1] = "shows " .. Rel.OpinionText(share.shown or 0)
+        e.incoming.text:SetText(UI.ColorCode("accent") .. them .. " sent their side|r (" .. Journal.Ago(share.at) .. "): "
+            .. table.concat(parts, ", ") .. ".")
+    end
+    e.send:SetEnabled(rel.counterpart ~= nil)
     e.story:ClearAllPoints()
     e.story:SetPoint("TOPLEFT", 0, rel.advanced and -476 or -292)
-    e.story:SetPoint("BOTTOMRIGHT", 0, 0)
+    e.story:SetPoint("BOTTOMRIGHT", 0, share and 58 or 0)
     if not e.story.edit:HasFocus() then e.story:SetValue(rel.story) end
     e.RefreshNames()
 end
@@ -654,3 +698,158 @@ RPF.Listen("RELATIONSHIPS_CHANGED", function()
         RenderEditor()
     end
 end)
+
+-- Sharing ---------------------------------------------------------------------------------------------------------
+-- "RS" carries a side: format, type, family, shown opinion, what the sender is to you, what they think you
+-- are to them; "RA" says it arrived. Only to the one person, as a whisper.
+
+local SEP = "\031"
+local ANSWER_WAIT = 12
+local waiting = {}   -- bare name -> GetTime() it was sent
+local lastFrom = {}  -- bare name -> GetTime(), to drop the same share arriving again at once
+
+local function Bare(name) return strlower((tostring(name or ""):gsub("%-.*$", ""))) end
+local function Clean(text) return (tostring(text or ""):gsub("[%c]", " "):sub(1, 80)) end
+
+local function Shares()
+    if not RPF.char then return {} end
+    RPF.char.journal = RPF.char.journal or {}
+    RPF.char.journal.shares = RPF.char.journal.shares or {}
+    return RPF.char.journal.shares
+end
+
+-- The side that came in from someone (by any spelling of their name), or nil.
+function Rel.ShareFrom(name)
+    local shares = Shares()
+    if shares[name] then return shares[name], name end
+    local bare = Bare(name)
+    for from, share in pairs(shares) do
+        if Bare(from) == bare then return share, from end
+    end
+    return nil
+end
+
+-- Send your side of a relationship to the counterpart.
+function Rel.Send(id)
+    local rel = Rel.Get(id)
+    if not rel or not rel.counterpart then return false end
+    local payload = table.concat({ "1", rel.type or "", rel.familial and "1" or "", tostring(rel.shownMine or 0),
+        Clean(rel.mine), Clean(rel.theirs) }, SEP)
+    if not RPF.Comm.Send("RS", payload, "WHISPER", rel.counterpart) then
+        RPF.Print("couldn't send it (is the RP Forge network turned off in Settings?).")
+        return false
+    end
+    local bare = Bare(rel.counterpart)
+    local sent = GetTime()
+    waiting[bare] = sent
+    rel.sentAt = time()
+    local shown = Rel.Shown(rel.counterpart)
+    RPF.Print("sending your side to " .. shown .. "...")
+    C_Timer.After(ANSWER_WAIT, function()
+        if waiting[bare] == sent then
+            waiting[bare] = nil
+            RPF.Print(shown .. " didn't answer: they may be offline, or not use RP Forge.")
+        end
+    end)
+    return true
+end
+
+local function Ignored(name)
+    if not (C_FriendList and C_FriendList.IsIgnored) then return false end
+    local ok, yes = pcall(C_FriendList.IsIgnored, (tostring(name):gsub("%-.*$", "")))
+    return ok and yes == true
+end
+
+RPF.Comm.On("RS", function(payload, sender)
+    if Ignored(sender) then return end
+    local bare = Bare(sender)
+    if lastFrom[bare] and GetTime() - lastFrom[bare] < 3 then return end
+    lastFrom[bare] = GetTime()
+    local format, kind, family, shown, mine, theirs = strsplit(SEP, payload or "")
+    if format ~= "1" then return end
+    local from = Journal.FullName(sender) or sender
+    local valid = Journal.RelationLabel(Journal.IC_RELATIONS, kind) and kind or nil
+    shown = math.max(-5, math.min(5, math.floor(tonumber(shown) or 0)))
+    Shares()[from] = { at = time(), type = valid, familial = family == "1" or nil, shown = shown,
+        mine = mine ~= "" and Clean(mine) or nil, theirs = theirs ~= "" and Clean(theirs) or nil }
+    RPF.Comm.Send("RA", "1", "WHISPER", sender)
+    RPF.Send("RELATIONSHIPS_CHANGED")
+    Rel.Announce(from)
+end)
+
+RPF.Comm.On("RA", function(_, sender)
+    local bare = Bare(sender)
+    if not waiting[bare] then return end
+    waiting[bare] = nil
+    RPF.Print(Rel.Shown(Journal.FullName(sender) or sender) .. " has your side. It's up to them to use it.")
+end)
+
+-- Use the side that came in from the counterpart of relationship id: their words and the opinion they show
+-- become theirs here; their suggestion for you, the type and family fill in only what's still empty.
+function Rel.Accept(id)
+    local rel = Rel.Get(id)
+    if not rel or not rel.counterpart then return end
+    local share, from = Rel.ShareFrom(rel.counterpart)
+    if not share then return end
+    if share.mine then rel.theirs = share.mine end
+    if share.theirs and not rel.mine then rel.mine = share.theirs end
+    rel.shownTheirs = share.shown or 0
+    if share.type and not rel.type then Rel.Set(id, "type", share.type, true) end
+    if share.familial and not rel.familial then rel.familial = true end
+    rel.theirsFrom = share.at
+    rel.updated = time()
+    Shares()[from] = nil
+    RPF.Send("RELATIONSHIPS_CHANGED", id)
+end
+
+-- Leave a side that came in.
+function Rel.Decline(name)
+    local _, from = Rel.ShareFrom(name)
+    if from then Shares()[from] = nil end
+    RPF.Send("RELATIONSHIPS_CHANGED")
+end
+
+-- Open the relationship with someone who sent their side (making one if there's none yet).
+function Rel.OpenShare(from)
+    local id = Rel.For(from)
+    if not id then
+        -- Their name as it came, or as your Journal knows them.
+        for _, item in ipairs(Journal.People()) do
+            if Bare(item.name) == Bare(from) then from = item.name break end
+        end
+        id = Rel.For(from) or Rel.New(from)
+    end
+    selected = id
+    UI.OpenWindow("relationships")
+end
+
+-- A small card when a side comes in: Look at it, or Not now (it waits on the Relationships page).
+local card
+function Rel.Announce(from)
+    if not card then
+        card = CreateFrame("Frame", "RPForgeRelationshipShare", UIParent, UI.BACKDROP_TEMPLATE)
+        card:SetSize(340, 86)
+        card:SetPoint("TOP", 0, -210)
+        card:SetFrameStrata("HIGH")
+        UI.Backdrop(card, "window", "accent")
+        card.title = UI.Text(card, "", 13, "accent")
+        card.title:SetPoint("TOPLEFT", 12, -10)
+        card.title:SetPoint("RIGHT", -12, 0)
+        card.title:SetWordWrap(false)
+        card.line = UI.Text(card, "shared their side of a relationship with you.", 11, "text")
+        card.line:SetPoint("TOPLEFT", card.title, "BOTTOMLEFT", 0, -4)
+        card.look = UI.Button(card, "Look at it", 100, 24, "primary")
+        card.look:SetPoint("BOTTOMRIGHT", -100, 10)
+        card.look:SetScript("OnClick", function(self)
+            card:Hide()
+            Rel.OpenShare(card.from)
+        end)
+        card.later = UI.Button(card, "Not now", 80, 24)
+        card.later:SetPoint("BOTTOMRIGHT", -12, 10)
+        card.later:SetScript("OnClick", function() card:Hide() end)
+    end
+    card.from = from
+    card.title:SetText(Rel.Shown(from))
+    card:Show()
+end
+
