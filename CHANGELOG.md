@@ -2,6 +2,11 @@
 
 All notable changes to RP Forge are listed here. Versions follow [Semantic Versioning](https://semver.org).
 
+## [0.5.2] - 2026-11-29
+
+### Added
+- **Clear** for the dice log, next to its title (after one more click to be sure), or /rpf dice clear.
+
 ## [0.5.1] - 2026-11-29
 
 ### Fixed

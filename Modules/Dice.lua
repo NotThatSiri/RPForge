@@ -328,6 +328,7 @@ local function RenderLog()
         end
     end
     window.noLog:SetShown(#log == 0)
+    window.clearLog:SetShown(#log > 0)
 end
 
 local function Build()
@@ -417,6 +418,12 @@ local function Build()
     y = y - 62
     local logTitle = UI.Text(w, "LOG", 10, "muted")
     logTitle:SetPoint("TOPLEFT", 16, y)
+    -- Clear asks once more in a small menu, so it can't happen by accident.
+    w.clearLog = UI.Button(w, "Clear", 60, 20)
+    w.clearLog:SetPoint("TOPRIGHT", -16, y + 4)
+    w.clearLog:SetScript("OnClick", function(self)
+        UI.ShowMenu(self, { { "Clear the dice log", function() Dice.ClearLog() end }, { "Keep it", nil } })
+    end)
     w.logRows = {}
     for i = 1, LOG_ROWS do
         local row = CreateFrame("Frame", nil, w)
@@ -435,6 +442,12 @@ local function Build()
     w.noLog = UI.Text(w, "No rolls yet.", 11, "muted")
     w.noLog:SetPoint("TOPLEFT", 16, y - 20)
     w:Hide()
+end
+
+-- Empty the log of your rolls.
+function Dice.ClearLog()
+    if RPF.char then RPF.char.diceLog = {} end
+    RenderLog()
 end
 
 -- Roll what's in the window.
@@ -460,7 +473,14 @@ end
 RPF.Listen("DICE_ROLLED", RenderLog)
 
 -- /rpf dice opens the roller; /rpf roll 2d20+3 Perception rolls straight away.
-RPF.AddCommand("dice", "Open the dice roller", function() Dice.Toggle() end)
+RPF.AddCommand("dice", "Open the dice roller (/rpf dice clear empties its log)", function(rest)
+    if strtrim(tostring(rest or "")) == "clear" then
+        Dice.ClearLog()
+        RPF.Print("dice log cleared.")
+        return
+    end
+    Dice.Toggle()
+end)
 RPF.AddCommand("roll", "Roll dice: /rpf roll 2d20+3 Perception (the reason is optional)", function(rest)
     local expr, reason = tostring(rest or ""):match("^%s*(%S+)%s*(.-)%s*$")
     local ok, problem = Dice.Roll(expr or "", reason)
