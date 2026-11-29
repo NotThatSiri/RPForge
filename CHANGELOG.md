@@ -2,6 +2,29 @@
 
 All notable changes to RP Forge are listed here. Versions follow [Semantic Versioning](https://semver.org).
 
+## [0.5.5] - 2026-11-29
+
+### Changed
+- Your own health now shows on your own tooltip and your Profile page, as others see it (while Share is
+  on), so you can check what they see.
+
+## [0.5.4] - 2026-11-29
+
+Character part 3: health.
+
+### Added
+- **Health** on your sheet: a bar with your current and max health, -5 / -1 / +1 / +5, an amount to
+  **Take** or **Heal**, your **max**, and **Full** for after a rest. It says how you're doing: Unhurt,
+  Hurt, Wounded (half or less), Badly wounded (a quarter or less) or Down.
+- **Shared** with RP Forge users in your group or nearby, a moment after it changes. They see it on your
+  **tooltip** and your **profile** ("Health: 12 / 20, Hurt"), and you see theirs. Pointing at an RP Forge
+  user whose health you don't have yet asks them for it. Untick **Share** on the sheet to keep it to
+  yourself.
+- /rpf hp -3 (take), /rpf hp +4 (heal), /rpf hp 12, /rpf hp max 20.
+
+### Changed
+- The sheet's ability boxes are a little shorter, to make room for health.
+
 ## [0.5.3] - 2026-11-29
 
 Character part 2: the character sheet.
