@@ -2,6 +2,15 @@
 
 All notable changes to RP Forge are listed here. Versions follow [Semantic Versioning](https://semver.org).
 
+## [0.5.7] - 2026-11-29
+
+### Fixed
+- "No player named ... is currently playing." kept appearing after someone near you logged out: RP Forge
+  still sent them its hidden whispers (typing, dice, health). Now, when the game says someone isn't
+  online, RP Forge stops whispering them for ten minutes (or until they're heard from again), and the
+  game's line is hidden when it was RP Forge's whisper. Lines about whispers you wrote yourself still
+  show.
+
 ## [0.5.6] - 2026-11-29
 
 Character part 4: effects. With it, the Character milestone's parts are all in.
