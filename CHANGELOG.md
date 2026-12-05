@@ -21,6 +21,12 @@ Items & Packs part 1: items and your bag.
 - **Roleplay only**: RP Forge items are made up for your stories. They are not game items, have no gold
   value, and are never traded for gold; RP Forge never touches your real items, the trade window, mail,
   the auction house or your money. Every item's tooltip, the bag and the Items page say so.
+- **/rpf mentions** says which names the RP chat pings you for, and why it last did (which word, in
+  which message), to help track down a ping that shouldn't have happened.
+
+### Changed
+- In the RP chat, a roleplay name without a colour of its own now shows in the person's **class colour**
+  instead of white. Names with their own colour keep it.
 
 ## [0.6.10] - 2026-12-05
 

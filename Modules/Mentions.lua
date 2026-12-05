@@ -233,6 +233,22 @@ function Mentions.MentionsMe(text)
     return mentioned or Mentions.HasPhrase(text, mine)
 end
 
+-- Which of your names a text matched: "the word Ashe", "the phrase old tom", or nil.
+function Mentions.Why(text)
+    if not text or text == "" then return nil end
+    local mine = Mentions.MyNames()
+    for word in StripCodes(text):gmatch(WORD) do
+        if mine[word:lower()] then return "the word " .. word end
+    end
+    local plain = " " .. StripCodes(text):lower():gsub("[^%w\128-\255]+", " ") .. " "
+    for word in pairs(mine) do
+        if word:find(" ", 1, true) and plain:find(" " .. word:gsub("[^%w\128-\255]+", " ") .. " ", 1, true) then
+            return "the phrase " .. word
+        end
+    end
+    return nil
+end
+
 -- Names that are phrases ("Old Tom") can be in your own list too.
 local function MineHasPhrase(mine)
     for word in pairs(mine) do if word:find(" ", 1, true) then return true end end
