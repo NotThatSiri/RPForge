@@ -2,6 +2,14 @@
 
 All notable changes to RP Forge are listed here. Versions follow [Semantic Versioning](https://semver.org).
 
+## [0.6.6] - 2026-12-05
+
+### Changed
+- Picking a spot on the map (a new place, moving a place, placing an event of your own) is no longer
+  stuck on the map you're in: the map button lists where you are, the zones of your places (or your
+  road), and **every zone** by continent (Kalimdor, Eastern Kingdoms), each continent's zones in
+  alphabetical halves so the list fits.
+
 ## [0.6.5] - 2026-12-05
 
 ### Added

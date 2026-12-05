@@ -39,6 +39,25 @@ end
 
 local function Changed() RPF.Send("PLACES_CHANGED") end
 
+-- Maps to choose from when placing: where you are, the zones of your places, then every zone by continent.
+function Places.MapChoices()
+    local RoadMap, list, seen = RPF.RoadMap, {}, {}
+    local function Add(map, label)
+        if not map or seen[map] then return end
+        seen[map] = true
+        list[#list + 1] = { map = map, label = label or RoadMap.Name(map) or ("Map " .. map) }
+    end
+    local here = RPF.Road and RPF.Road.Position()
+    if here then Add(here, (RoadMap.Name(here) or "Here") .. " (where you are)") end
+    for _, p in ipairs(Places.All()) do Add(RPF.Road.ZoneOf(p.map)) end
+    local zones = RoadMap.ZoneChoices()
+    if #zones > 0 then
+        list[#list + 1] = { heading = true, label = "Every zone" }
+        for _, z in ipairs(zones) do list[#list + 1] = z end
+    end
+    return list
+end
+
 -- A new place at map, x, y (where you are when left out). Returns it, or nil when there's no position.
 function Places.Add(fields)
     fields = fields or {}
@@ -244,7 +263,7 @@ local function BuildEditor(frame)
         if not place then return end
         local id = place.id
         RPF.RoadMap.OpenLarge(place.map, {}, { { kind = "stay", name = place.name, map = place.map, x = place.x, y = place.y } },
-            nil, "Where is " .. place.name .. "?", { onPick = function(m, x, y)
+            nil, "Where is " .. place.name .. "?", { maps = Places.MapChoices(), onPick = function(m, x, y)
                 local p = Places.Get(id)
                 if p then p.map, p.x, p.y = m, x, y; Changed() end
             end })
@@ -319,7 +338,7 @@ UI.RegisterPage({
                 RPF.Print("there's no map here to pick a spot on.")
                 return
             end
-            RPF.RoadMap.OpenLarge(map, {}, {}, nil, "Where is your new place?", { onPick = function(m, x, y)
+            RPF.RoadMap.OpenLarge(map, {}, {}, nil, "Where is your new place?", { maps = Places.MapChoices(), onPick = function(m, x, y)
                 local place = Places.Add({ name = "A new place", map = m, x = x, y = y })
                 if place then
                     selected = place.id

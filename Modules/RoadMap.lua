@@ -101,6 +101,66 @@ function RoadMap.Areas(mapID)
     return RoadMap.Explored(mapID)
 end
 
+-- Every zone of the world, by continent, for map lists: { { label = "Eastern Kingdoms (A-M)", more = fn } }.
+-- The zones come from the game's own map tree; each continent's are split in halves so a list fits.
+local ZONE, CONTINENT = 3, 2
+local function Children(map, kind, all)
+    if not (C_Map and C_Map.GetMapChildrenInfo) then return {} end
+    local ok, list = pcall(C_Map.GetMapChildrenInfo, map, kind, all)
+    return ok and type(list) == "table" and list or {}
+end
+
+function RoadMap.Continents()
+    local found = Children(947, CONTINENT, false)
+    if #found == 0 then found = Children(946, CONTINENT, true) end
+    local list = {}
+    for _, c in ipairs(found) do
+        if c.mapID and c.name then list[#list + 1] = { map = c.mapID, name = c.name } end
+    end
+    if #list == 0 then
+        -- Kalimdor and the Eastern Kingdoms, if the game didn't say.
+        for _, id in ipairs({ 1414, 1415 }) do
+            local name = RoadMap.Name(id)
+            if name then list[#list + 1] = { map = id, name = name } end
+        end
+    end
+    table.sort(list, function(a, b) return a.name < b.name end)
+    return list
+end
+
+function RoadMap.ZonesOf(continent)
+    local seen, list = {}, {}
+    for _, z in ipairs(Children(continent, ZONE, false)) do
+        if z.mapID and z.name and not seen[z.mapID] then
+            seen[z.mapID] = true
+            list[#list + 1] = { map = z.mapID, label = z.name }
+        end
+    end
+    table.sort(list, function(a, b) return a.label < b.label end)
+    return list
+end
+
+local HALF = 24
+function RoadMap.ZoneChoices()
+    local list = {}
+    for _, c in ipairs(RoadMap.Continents()) do
+        local zones = RoadMap.ZonesOf(c.map)
+        if #zones > 0 then
+            if #zones <= HALF then
+                list[#list + 1] = { label = c.name, more = function() return zones end }
+            else
+                local half = math.ceil(#zones / 2)
+                local first, second = {}, {}
+                for i, z in ipairs(zones) do if i <= half then first[#first + 1] = z else second[#second + 1] = z end end
+                local function Letter(z) return z.label:sub(1, 1):upper() end
+                list[#list + 1] = { label = c.name .. " (" .. Letter(first[1]) .. "-" .. Letter(first[#first]) .. ")", more = function() return first end }
+                list[#list + 1] = { label = c.name .. " (" .. Letter(second[1]) .. "-" .. Letter(second[#second]) .. ")", more = function() return second end }
+            end
+        end
+    end
+    return list
+end
+
 -- The maps a day touched, most used first: { { map, count } }.
 -- A map counts when something happened on it, or you walked there a while (a minute of path): a flight
 -- crossing a corner of a zone (path noted before 0.4.30) doesn't make it a map of the day.
@@ -433,12 +493,16 @@ function RoadMap.OpenLarge(mapID, trail, events, view, title, opts)
         large.mapButton = UI.MakeDropdown(UI.Button(large, "", 200, 24))
         large.mapButton:SetPoint("RIGHT", large.close, "LEFT", -8, 0)
         large.mapButton.label:SetWordWrap(false)
-        large.mapButton:SetScript("OnClick", function(self)
+        -- A list of maps: { map, label }, { heading = true, label }, or { label, more = function() return list end }
+        -- for a second list (a continent's zones).
+        local function ShowMaps(owner, list)
             local items = {}
-            for _, m in ipairs(large.maps or {}) do
+            for _, m in ipairs(list) do
                 local map = m.map
                 if m.heading then
                     items[#items + 1] = { m.label, nil, disabled = true }
+                elseif m.more then
+                    items[#items + 1] = { m.label .. "  >", function() ShowMaps(owner, m.more()) end }
                 else
                     items[#items + 1] = { m.label, function()
                         local a = large.snap.args
@@ -448,8 +512,9 @@ function RoadMap.OpenLarge(mapID, trail, events, view, title, opts)
                     end, checked = map == large.shownMap }
                 end
             end
-            UI.ShowMenu(self, items)
-        end)
+            UI.ShowMenu(owner, items)
+        end
+        large.mapButton:SetScript("OnClick", function(self) ShowMaps(self, large.maps or {}) end)
         large.close:SetScript("OnClick", function() large:Hide() end)
         large.snap = RoadMap.New(large)
         large.snap:SetPoint("TOP", 0, -40)
@@ -497,7 +562,7 @@ function RoadMap.OpenLarge(mapID, trail, events, view, title, opts)
     opts = opts or {}
     large.maps, large.shownMap = opts.maps, mapID
     local choices = 0
-    for _, m in ipairs(opts.maps or {}) do if not m.heading then choices = choices + 1 end end
+    for _, m in ipairs(opts.maps or {}) do if not m.heading then choices = choices + (m.more and 2 or 1) end end
     large.mapButton:SetShown(choices > 1)
     large.mapButton.label:SetText(RoadMap.Name(mapID) or ("Map " .. tostring(mapID)))
     large.onPick = opts.onPick
