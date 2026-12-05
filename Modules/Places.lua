@@ -276,7 +276,7 @@ local function BuildEditor(frame)
     e.snap.showPlaces = false -- the place is already the dot
     e.snap:SetPoint("TOPLEFT", 0, -178)
 
-    -- The rules that happen here (World > Rules).
+    -- The rules that happen here (Forge > Rules).
     e.rulesLabel = UI.Text(e, "RULES HERE", 10, "muted")
     e.rulesLabel:SetPoint("BOTTOMLEFT", 0, 62)
     e.rules = {}

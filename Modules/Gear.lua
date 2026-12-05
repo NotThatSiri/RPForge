@@ -148,7 +148,7 @@ function Gear.Equip(bagSlot, position)
     end
     -- Room in the bag for what comes off (the slot this item leaves counts when it was the last one).
     local free = (stack.n == 1) and 1 or 0
-    for s = 1, Items.BAG_SIZE do if not slots[s] then free = free + 1 end end
+    for s = 1, Items.Capacity() do if not slots[s] then free = free + 1 end end
     if #off > free then return false, "There's no room in your bag for what you'd take off." end
     -- Take it out of the bag, then put on, then put what came off in the bag.
     stack.n = stack.n - 1

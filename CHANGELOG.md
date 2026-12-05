@@ -2,6 +2,27 @@
 
 All notable changes to RP Forge are listed here. Versions follow [Semantic Versioning](https://semver.org).
 
+## [0.7.4] - 2026-12-05
+
+Items & Coins part 3: bags and containers.
+
+### Added
+- **Bags**: an item can be a bag (Forge > Items, the new **Container** tab, up to 20 slots). Your bag
+  window has four **bag slots** at the top: right-click a bag in your bag (or pick it up and click a bag
+  slot) and its slots are added to your bag. Click it in its bag slot to take it out again, once it's
+  empty. Tooltips say "8 Slot Bag", like the game's.
+- **Containers you open**: a lockbox, a letter case, a quiver (up to 16 slots). It stays one item in your
+  bag and holds its own things: right-click it to open it, click to take something out, pick something up
+  in your bag and click the container to put it in. It can hold **only one group** of kinds (only writing,
+  only goods...) and it can be **locked** with a key item: it only opens while you carry the key (one
+  inside it doesn't count). No containers inside containers; containers don't stack and aren't worn.
+- Things inside containers count as carried for rules ("if I have the item"); rules only take items
+  that aren't inside a container.
+
+### Changed
+- **Effects** has a side menu entry under **Forge** (it opens the effects window), and **Rules** moved
+  from World to Forge.
+
 ## [0.7.3] - 2026-12-05
 
 ### Changed

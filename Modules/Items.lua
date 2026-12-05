@@ -15,7 +15,12 @@ RPF.Items = Items
 local BAG_SIZE = 32
 local COLS = 8
 local SLOT, SLOT_GAP = 36, 4
-Items.BAG_SIZE = BAG_SIZE
+Items.BAG_SIZE = BAG_SIZE -- without bags (Containers.lua adds their slots)
+
+-- How many slots your bag has: 32, and the slots of the bags you've put in (Containers.lua).
+function Items.Capacity()
+    return BAG_SIZE + (RPF.Containers and RPF.Containers.ExtraSlots() or 0)
+end
 Items.DEFAULT_ICON = "Interface\\Icons\\INV_Misc_Bag_10"
 Items.RP_ONLY = "RP Forge Item" -- under the name in tooltips, where the game says "Soulbound"
 
@@ -132,10 +137,12 @@ function Items.Remove(id)
     local all = Items.All()
     for i, item in ipairs(all) do
         if item.id == id then
+            -- A bag of it leaves its bag slot first (its size is still known), then it's gone everywhere.
+            if RPF.Containers then RPF.Containers.Forget(id) end
             table.remove(all, i)
             local slots = Items.Slots()
             if slots then
-                for s = 1, BAG_SIZE do if slots[s] and slots[s].id == id then slots[s] = nil end end
+                for s = 1, Items.Capacity() do if slots[s] and slots[s].id == id then slots[s] = nil end end
             end
             if RPF.Gear then
                 local worn = RPF.Gear.Worn()
@@ -166,7 +173,7 @@ end
 
 -- The tooltip, like the game's: name in its quality colour, "RP Forge Item" where the game says "Soulbound",
 -- where it's worn and its type, damage, armor and stats, green Equip and Use lines, then its words.
-function Items.ShowTooltip(owner, item, count)
+function Items.ShowTooltip(owner, item, count, stack)
     if not item then return end
     GameTooltip:SetOwner(owner, "ANCHOR_RIGHT")
     local c = Items.QualityColour(item.quality)
@@ -181,6 +188,9 @@ function Items.ShowTooltip(owner, item, count)
         end
     else
         GameTooltip:AddLine(Items.KindText(item), 1, 1, 1)
+    end
+    for _, line in ipairs(RPF.Containers and RPF.Containers.TooltipLines(item, stack) or {}) do
+        if line[2] == "bad" then GameTooltip:AddLine(line[1], 1, 0.3, 0.3) else GameTooltip:AddLine(line[1], 1, 1, 1) end
     end
     local use = Items.UseText(item)
     if use then GameTooltip:AddLine("Use: " .. use, 0.12, 1, 0, true) end
@@ -199,9 +209,16 @@ function Items.Slots()
     return RPF.char.bag.slots
 end
 
+-- How many you carry: in your bag, and inside the containers in it.
 function Items.Count(id)
     local slots, n = Items.Slots() or {}, 0
-    for s = 1, BAG_SIZE do if slots[s] and slots[s].id == id then n = n + slots[s].n end end
+    for s = 1, Items.Capacity() do
+        local slot = slots[s]
+        if slot then
+            if slot.id == id then n = n + slot.n end
+            for _, inside in pairs(slot.contents or {}) do if inside.id == id then n = n + inside.n end end
+        end
+    end
     return n
 end
 
@@ -210,7 +227,8 @@ function Items.Add(id, n)
     local item, slots = Items.Get(id), Items.Slots()
     if not item or not slots then return 0 end
     local left = math.max(0, math.floor(n or 1))
-    for s = 1, BAG_SIZE do
+    local capacity = Items.Capacity()
+    for s = 1, capacity do
         if left == 0 then break end
         local slot = slots[s]
         if slot and slot.id == id and slot.n < item.stack then
@@ -218,7 +236,7 @@ function Items.Add(id, n)
             slot.n, left = slot.n + put, left - put
         end
     end
-    for s = 1, BAG_SIZE do
+    for s = 1, capacity do
         if left == 0 then break end
         if not slots[s] then
             local put = math.min(left, item.stack)
@@ -230,15 +248,22 @@ function Items.Add(id, n)
     return added
 end
 
--- Take n of an item out of your bag (from the last stacks first). False, and nothing taken, without enough.
+-- Take n of an item out of your bag (from the last stacks first; not from inside containers, and not a
+-- container with things in it). False, and nothing taken, without enough.
 function Items.Take(id, n)
     n = math.max(1, math.floor(n or 1))
-    if Items.Count(id) < n then return false end
     local slots = Items.Slots()
-    for s = BAG_SIZE, 1, -1 do
+    if not slots then return false end
+    local capacity, have = Items.Capacity(), 0
+    for s = 1, capacity do
+        local slot = slots[s]
+        if slot and slot.id == id and not next(slot.contents or {}) then have = have + slot.n end
+    end
+    if have < n then return false end
+    for s = capacity, 1, -1 do
         local slot = slots[s]
         if n == 0 then break end
-        if slot and slot.id == id then
+        if slot and slot.id == id and not next(slot.contents or {}) then
             local take = math.min(n, slot.n)
             slot.n, n = slot.n - take, n - take
             if slot.n == 0 then slots[s] = nil end
@@ -274,7 +299,7 @@ function Items.Split(s, n)
     local slot = slots and slots[s]
     if not slot or slot.n < 2 then return false end
     n = math.max(1, math.min(slot.n - 1, math.floor(n or 1)))
-    for t = 1, BAG_SIZE do
+    for t = 1, Items.Capacity() do
         if not slots[t] then
             slots[t] = { id = slot.id, n = n }
             slot.n = slot.n - n
@@ -315,7 +340,7 @@ end
 RPF.Listen("DATA_READY", function()
     local slots = Items.Slots()
     if not slots then return end
-    for s = 1, BAG_SIZE do
+    for s = 1, Items.Capacity() do
         if slots[s] and not Items.Get(slots[s].id) then slots[s] = nil end
     end
 end)
@@ -344,6 +369,9 @@ local function SlotMenu(button)
         items[#items + 1] = { "Wear it", function() local ok, p = RPF.Gear.Equip(s); if not ok then RPF.Print(p) end end }
     end
     if Items.UseText(item) then items[#items + 1] = { "Use", function() Items.Use(s) end } end
+    if RPF.Containers and item.container then
+        for _, entry in ipairs(RPF.Containers.MenuItems(s)) do items[#items + 1] = entry end
+    end
     if slot.n > 1 then
         items[#items + 1] = { "Split the stack in half", function() Items.Split(s, math.floor(slot.n / 2)) end }
         items[#items + 1] = { "Take one off the stack", function() Items.Split(s, 1) end }
@@ -351,17 +379,68 @@ local function SlotMenu(button)
     items[#items + 1] = { "Change this item", function() Items.OpenMaker(item.id) end }
     items[#items + 1] = "-"
     items[#items + 1] = { slot.n > 1 and ("Throw away all " .. slot.n) or "Throw it away", function()
-        UI.ShowMenu(button, { { "Throw away " .. item.name .. (slot.n > 1 and (" x" .. slot.n) or ""), function() Items.Destroy(s) end },
+        local inside = slot.contents and next(slot.contents) and " and everything in it" or ""
+        UI.ShowMenu(button, { { "Throw away " .. item.name .. (slot.n > 1 and (" x" .. slot.n) or "") .. inside, function() Items.Destroy(s) end },
             { "Keep it", nil } })
     end }
     UI.ShowMenu(button, items)
 end
 
+-- Slot button s of the bag window (made when the bag first has that many slots).
+local GRID_TOP = -90 -- under the title and the row of bag slots
+local function SlotButton(s)
+    if bag.slots[s] then return bag.slots[s] end
+    local b = CreateFrame("Button", nil, bag, UI.BACKDROP_TEMPLATE)
+    b:SetSize(SLOT, SLOT)
+    local col, row = (s - 1) % COLS, math.floor((s - 1) / COLS)
+    b:SetPoint("TOPLEFT", 16 + col * (SLOT + SLOT_GAP), GRID_TOP - row * (SLOT + SLOT_GAP))
+    b.index = s
+    b.icon = b:CreateTexture(nil, "ARTWORK")
+    b.icon:SetPoint("TOPLEFT", 2, -2)
+    b.icon:SetPoint("BOTTOMRIGHT", -2, 2)
+    b.icon:SetTexCoord(0.07, 0.93, 0.07, 0.93)
+    b.count = UI.Text(b, "", 11, "text", "RIGHT")
+    b.count:SetPoint("BOTTOMRIGHT", -3, 3)
+    b:RegisterForClicks("LeftButtonUp", "RightButtonUp")
+    b:SetScript("OnClick", function(self, button)
+        local slot = Items.Slots()[self.index]
+        if button == "RightButton" then
+            held = nil
+            local item = slot and Items.Get(slot.id)
+            if item and item.container and RPF.Containers and not IsShiftKeyDown() then
+                RPF.Containers.RightClick(self.index)
+            elseif item and item.slot and RPF.Gear and not IsShiftKeyDown() then
+                local ok, problem = RPF.Gear.Equip(self.index)
+                if not ok then RPF.Print(problem) end
+            elseif item and Items.UseText(item) and not IsShiftKeyDown() then
+                Items.Use(self.index)
+            else
+                SlotMenu(self)
+            end
+        elseif IsShiftKeyDown() and slot then
+            held = nil
+            SlotMenu(self)
+        elseif held then
+            Items.Move(held, self.index)
+            held = nil
+        elseif slot then
+            held = self.index
+        end
+        RenderBag()
+    end)
+    b:SetScript("OnEnter", function(self)
+        local slot = Items.Slots()[self.index]
+        if slot then Items.ShowTooltip(self, Items.Get(slot.id), slot.n, slot) end
+    end)
+    b:SetScript("OnLeave", function() GameTooltip:Hide() end)
+    bag.slots[s] = b
+    return b
+end
+
 local function BuildBag()
     bag = CreateFrame("Frame", "RPForgeBag", UIParent, UI.BACKDROP_TEMPLATE)
     local width = 16 * 2 + COLS * (SLOT + SLOT_GAP) - SLOT_GAP
-    local rows = math.ceil(BAG_SIZE / COLS)
-    bag:SetSize(width, 46 + rows * (SLOT + SLOT_GAP) + 58)
+    bag:SetSize(width, -GRID_TOP + 4 * (SLOT + SLOT_GAP) + 58)
     bag:SetPoint("CENTER", 260, 0)
     bag:SetFrameStrata("DIALOG")
     bag:SetToplevel(true)
@@ -386,50 +465,8 @@ local function BuildBag()
     bag.close:SetPoint("TOPRIGHT", -10, -10)
     bag.close:SetScript("OnClick", function() bag:Hide() end)
     bag.slots = {}
-    for s = 1, BAG_SIZE do
-        local b = CreateFrame("Button", nil, bag, UI.BACKDROP_TEMPLATE)
-        b:SetSize(SLOT, SLOT)
-        local col, row = (s - 1) % COLS, math.floor((s - 1) / COLS)
-        b:SetPoint("TOPLEFT", 16 + col * (SLOT + SLOT_GAP), -46 - row * (SLOT + SLOT_GAP))
-        b.index = s
-        b.icon = b:CreateTexture(nil, "ARTWORK")
-        b.icon:SetPoint("TOPLEFT", 2, -2)
-        b.icon:SetPoint("BOTTOMRIGHT", -2, 2)
-        b.icon:SetTexCoord(0.07, 0.93, 0.07, 0.93)
-        b.count = UI.Text(b, "", 11, "text", "RIGHT")
-        b.count:SetPoint("BOTTOMRIGHT", -3, 3)
-        b:RegisterForClicks("LeftButtonUp", "RightButtonUp")
-        b:SetScript("OnClick", function(self, button)
-            local slot = Items.Slots()[self.index]
-            if button == "RightButton" then
-                held = nil
-                local item = slot and Items.Get(slot.id)
-                if item and item.slot and RPF.Gear and not IsShiftKeyDown() then
-                    local ok, problem = RPF.Gear.Equip(self.index)
-                    if not ok then RPF.Print(problem) end
-                elseif item and Items.UseText(item) and not IsShiftKeyDown() then
-                    Items.Use(self.index)
-                else
-                    SlotMenu(self)
-                end
-            elseif IsShiftKeyDown() and slot then
-                held = nil
-                SlotMenu(self)
-            elseif held then
-                Items.Move(held, self.index)
-                held = nil
-            elseif slot then
-                held = self.index
-            end
-            RenderBag()
-        end)
-        b:SetScript("OnEnter", function(self)
-            local slot = Items.Slots()[self.index]
-            if slot then Items.ShowTooltip(self, Items.Get(slot.id), slot.n) end
-        end)
-        b:SetScript("OnLeave", function() GameTooltip:Hide() end)
-        bag.slots[s] = b
-    end
+    -- The row of bag slots (Containers.lua): bags put here make the bag bigger.
+    if RPF.Containers then RPF.Containers.BuildBagRow(bag, -48) end
     bag.hint = UI.Text(bag, "Right-click to use or wear. Click to pick up, click a slot to put it there. Shift-click for more.", 10, "muted")
     bag.hint:SetPoint("BOTTOMLEFT", 16, 30)
     bag.hint:SetPoint("RIGHT", -16, 0)
@@ -444,7 +481,13 @@ end
 RenderBag = function()
     if not bag then return end
     local slots = Items.Slots() or {}
-    for s, b in ipairs(bag.slots) do
+    local capacity = Items.Capacity()
+    for s = 1, capacity do SlotButton(s):Show() end
+    for s = capacity + 1, #bag.slots do bag.slots[s]:Hide() end
+    bag:SetHeight(-GRID_TOP + math.ceil(capacity / COLS) * (SLOT + SLOT_GAP) + 58)
+    if RPF.Containers then RPF.Containers.RenderBagRow(bag) end
+    for s = 1, capacity do
+        local b = bag.slots[s]
         local slot = slots[s]
         local item = slot and Items.Get(slot.id)
         if item then
@@ -620,7 +663,7 @@ local function BuildEditor(frame)
     e.stack:SetPoint("TOPLEFT", 270, -70)
 
     -- Two tabs: words and what using it does, or what it gives when worn.
-    e.tab = UI.Segmented(e, { { "use", "Words and use" }, { "worn", "When worn" } }, 130, function(key)
+    e.tab = UI.Segmented(e, { { "use", "Words and use" }, { "worn", "When worn" }, { "box", "Container" } }, 130, function(key)
         editorTab = key
         Render()
     end)
@@ -831,6 +874,96 @@ local function BuildEditor(frame)
     e.wornText:SetPoint("RIGHT", wt, "RIGHT", 0, 0)
     e.wornText:SetJustifyH("LEFT")
 
+    -- As a container (Containers.lua): a bag that makes your bag bigger, or a container you open.
+    local ct = CreateFrame("Frame", nil, e)
+    ct:SetPoint("TOPLEFT", 0, -136)
+    ct:SetPoint("RIGHT", e, "RIGHT", 0, 0)
+    ct:SetHeight(200)
+    e.boxTab = ct
+    local function Box()
+        local item = Selected()
+        return item and item.container
+    end
+    local function BoxChanged()
+        Changed()
+        RPF.Send("BAG_CHANGED")
+    end
+    local boxKindLabel = UI.Text(ct, "IS IT A CONTAINER?", 10, "muted")
+    boxKindLabel:SetPoint("TOPLEFT", 0, 0)
+    e.boxKind = UI.MakeDropdown(UI.Button(ct, "", 250, 24))
+    e.boxKind:SetPoint("TOPLEFT", 0, -16)
+    e.boxKind:SetScript("OnClick", function(self)
+        local item = Selected()
+        if not item or not RPF.Containers then return end
+        local list = { { "Not a container", function()
+            -- A bag in a bag slot, or a container with things in it, keeps being one.
+            item.container = nil
+            BoxChanged()
+        end, checked = not item.container } }
+        for _, k in ipairs(RPF.Containers.KINDS) do
+            local kind = k[1]
+            list[#list + 1] = { k[2], function()
+                item.container = item.container or { size = 8 }
+                item.container.kind = kind
+                item.container.size = math.min(item.container.size or 8, RPF.Containers.MAX_SIZE[kind])
+                if kind == "bag" then item.container.holds, item.container.key = nil, nil end
+                -- Containers don't stack, and aren't worn.
+                item.stack, item.slot = 1, nil
+                BoxChanged()
+            end, checked = item.container and item.container.kind == kind }
+        end
+        UI.ShowMenu(self, list)
+    end)
+    local sizeLabel = UI.Text(ct, "SLOTS", 10, "muted")
+    sizeLabel:SetPoint("TOPLEFT", 266, 0)
+    e.boxSize = Stepper(ct, function() local c = Box(); return c and c.size or 8 end, function(v)
+        local c = Box()
+        if not c then return end
+        -- A bag in a bag slot keeps its size (its slots are in use).
+        for _, id in pairs(RPF.Containers.Bags()) do
+            if id == selected then RPF.Print("Take the bag out of its bag slot first."); return end
+        end
+        c.size = math.max(1, math.min(RPF.Containers.MAX_SIZE[c.kind] or 16, v))
+        BoxChanged()
+    end, 1, 20)
+    e.boxSize:SetPoint("TOPLEFT", 266, -16)
+    local holdsLabel = UI.Text(ct, "HOLDS", 10, "muted")
+    holdsLabel:SetPoint("TOPLEFT", 0, -52)
+    e.boxHolds = UI.MakeDropdown(UI.Button(ct, "", 200, 24))
+    e.boxHolds:SetPoint("TOPLEFT", 0, -68)
+    e.boxHolds:SetScript("OnClick", function(self)
+        local c = Box()
+        if not c or c.kind ~= "box" then return end
+        local list = { { "Anything", function() c.holds = nil; BoxChanged() end, checked = not c.holds } }
+        for _, group in ipairs(Items.KIND_GROUPS) do
+            local name = group[1]
+            list[#list + 1] = { "Only " .. name:lower(), function() c.holds = name; BoxChanged() end, checked = c.holds == name }
+        end
+        UI.ShowMenu(self, list)
+    end)
+    local keyLabel = UI.Text(ct, "LOCKED WITH", 10, "muted")
+    keyLabel:SetPoint("TOPLEFT", 216, -52)
+    e.boxKey = UI.MakeDropdown(UI.Button(ct, "", 200, 24))
+    e.boxKey:SetPoint("TOPLEFT", 216, -68)
+    e.boxKey:SetScript("OnClick", function(self)
+        local c = Box()
+        if not c or c.kind ~= "box" then return end
+        local list = { { "No lock", function() c.key = nil; BoxChanged() end, checked = not c.key } }
+        for _, other in ipairs(Items.All()) do
+            if other.id ~= selected and not other.container then
+                local id = other.id
+                list[#list + 1] = { Items.ColouredName(other), function() c.key = id; BoxChanged() end, checked = c.key == id }
+            end
+        end
+        UI.ShowMenu(self, list)
+    end)
+    UI.Tooltip(e.boxKey, "A lock", "It only opens if you carry this item: a key, a password written down, a signet ring...")
+    e.boxText = UI.Text(ct, "", 11, "text")
+    e.boxText:SetPoint("TOPLEFT", 0, -106)
+    e.boxText:SetPoint("RIGHT", ct, "RIGHT", 0, 0)
+    e.boxText:SetJustifyH("LEFT")
+    e.boxText:SetSpacing(3)
+
     -- Into your bag.
     e.count = Stepper(e, function() return putCount end, function(v) putCount = v end, 1, 200)
     e.count:SetPoint("BOTTOMLEFT", 0, 40)
@@ -895,6 +1028,25 @@ Render = function()
     e.tab:SetValue(editorTab)
     e.useTab:SetShown(editorTab == "use")
     e.wornTab:SetShown(editorTab == "worn")
+    e.boxTab:SetShown(editorTab == "box")
+    -- As a container.
+    local box = item.container
+    e.boxKind.label:SetText(box and (box.kind == "bag" and "A bag: makes your bag bigger" or "A container you open")
+        or (UI.ColorCode("muted") .. "Not a container|r"))
+    e.boxSize:SetShown(box ~= nil)
+    e.boxSize:Show_()
+    local isBox = box and box.kind == "box"
+    e.boxHolds:SetShown(isBox)
+    e.boxKey:SetShown(isBox)
+    if isBox then
+        e.boxHolds.label:SetText(box.holds and ("Only " .. box.holds:lower()) or "Anything")
+        local key = box.key and Items.Get(box.key)
+        e.boxKey.label:SetText(key and key.name or (UI.ColorCode("muted") .. "No lock|r"))
+    end
+    local boxLines = {}
+    for _, line in ipairs(RPF.Containers and RPF.Containers.TooltipLines(item) or {}) do boxLines[#boxLines + 1] = line[1] end
+    e.boxText:SetText(not box and (UI.ColorCode("muted") .. "A bag goes in one of the four bag slots of your bag and adds its slots. A container you open (a lockbox, a letter case, a quiver) holds its own things.|r")
+        or table.concat(boxLines, "\n"))
     if not (e.text.edit and e.text.edit:HasFocus()) then e.text:SetValue(item.text or "") end
     -- When worn.
     local w = item.worn or {}

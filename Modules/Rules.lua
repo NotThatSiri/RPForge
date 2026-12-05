@@ -602,9 +602,9 @@ end
 UI.RegisterPage({
     key = "rules",
     title = "Rules",
-    section = "World",
-    sectionOrder = 4,
-    order = 20,
+    section = "Forge",
+    sectionOrder = 5,
+    order = 30,
     build = function(frame)
         page = frame
         local heading = UI.Text(frame, "Rules", 20, "accent")

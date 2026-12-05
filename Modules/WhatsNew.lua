@@ -22,6 +22,14 @@ local function Chat() return RPF.GetModule("RPChat") end
 -- Newest first. id: stays the same forever (it remembers that you read it). action(): returns the button's
 -- label and what it does, or nil for no button.
 WhatsNew.NOTES = {
+    { id = "containers", version = "0.7.4", title = "Bags and containers",
+        body = "Items can be containers now (Forge > Items, the Container tab).\n\n"
+            .. "A bag goes in one of the four bag slots at the top of your bag and adds its slots: right-click "
+            .. "it in your bag. Take it out again when it's empty.\n\n"
+            .. "A container you open, like a lockbox, a letter case or a quiver, stays one item in your bag "
+            .. "and holds its own things: right-click to open it. It can hold only one group of kinds "
+            .. "(only writing), and it can be locked with a key item you have to carry.",
+        action = function() return "Open my bag", function() RPF.Items.OpenBag() end end },
     { id = "gear", version = "0.7.1", title = "RP gear",
         body = "Your character can wear RP Forge items: /rpf gear, or My gear on your sheet or bag. Head to "
             .. "feet, neck, two rings, two trinkets, main and off hand, shirt and tabard, like the character "
@@ -42,7 +50,7 @@ WhatsNew.NOTES = {
             .. "traded for gold. RP Forge never touches your real items or money.",
         action = function() return "Open Items", function() UI.OpenWindow("items") end end },
     { id = "rules", version = "0.6.7", title = "Rules",
-        body = "Rules for your places: World > Rules. When you arrive at a place, leave it, stay a while, or do "
+        body = "Rules for your places: Forge > Rules. When you arrive at a place, leave it, stay a while, or do "
             .. "an emote there (/sit, /pray, /drink...), if you're in character, have an effect or not, are hurt, "
             .. "or it's evening, then add or remove an effect, heal, take damage, or write a line in your RP chat "
             .. "or on your road.\n\n"
