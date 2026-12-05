@@ -106,6 +106,8 @@ function Items.New(fields)
         stack = Clamp(fields.stack or 20, 1, 200),
         use = fields.use or {},
         consume = fields.consume and true or false,
+        slot = fields.slot,       -- worn as (Gear.TYPES), or nil
+        worn = fields.worn or {}, -- what it gives while worn (Gear.lua)
     }
     table.insert(Items.All(), item)
     Changed()
@@ -133,6 +135,12 @@ function Items.Remove(id)
             local slots = Items.Slots()
             if slots then
                 for s = 1, BAG_SIZE do if slots[s] and slots[s].id == id then slots[s] = nil end end
+            end
+            if RPF.Gear then
+                local worn = RPF.Gear.Worn()
+                for position, wornId in pairs(worn) do
+                    if wornId == id then worn[position] = nil; RPF.Send("GEAR_CHANGED"); RPF.Send("EFFECTS_CHANGED") end
+                end
             end
             Changed()
             BagChanged()
@@ -162,7 +170,13 @@ function Items.ShowTooltip(owner, item, count)
     GameTooltip:SetOwner(owner, "ANCHOR_RIGHT")
     local c = Items.QualityColour(item.quality)
     GameTooltip:AddLine(item.name, c[1], c[2], c[3])
-    GameTooltip:AddLine(Items.KindText(item), 1, 1, 1)
+    local wornAs = RPF.Gear and item.slot and RPF.Gear.TypeLabel(item.slot)
+    if wornAs then
+        GameTooltip:AddDoubleLine(wornAs, Items.KindText(item), 1, 1, 1, 1, 1, 1)
+        for _, line in ipairs(RPF.Gear.Lines(item)) do GameTooltip:AddLine(line, 1, 1, 1) end
+    else
+        GameTooltip:AddLine(Items.KindText(item), 1, 1, 1)
+    end
     local use = Items.UseText(item)
     if use then GameTooltip:AddLine("Use: " .. use, 0.12, 1, 0, true) end
     if item.text and item.text ~= "" then GameTooltip:AddLine("\"" .. item.text .. "\"", 1, 0.82, 0, true) end
@@ -307,6 +321,13 @@ end)
 local bag
 local held -- the slot picked up to move
 
+-- The bag slot picked up (to put on in the equipment window), or nil.
+function Items.Held() return held end
+function Items.ClearHeld()
+    held = nil
+    BagChanged()
+end
+
 local RenderBag
 
 local function SlotMenu(button)
@@ -315,6 +336,9 @@ local function SlotMenu(button)
     local item = slot and Items.Get(slot.id)
     if not item then return end
     local items = {}
+    if RPF.Gear and item.slot then
+        items[#items + 1] = { "Wear it", function() local ok, p = RPF.Gear.Equip(s); if not ok then RPF.Print(p) end end }
+    end
     if Items.UseText(item) then items[#items + 1] = { "Use", function() Items.Use(s) end } end
     if slot.n > 1 then
         items[#items + 1] = { "Split the stack in half", function() Items.Split(s, math.floor(slot.n / 2)) end }
@@ -350,6 +374,9 @@ local function BuildBag()
     bag.title:SetPoint("TOPLEFT", 16, -14)
     bag.make = UI.Button(bag, "Make items", 90, 24)
     bag.make:SetPoint("TOPRIGHT", -42, -10)
+    bag.gear = UI.Button(bag, "My gear", 70, 24)
+    bag.gear:SetPoint("RIGHT", bag.make, "LEFT", -6, 0)
+    bag.gear:SetScript("OnClick", function() if RPF.Gear then RPF.Gear.Toggle() end end)
     bag.make:SetScript("OnClick", function() Items.OpenMaker() end)
     bag.close = UI.Button(bag, "X", 26, 24)
     bag.close:SetPoint("TOPRIGHT", -10, -10)
@@ -373,7 +400,14 @@ local function BuildBag()
             if button == "RightButton" then
                 held = nil
                 local item = slot and Items.Get(slot.id)
-                if item and Items.UseText(item) and not IsShiftKeyDown() then Items.Use(self.index) else SlotMenu(self) end
+                if item and item.slot and RPF.Gear and not IsShiftKeyDown() then
+                    local ok, problem = RPF.Gear.Equip(self.index)
+                    if not ok then RPF.Print(problem) end
+                elseif item and Items.UseText(item) and not IsShiftKeyDown() then
+                    Items.Use(self.index)
+                else
+                    SlotMenu(self)
+                end
             elseif IsShiftKeyDown() and slot then
                 held = nil
                 SlotMenu(self)
@@ -392,7 +426,7 @@ local function BuildBag()
         b:SetScript("OnLeave", function() GameTooltip:Hide() end)
         bag.slots[s] = b
     end
-    bag.hint = UI.Text(bag, "Right-click to use. Click to pick up, click a slot to put it there. Shift-click for more.", 10, "muted")
+    bag.hint = UI.Text(bag, "Right-click to use or wear. Click to pick up, click a slot to put it there. Shift-click for more.", 10, "muted")
     bag.hint:SetPoint("BOTTOMLEFT", 16, 30)
     bag.hint:SetPoint("RIGHT", -16, 0)
     bag.hint:SetJustifyH("LEFT")
@@ -446,20 +480,23 @@ local page
 local selected
 local putCount = 1
 local offset = 0 -- the list scrolls with the mouse wheel
+local editorTab = "use"
 
 local function Selected() return selected and Items.Get(selected) end
 
 local Render
 
-local function Stepper(parent, get, set, low, high)
+-- small: a narrower one (for a row of six).
+local function Stepper(parent, get, set, low, high, small)
     local f = CreateFrame("Frame", nil, parent)
-    f:SetSize(90, 24)
-    f.minus = UI.Button(f, "-", 22, 22)
+    local button, value = small and 18 or 22, small and 26 or 36
+    f:SetSize(button * 2 + value, 24)
+    f.minus = UI.Button(f, "-", button, button)
     f.minus:SetPoint("LEFT")
     f.value = UI.Text(f, "0", 12, "text", "CENTER")
     f.value:SetPoint("LEFT", f.minus, "RIGHT", 0, 0)
-    f.value:SetWidth(36)
-    f.plus = UI.Button(f, "+", 22, 22)
+    f.value:SetWidth(value)
+    f.plus = UI.Button(f, "+", button, button)
     f.plus:SetPoint("LEFT", f.value, "RIGHT", 0, 0)
     local function Step(by)
         -- Shift: steps of 10.
@@ -578,17 +615,34 @@ local function BuildEditor(frame)
         function(v) if selected then Items.Set(selected, "stack", v) end end, 1, 200)
     e.stack:SetPoint("TOPLEFT", 270, -70)
 
-    e.text = UI.TextArea(e, "WORDS ON IT (SHOWN IN ITS TOOLTIP)", 44, 300, function(text)
+    -- Two tabs: words and what using it does, or what it gives when worn.
+    e.tab = UI.Segmented(e, { { "use", "Words and use" }, { "worn", "When worn" } }, 130, function(key)
+        editorTab = key
+        Render()
+    end)
+    e.tab:SetPoint("TOPLEFT", 0, -104)
+    local u = CreateFrame("Frame", nil, e)
+    u:SetPoint("TOPLEFT", 0, -136)
+    u:SetPoint("RIGHT", e, "RIGHT", 0, 0)
+    u:SetHeight(200)
+    e.useTab = u
+    local wt = CreateFrame("Frame", nil, e)
+    wt:SetPoint("TOPLEFT", 0, -136)
+    wt:SetPoint("RIGHT", e, "RIGHT", 0, 0)
+    wt:SetHeight(220)
+    e.wornTab = wt
+
+    e.text = UI.TextArea(u, "WORDS ON IT (SHOWN IN ITS TOOLTIP)", 40, 300, function(text)
         if selected then Items.Set(selected, "text", text) end
     end)
-    e.text:SetPoint("TOPLEFT", 0, -106)
-    e.text:SetPoint("RIGHT", e, "RIGHT", 0, 0)
+    e.text:SetPoint("TOPLEFT", 0, 0)
+    e.text:SetPoint("RIGHT", u, "RIGHT", 0, 0)
 
     -- When used.
-    local useLabel = UI.Text(e, "WHEN USED (RIGHT-CLICK IT IN YOUR BAG)", 10, "muted")
-    useLabel:SetPoint("TOPLEFT", 0, -180)
-    e.effect = UI.MakeDropdown(UI.Button(e, "", 180, 24))
-    e.effect:SetPoint("TOPLEFT", 0, -196)
+    local useLabel = UI.Text(u, "WHEN USED (RIGHT-CLICK IT IN YOUR BAG)", 10, "muted")
+    useLabel:SetPoint("TOPLEFT", 0, -68)
+    e.effect = UI.MakeDropdown(UI.Button(u, "", 180, 24))
+    e.effect:SetPoint("TOPLEFT", 0, -84)
     e.effect:SetScript("OnClick", function(self)
         local use = UseOf()
         if not use then return end
@@ -599,35 +653,144 @@ local function BuildEditor(frame)
         UI.ShowMenu(self, list)
     end)
     UI.Tooltip(e.effect, "An effect", "Using it puts this effect on you: a ready-made one or one you saved (Effects).")
-    local healLabel = UI.Text(e, "HEALS", 10, "muted")
+    local healLabel = UI.Text(u, "HEALS", 10, "muted")
     healLabel:SetPoint("LEFT", e.effect, "RIGHT", 12, 12)
-    e.heal = Stepper(e, function() local use = UseOf(); return use and use.heal or 0 end,
+    e.heal = Stepper(u, function() local use = UseOf(); return use and use.heal or 0 end,
         function(v) local use = UseOf(); if use then use.heal = v; Changed() end end, 0, 999)
     e.heal:SetPoint("LEFT", e.effect, "RIGHT", 12, 0)
-    e.consume = UI.Toggle(e, "Used up", nil, function() local item = Selected() return item and item.consume end,
+    e.consume = UI.Toggle(u, "Used up", nil, function() local item = Selected() return item and item.consume end,
         function(on) if selected then Items.Set(selected, "consume", on and true or false) end end)
     e.consume:SetPoint("LEFT", e.heal, "RIGHT", 14, 0)
     e.consume:SetWidth(90)
-    e.chat = UI.Field(e, "A LINE IN MY RP CHAT", 200, 120, function(text)
+    e.chat = UI.Field(u, "A LINE IN MY RP CHAT", 200, 120, function(text)
         local use = UseOf(); if use then use.chat = strtrim(text) ~= "" and strtrim(text) or nil; Changed() end
     end)
-    e.chat:SetPoint("TOPLEFT", 0, -232)
-    e.chat:SetPoint("RIGHT", e, "CENTER", -6, 0)
-    e.road = UI.Field(e, "A LINE ON MY ROAD", 200, 120, function(text)
+    e.chat:SetPoint("TOPLEFT", 0, -118)
+    e.chat:SetPoint("RIGHT", u, "CENTER", -6, 0)
+    e.road = UI.Field(u, "A LINE ON MY ROAD", 200, 120, function(text)
         local use = UseOf(); if use then use.road = strtrim(text) ~= "" and strtrim(text) or nil; Changed() end
     end)
-    e.road:SetPoint("TOPLEFT", e, "TOP", 6, -232)
-    e.road:SetPoint("RIGHT", e, "RIGHT", 0, 0)
-    e.useText = UI.Text(e, "", 11, "good")
-    e.useText:SetPoint("TOPLEFT", 0, -284)
-    e.useText:SetPoint("RIGHT", e, "RIGHT", 0, 0)
+    e.road:SetPoint("TOPLEFT", u, "TOP", 6, -118)
+    e.road:SetPoint("RIGHT", u, "RIGHT", 0, 0)
+    e.useText = UI.Text(u, "", 11, "good")
+    e.useText:SetPoint("TOPLEFT", 0, -170)
+    e.useText:SetPoint("RIGHT", u, "RIGHT", 0, 0)
     e.useText:SetJustifyH("LEFT")
 
+    -- When worn (Gear.lua).
+    local function Worn()
+        local item = Selected()
+        if item then item.worn = item.worn or {} end
+        return item and item.worn
+    end
+    local function WornChanged()
+        Changed()
+        if RPF.Gear then RPF.Send("GEAR_CHANGED"); RPF.Send("EFFECTS_CHANGED") end
+    end
+    local slotLabel = UI.Text(wt, "WORN ON", 10, "muted")
+    slotLabel:SetPoint("TOPLEFT", 0, 0)
+    e.slot = UI.MakeDropdown(UI.Button(wt, "", 150, 24))
+    e.slot:SetPoint("TOPLEFT", 0, -16)
+    e.slot:SetScript("OnClick", function(self)
+        local item = Selected()
+        if not item or not RPF.Gear then return end
+        local list = { { "Not worn", function() Items.Set(item.id, "slot", nil); WornChanged() end, checked = not item.slot } }
+        for _, t in ipairs(RPF.Gear.TYPES) do
+            local key = t[1]
+            list[#list + 1] = { t[2], function() Items.Set(item.id, "slot", key); WornChanged() end, checked = item.slot == key }
+        end
+        UI.ShowMenu(self, list)
+    end)
+    local armorLabel = UI.Text(wt, "ARMOR", 10, "muted")
+    armorLabel:SetPoint("TOPLEFT", 166, 0)
+    e.armor = Stepper(wt, function() local w = Worn(); return w and w.armor or 0 end,
+        function(v) local w = Worn(); if w then w.armor = v ~= 0 and v or nil; WornChanged() end end, -5, 20)
+    e.armor:SetPoint("TOPLEFT", 166, -16)
+    local hpLabel = UI.Text(wt, "MAX HEALTH", 10, "muted")
+    hpLabel:SetPoint("TOPLEFT", 266, 0)
+    e.wornHp = Stepper(wt, function() local w = Worn(); return w and w.maxHp or 0 end,
+        function(v) local w = Worn(); if w then w.maxHp = v ~= 0 and v or nil; WornChanged() end end, -50, 100)
+    e.wornHp:SetPoint("TOPLEFT", 266, -16)
+    -- Abilities: six small steppers.
+    local abilitiesLabel = UI.Text(wt, "ABILITIES WHILE WORN", 10, "muted")
+    abilitiesLabel:SetPoint("TOPLEFT", 0, -50)
+    e.wornAbilities = {}
+    for i, a in ipairs(RPF.Sheet and RPF.Sheet.ABILITIES or {}) do
+        local key = a[1]
+        local x = (i - 1) * 72
+        local name = UI.Text(wt, key, 10, "text")
+        name:SetPoint("TOPLEFT", x, -66)
+        local s = Stepper(wt, function() local w = Worn(); return w and w.abilities and w.abilities[key] or 0 end,
+            function(v)
+                local w = Worn()
+                if not w then return end
+                w.abilities = w.abilities or {}
+                w.abilities[key] = v ~= 0 and v or nil
+                WornChanged()
+            end, -5, 5, true)
+        s:SetPoint("TOPLEFT", x, -80)
+        e.wornAbilities[key] = s
+    end
+    -- One skill.
+    local skillLabel = UI.Text(wt, "A SKILL WHILE WORN", 10, "muted")
+    skillLabel:SetPoint("TOPLEFT", 0, -112)
+    e.wornSkill = UI.MakeDropdown(UI.Button(wt, "", 150, 24))
+    e.wornSkill:SetPoint("TOPLEFT", 0, -128)
+    e.wornSkill:SetScript("OnClick", function(self)
+        local w = Worn()
+        if not w then return end
+        local list = { { "No skill", function() w.skill, w.skillBonus = nil, nil; WornChanged() end, checked = not w.skill } }
+        for _, s in ipairs(RPF.Sheet.SKILLS) do
+            local key = s[1]
+            list[#list + 1] = { s[2], function() w.skill = key; w.skillBonus = w.skillBonus or 1; WornChanged() end, checked = w.skill == key }
+        end
+        UI.ShowMenu(self, list)
+    end)
+    e.wornSkillBonus = Stepper(wt, function() local w = Worn(); return w and w.skillBonus or 0 end,
+        function(v) local w = Worn(); if w and w.skill then w.skillBonus = v; WornChanged() end end, -5, 5)
+    e.wornSkillBonus:SetPoint("LEFT", e.wornSkill, "RIGHT", 8, 0)
+    -- A weapon: damage dice and which ability it uses.
+    local damageLabel = UI.Text(wt, "WEAPON DAMAGE (LIKE 1d8; EMPTY: NOT A WEAPON)", 10, "muted")
+    damageLabel:SetPoint("TOPLEFT", 0, -162)
+    e.damage = UI.EditBox(wt, 70, 24)
+    e.damage:SetPoint("TOPLEFT", 0, -178)
+    e.damage:SetMaxLetters(12)
+    e.damage:SetScript("OnTextChanged", function(self, userInput)
+        local w = Worn()
+        if not (userInput and w) then return end
+        local text = strtrim(self:GetText() or ""):lower()
+        local ok = text == "" or (RPF.Dice and RPF.Dice.Parse(text))
+        w.damage = (text ~= "" and ok) and text or nil
+        WornChanged()
+    end)
+    e.damageType = UI.EditBox(wt, 110, 24)
+    e.damageType:SetPoint("LEFT", e.damage, "RIGHT", 6, 0)
+    e.damageType:SetMaxLetters(20)
+    e.damageType:SetScript("OnTextChanged", function(self, userInput)
+        local w = Worn()
+        if userInput and w then w.damageType = strtrim(self:GetText() or "") ~= "" and strtrim(self:GetText()) or nil; WornChanged() end
+    end)
+    UI.Tooltip(e.damageType, "Kind of damage", "slashing, piercing, fire... (only words, for the tooltip).")
+    e.damageAbility = UI.MakeDropdown(UI.Button(wt, "", 120, 24))
+    e.damageAbility:SetPoint("LEFT", e.damageType, "RIGHT", 6, 0)
+    e.damageAbility:SetScript("OnClick", function(self)
+        local w = Worn()
+        if not w then return end
+        local list = {}
+        for _, a in ipairs({ { "STR", "Strength" }, { "DEX", "Dexterity" } }) do
+            local key = a[1]
+            list[#list + 1] = { "With " .. a[2], function() w.ability = key; WornChanged() end, checked = (w.ability or "STR") == key }
+        end
+        UI.ShowMenu(self, list)
+    end)
+    e.wornText = UI.Text(wt, "", 11, "text")
+    e.wornText:SetPoint("TOPLEFT", 0, -210)
+    e.wornText:SetPoint("RIGHT", wt, "RIGHT", 0, 0)
+    e.wornText:SetJustifyH("LEFT")
+
     -- Into your bag.
-    local putLabel = UI.Text(e, "PUT IN MY BAG", 10, "muted")
-    putLabel:SetPoint("TOPLEFT", 0, -318)
     e.count = Stepper(e, function() return putCount end, function(v) putCount = v end, 1, 200)
-    e.count:SetPoint("TOPLEFT", 0, -334)
+    e.count:SetPoint("BOTTOMLEFT", 0, 40)
     e.put = UI.Button(e, "Put in my bag", 120, 24, "primary")
     e.put:SetPoint("LEFT", e.count, "RIGHT", 8, 0)
     e.put:SetScript("OnClick", function()
@@ -686,7 +849,26 @@ Render = function()
         e.kind.label:SetText(Items.KindText(item))
     end
     e.stack:Show_()
+    e.tab:SetValue(editorTab)
+    e.useTab:SetShown(editorTab == "use")
+    e.wornTab:SetShown(editorTab == "worn")
     if not (e.text.edit and e.text.edit:HasFocus()) then e.text:SetValue(item.text or "") end
+    -- When worn.
+    local w = item.worn or {}
+    e.slot.label:SetText(RPF.Gear and item.slot and RPF.Gear.TypeLabel(item.slot) or (UI.ColorCode("muted") .. "Not worn|r"))
+    e.armor:Show_()
+    e.wornHp:Show_()
+    for _, s in pairs(e.wornAbilities) do s:Show_() end
+    local skill = w.skill and RPF.Sheet.Skill(w.skill)
+    e.wornSkill.label:SetText(skill and skill[2] or (UI.ColorCode("muted") .. "No skill|r"))
+    e.wornSkillBonus:SetShown(w.skill ~= nil)
+    e.wornSkillBonus:Show_()
+    if not e.damage:HasFocus() then e.damage:SetText(w.damage or "") end
+    if not e.damageType:HasFocus() then e.damageType:SetText(w.damageType or "") end
+    e.damageAbility.label:SetText("With " .. RPF.Sheet.AbilityName(w.ability or "STR"))
+    local lines = RPF.Gear and RPF.Gear.Lines(item) or {}
+    e.wornText:SetText(not item.slot and (UI.ColorCode("muted") .. "Pick what it's worn on first: then it goes in your gear (/rpf gear).|r")
+        or (#lines > 0 and table.concat(lines, ", ") or (UI.ColorCode("muted") .. "Worn for show: it gives nothing.|r")))
     local use = item.use or {}
     e.effect.label:SetText(use.effect or (UI.ColorCode("muted") .. "No effect|r"))
     e.heal:Show_()

@@ -2,6 +2,25 @@
 
 All notable changes to RP Forge are listed here. Versions follow [Semantic Versioning](https://semver.org).
 
+## [0.7.1] - 2026-12-05
+
+Items & Coins part 2: RP gear.
+
+### Added
+- **RP gear** (/rpf gear, or My gear on your sheet and bag): an equipment window laid out like the
+  character pane: head, neck, shoulders, back, chest, shirt, tabard, wrists, hands, waist, legs, feet,
+  two rings, two trinkets, main hand and off hand. Right-click an item in your bag to wear it (or pick it
+  up and click a slot); right-click it in your gear to take it off. Rings and trinkets fill either of their
+  two slots; a two-hand weapon takes both hands.
+- Items get a **When worn** tab: what it's worn as (head to feet, ring, one-hand, two-hand, shield...)
+  and what it gives while worn: **armor**, ability bonuses, a skill bonus, max health, and for weapons
+  **damage** (like 1d8 slashing) with Strength or Dexterity. Tooltips show it, like the game's.
+- Worn gear adds to your **sheet** (abilities, skills), your **max health**, and a new **Armor** on the
+  sheet: 10 + your Dexterity modifier + your gear's armor.
+- **Attack** buttons in the equipment window for the weapons in your hands: rolls to hit (1d20 + ability
+  + proficiency), then the damage (its dice + ability), in the dice roller.
+- RP gear is roleplay only: it has nothing to do with your real equipment, and the window says so.
+
 ## [0.7.0] - 2026-12-05
 
 Items & Coins part 1: items and your bag.

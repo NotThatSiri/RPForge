@@ -36,7 +36,7 @@ function Health.SharingOn() return RPF.db.settings.shareHealth ~= false end
 function Health.Max()
     local hp = Health.Data()
     if not hp then return 1 end
-    return math.max(1, hp.max + (RPF.Effects and RPF.Effects.MaxHpBonus() or 0))
+    return math.max(1, hp.max + (RPF.Effects and RPF.Effects.MaxHpBonus() or 0) + (RPF.Gear and RPF.Gear.MaxHpBonus() or 0))
 end
 
 -- The state of cur out of max: label and colour key.

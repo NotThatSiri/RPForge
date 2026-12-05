@@ -22,6 +22,16 @@ local function Chat() return RPF.GetModule("RPChat") end
 -- Newest first. id: stays the same forever (it remembers that you read it). action(): returns the button's
 -- label and what it does, or nil for no button.
 WhatsNew.NOTES = {
+    { id = "gear", version = "0.7.1", title = "RP gear",
+        body = "Your character can wear RP Forge items: /rpf gear, or My gear on your sheet or bag. Head to "
+            .. "feet, neck, two rings, two trinkets, main and off hand, shirt and tabard, like the character "
+            .. "pane.\n\n"
+            .. "On an item's When worn tab, say where it's worn and what it gives: armor, abilities, a skill, "
+            .. "max health, or weapon damage like 1d8. Worn gear adds to your sheet, and your sheet shows "
+            .. "Armor. Weapons get an Attack button: to hit, then damage, in the dice roller.\n\n"
+            .. "Right-click an item in your bag to wear it, right-click it in your gear to take it off. "
+            .. "RP gear is roleplay only: it has nothing to do with your real equipment.",
+        action = function() return "Open my gear", function() if RPF.Gear then RPF.Gear.Open() end end end },
     { id = "items", version = "0.7.0", title = "Items and your bag",
         body = "Make your own items for roleplay: Character > Items. Give one a name, an icon, a quality colour, "
             .. "a kind (from weapon to love letter, or your own) and some words, and say what using it does: an effect (ale makes you Tipsy), healing, a line in "
