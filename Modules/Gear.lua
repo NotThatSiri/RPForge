@@ -42,6 +42,35 @@ Gear.TYPES = {
     { "shield", "Shield", { "offhand" } },
 }
 
+-- Armor and weapon types, and which an item can be for where it's worn (item.gearType).
+Gear.ARMOR_TYPES = { { "cloth", "Cloth" }, { "leather", "Leather" }, { "mail", "Mail" }, { "plate", "Plate" } }
+local ONE_HAND = { { "sword", "Sword" }, { "axe", "Axe" }, { "mace", "Mace" }, { "dagger", "Dagger" },
+    { "fist", "Fist Weapon" }, { "wand", "Wand" }, { "thrown", "Thrown" } }
+local TWO_HAND = { { "sword", "Sword" }, { "axe", "Axe" }, { "mace", "Mace" }, { "staff", "Staff" },
+    { "polearm", "Polearm" }, { "bow", "Bow" }, { "crossbow", "Crossbow" }, { "gun", "Gun" } }
+local HELD = { { "book", "Book" }, { "orb", "Orb" }, { "lantern", "Lantern" }, { "torch", "Torch" }, { "instrument", "Instrument" } }
+local ARMOR_SLOTS = { head = true, shoulders = true, chest = true, wrists = true, hands = true, waist = true, legs = true, feet = true }
+Gear.WEAPON_TYPES = { { "sword", "Sword" }, { "axe", "Axe" }, { "mace", "Mace" }, { "dagger", "Dagger" }, { "fist", "Fist Weapon" },
+    { "wand", "Wand" }, { "thrown", "Thrown" }, { "staff", "Staff" }, { "polearm", "Polearm" }, { "bow", "Bow" },
+    { "crossbow", "Crossbow" }, { "gun", "Gun" } }
+
+-- The types an item worn as `slot` can be: armor types for armor, weapon types for the hands, {} for the rest.
+function Gear.TypesFor(slot)
+    if ARMOR_SLOTS[slot] then return Gear.ARMOR_TYPES end
+    if slot == "back" then return { { "cloth", "Cloth" } } end
+    if slot == "onehand" or slot == "mainhand" then return ONE_HAND end
+    if slot == "twohand" then return TWO_HAND end
+    if slot == "offhand" then return HELD end
+    return {}
+end
+
+-- An item's type in words ("Plate", "Sword"), or nil.
+function Gear.GearTypeLabel(item)
+    if not item or not item.gearType then return nil end
+    for _, t in ipairs(Gear.TypesFor(item.slot)) do if t[1] == item.gearType then return t[2] end end
+    return nil
+end
+
 Gear.RP_ONLY = "RP gear only: it has nothing to do with your real equipment."
 
 local function TypeOf(key)
@@ -171,24 +200,34 @@ function Gear.Armor()
     return 10 + dex + Gear.ArmorBonus()
 end
 
--- What an item gives while worn, as lines: { "Armor 3", "+1 Strength", "Damage 1d8 slashing" }.
-function Gear.Lines(item)
+-- What an item gives while worn, as the game's tooltips say it: { { text, green } } in the game's order:
+-- damage, armor, abilities, health (white), then "Equip: +2 Perception." (green).
+function Gear.TooltipLines(item)
     local w, lines = item and item.worn or {}, {}
-    if (w.armor or 0) ~= 0 then lines[#lines + 1] = "Armor " .. RPF.Sheet.Signed(w.armor) end
+    local function Add(text, green) lines[#lines + 1] = { text, green } end
+    if w.damage and w.damage ~= "" then
+        local kind = w.damageType and w.damageType ~= "" and (w.damageType:sub(1, 1):upper() .. w.damageType:sub(2) .. " ") or ""
+        Add(w.damage .. " " .. kind .. "Damage")
+        Add("Hits with " .. RPF.Sheet.AbilityName(w.ability or "STR"))
+    end
+    if (w.armor or 0) ~= 0 then Add(w.armor .. " Armor") end
     for _, a in ipairs(RPF.Sheet and RPF.Sheet.ABILITIES or {}) do
         local v = w.abilities and w.abilities[a[1]]
-        if v and v ~= 0 then lines[#lines + 1] = RPF.Sheet.Signed(v) .. " " .. a[2] end
+        if v and v ~= 0 then Add(RPF.Sheet.Signed(v) .. " " .. a[2]) end
     end
+    if (w.maxHp or 0) ~= 0 then Add(RPF.Sheet.Signed(w.maxHp) .. " Health") end
     if w.skill and (w.skillBonus or 0) ~= 0 then
         local skill = RPF.Sheet.Skill(w.skill)
-        lines[#lines + 1] = RPF.Sheet.Signed(w.skillBonus) .. " " .. (skill and skill[2] or w.skill)
-    end
-    if (w.maxHp or 0) ~= 0 then lines[#lines + 1] = RPF.Sheet.Signed(w.maxHp) .. " max health" end
-    if w.damage and w.damage ~= "" then
-        lines[#lines + 1] = "Damage " .. w.damage .. (w.damageType and w.damageType ~= "" and (" " .. w.damageType) or "")
-            .. " (" .. RPF.Sheet.AbilityName(w.ability or "STR") .. ")"
+        Add("Equip: " .. RPF.Sheet.Signed(w.skillBonus) .. " " .. (skill and skill[2] or w.skill) .. ".", true)
     end
     return lines
+end
+
+-- The same as plain text lines.
+function Gear.Lines(item)
+    local out = {}
+    for _, line in ipairs(Gear.TooltipLines(item)) do out[#out + 1] = line[1] end
+    return out
 end
 
 -- Attacks ------------------------------------------------------------------------------------------------

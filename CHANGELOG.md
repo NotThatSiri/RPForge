@@ -2,6 +2,19 @@
 
 All notable changes to RP Forge are listed here. Versions follow [Semantic Versioning](https://semver.org).
 
+## [0.7.2] - 2026-12-05
+
+### Added
+- Gear has a **type**: Cloth, Leather, Mail or Plate for armor; Sword, Axe, Mace, Dagger, Fist Weapon,
+  Wand, Thrown, Staff, Polearm, Bow, Crossbow or Gun for weapons; Book, Orb, Lantern, Torch or Instrument
+  held in the off hand. Only the types that go where it's worn can be picked (a dagger is one-hand, a staff
+  two-hand), and picking one makes the item an Armor or Weapon.
+
+### Changed
+- Item tooltips read like the game's: the name, **RP Forge Item** where the game says Soulbound, where
+  it's worn and its type ("Head   Plate"), damage ("1d8 Slashing Damage"), "2 Armor", "+1 Strength",
+  "+5 Health", green "Equip: +2 Perception." and "Use:" lines, then its words in gold.
+
 ## [0.7.1] - 2026-12-05
 
 Items & Coins part 2: RP gear.

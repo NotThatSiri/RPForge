@@ -17,7 +17,7 @@ local COLS = 8
 local SLOT, SLOT_GAP = 36, 4
 Items.BAG_SIZE = BAG_SIZE
 Items.DEFAULT_ICON = "Interface\\Icons\\INV_Misc_Bag_10"
-Items.RP_ONLY = "RP Forge item: roleplay only. Not a game item; it has no gold value."
+Items.RP_ONLY = "RP Forge Item" -- under the name in tooltips, where the game says "Soulbound"
 
 Items.QUALITIES = { { 0, "Poor" }, { 1, "Common" }, { 2, "Uncommon" }, { 3, "Rare" }, { 4, "Epic" }, { 5, "Legendary" } }
 -- The game's quality colours: 9d9d9d, ffffff, 1eff00, 0070dd, a335ee, ff8000.
@@ -107,6 +107,7 @@ function Items.New(fields)
         use = fields.use or {},
         consume = fields.consume and true or false,
         slot = fields.slot,       -- worn as (Gear.TYPES), or nil
+        gearType = fields.gearType, -- armor or weapon type (Gear.TypesFor), or nil
         worn = fields.worn or {}, -- what it gives while worn (Gear.lua)
     }
     table.insert(Items.All(), item)
@@ -163,17 +164,21 @@ function Items.UseText(item)
     return text
 end
 
--- The tooltip, like the game's: name in its quality colour, kind, what using it does, its words, and that
--- it's roleplay only.
+-- The tooltip, like the game's: name in its quality colour, "RP Forge Item" where the game says "Soulbound",
+-- where it's worn and its type, damage, armor and stats, green Equip and Use lines, then its words.
 function Items.ShowTooltip(owner, item, count)
     if not item then return end
     GameTooltip:SetOwner(owner, "ANCHOR_RIGHT")
     local c = Items.QualityColour(item.quality)
     GameTooltip:AddLine(item.name, c[1], c[2], c[3])
+    GameTooltip:AddLine(Items.RP_ONLY, 1, 1, 1)
     local wornAs = RPF.Gear and item.slot and RPF.Gear.TypeLabel(item.slot)
     if wornAs then
-        GameTooltip:AddDoubleLine(wornAs, Items.KindText(item), 1, 1, 1, 1, 1, 1)
-        for _, line in ipairs(RPF.Gear.Lines(item)) do GameTooltip:AddLine(line, 1, 1, 1) end
+        -- Like the game's: "Head        Plate", then damage, armor and stats, then the green Equip lines.
+        GameTooltip:AddDoubleLine(wornAs, RPF.Gear.GearTypeLabel(item) or Items.KindText(item), 1, 1, 1, 1, 1, 1)
+        for _, line in ipairs(RPF.Gear.TooltipLines(item)) do
+            if line[2] then GameTooltip:AddLine(line[1], 0.12, 1, 0, true) else GameTooltip:AddLine(line[1], 1, 1, 1) end
+        end
     else
         GameTooltip:AddLine(Items.KindText(item), 1, 1, 1)
     end
@@ -181,7 +186,6 @@ function Items.ShowTooltip(owner, item, count)
     if use then GameTooltip:AddLine("Use: " .. use, 0.12, 1, 0, true) end
     if item.text and item.text ~= "" then GameTooltip:AddLine("\"" .. item.text .. "\"", 1, 0.82, 0, true) end
     if count and count > 1 then GameTooltip:AddLine(count .. " in this stack (at most " .. item.stack .. ")", 0.7, 0.7, 0.7) end
-    GameTooltip:AddLine(Items.RP_ONLY, 0.5, 0.5, 0.5, true)
     GameTooltip:Show()
 end
 
@@ -694,23 +698,62 @@ local function BuildEditor(frame)
     e.slot:SetScript("OnClick", function(self)
         local item = Selected()
         if not item or not RPF.Gear then return end
-        local list = { { "Not worn", function() Items.Set(item.id, "slot", nil); WornChanged() end, checked = not item.slot } }
+        local function SetSlot(key)
+            item.slot = key
+            -- A type that doesn't go with the new place is dropped.
+            local ok = false
+            for _, t in ipairs(key and RPF.Gear.TypesFor(key) or {}) do if t[1] == item.gearType then ok = true end end
+            if not ok then item.gearType = nil end
+            Items.Set(item.id, "slot", key)
+            WornChanged()
+        end
+        local list = { { "Not worn", function() SetSlot(nil) end, checked = not item.slot } }
         for _, t in ipairs(RPF.Gear.TYPES) do
             local key = t[1]
-            list[#list + 1] = { t[2], function() Items.Set(item.id, "slot", key); WornChanged() end, checked = item.slot == key }
+            list[#list + 1] = { t[2], function() SetSlot(key) end, checked = item.slot == key }
+        end
+        UI.ShowMenu(self, list)
+    end)
+    -- Its type: Cloth to Plate for armor, Sword to Gun for weapons (only those that go where it's worn).
+    local gearTypeLabel = UI.Text(wt, "TYPE", 10, "muted")
+    gearTypeLabel:SetPoint("TOPLEFT", 158, 0)
+    e.gearType = UI.MakeDropdown(UI.Button(wt, "", 120, 24))
+    e.gearType:SetPoint("TOPLEFT", 158, -16)
+    e.gearType:SetScript("OnClick", function(self)
+        local item = Selected()
+        if not item or not RPF.Gear then return end
+        local types = RPF.Gear.TypesFor(item.slot)
+        if #types == 0 then
+            UI.ShowMenu(self, { { item.slot and "No types for this place" or "Pick what it's worn on first", nil, disabled = true } })
+            return
+        end
+        local list = { { "No type", function() Items.Set(item.id, "gearType", nil); WornChanged() end, checked = not item.gearType } }
+        for _, t in ipairs(types) do
+            local key = t[1]
+            list[#list + 1] = { t[2], function()
+                Items.Set(item.id, "gearType", key)
+                -- Armor and weapons are those kinds too.
+                local armorType = false
+                for _, a in ipairs(RPF.Gear.ARMOR_TYPES) do if a[1] == key then armorType = true end end
+                if armorType and item.kind ~= "armor" then Items.Set(item.id, "kind", "armor") end
+                for _, wtype in ipairs(RPF.Gear.WEAPON_TYPES) do
+                    if wtype[1] == key and item.kind ~= "weapon" then Items.Set(item.id, "kind", "weapon") end
+                end
+                WornChanged()
+            end, checked = item.gearType == key }
         end
         UI.ShowMenu(self, list)
     end)
     local armorLabel = UI.Text(wt, "ARMOR", 10, "muted")
-    armorLabel:SetPoint("TOPLEFT", 166, 0)
+    armorLabel:SetPoint("TOPLEFT", 290, 0)
     e.armor = Stepper(wt, function() local w = Worn(); return w and w.armor or 0 end,
         function(v) local w = Worn(); if w then w.armor = v ~= 0 and v or nil; WornChanged() end end, -5, 20)
-    e.armor:SetPoint("TOPLEFT", 166, -16)
+    e.armor:SetPoint("TOPLEFT", 290, -16)
     local hpLabel = UI.Text(wt, "MAX HEALTH", 10, "muted")
-    hpLabel:SetPoint("TOPLEFT", 266, 0)
+    hpLabel:SetPoint("TOPLEFT", 290, -112)
     e.wornHp = Stepper(wt, function() local w = Worn(); return w and w.maxHp or 0 end,
         function(v) local w = Worn(); if w then w.maxHp = v ~= 0 and v or nil; WornChanged() end end, -50, 100)
-    e.wornHp:SetPoint("TOPLEFT", 266, -16)
+    e.wornHp:SetPoint("TOPLEFT", 290, -128)
     -- Abilities: six small steppers.
     local abilitiesLabel = UI.Text(wt, "ABILITIES WHILE WORN", 10, "muted")
     abilitiesLabel:SetPoint("TOPLEFT", 0, -50)
@@ -856,6 +899,8 @@ Render = function()
     -- When worn.
     local w = item.worn or {}
     e.slot.label:SetText(RPF.Gear and item.slot and RPF.Gear.TypeLabel(item.slot) or (UI.ColorCode("muted") .. "Not worn|r"))
+    local typeLabel = RPF.Gear and RPF.Gear.GearTypeLabel(item)
+    e.gearType.label:SetText(typeLabel or (UI.ColorCode("muted") .. "No type|r"))
     e.armor:Show_()
     e.wornHp:Show_()
     for _, s in pairs(e.wornAbilities) do s:Show_() end
