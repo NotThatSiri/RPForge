@@ -10,6 +10,11 @@ All notable changes to RP Forge are listed here. Versions follow [Semantic Versi
 - Status frames show **first impressions** as small icons under the health bar; hover one to read it.
   Turn them off with "Show first impressions" (right-click a frame, or Frame on your sheet).
 - **Left-click** a status frame to open the profile: yours, or your target's. (Dragging still moves it.)
+- Tooltips show **which roleplay addons someone uses**: "Total RP 3 and RP Forge", "Kinship", "RP Forge".
+  A person's Journal page says it with versions.
+- When Total RP 3 (or another roleplay addon) sends your profile, RP Forge now **adds itself to the
+  addons your profile lists**, so others can see you use both, and RP Forge users nearby find each other
+  (dice, health, effects) even when Total RP 3 is the one sending.
 
 ### Changed
 - Right-clicking **your target's frame** gives its own menu: open their profile, **hide my target's
