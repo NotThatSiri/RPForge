@@ -2,6 +2,18 @@
 
 All notable changes to RP Forge are listed here. Versions follow [Semantic Versioning](https://semver.org).
 
+## [0.6.2] - 2026-12-05
+
+### Fixed
+- Your target's frame didn't show for other RP Forge users: their health was only asked for once their
+  profile had said they use RP Forge, which can take a while or not happen. Now any player you target
+  is asked (at most once a minute each); to players without RP Forge it's an addon message their game
+  ignores.
+
+### Added
+- **/rpf status check** with someone targeted: why their frame does or doesn't show (asked when,
+  heard or not, their addon and version).
+
 ## [0.6.1] - 2026-12-05
 
 ### Added

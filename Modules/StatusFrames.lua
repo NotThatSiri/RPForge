@@ -263,14 +263,42 @@ RPF.Listen("EFFECTS_HEARD", StatusFrames.RenderTarget)
 RPF.OnEvent("PLAYER_TARGET_CHANGED", function()
     -- A new RP Forge target: ask for their health if it isn't known yet.
     local name = TargetName()
-    local fields = name and RPF.Sharing.GetProfile(name)
-    local usesForge = fields and type(fields.VA) == "string" and fields.VA:find("RPForge/", 1, true) ~= nil
-    if usesForge and RPF.Health and not RPF.Health.Of(name) then RPF.Health.Ask(name) end
+    -- Ask any player you target (at most once a minute each): their profile may not have said yet that they
+    -- use RP Forge. To anyone without it, the ask is an addon message their game ignores.
+    if name and RPF.Health and not RPF.Health.Of(name) then RPF.Health.Ask(name) end
     StatusFrames.RenderTarget()
 end)
 
-RPF.AddCommand("status", "Your status frame: /rpf status ic | ooc | both | none", function(rest)
+-- Why your target's frame does or doesn't show.
+function StatusFrames.Check()
+    if not UnitExists("target") then return "You have no target." end
+    if not UnitIsPlayer("target") then return "Your target isn't a player." end
+    local name = RPF.Sharing.MergedName("target")
+    if not name then return "The game doesn't tell who your target is right now." end
+    if name == RPF.Sharing.MergedName("player") then return "That's you: your own frame shows your status." end
+    if not StatusFrames.TargetOn() then return "Your target's frame is turned off (right-click your frame to turn it on)." end
+    local fields = RPF.Sharing.GetProfile(name)
+    local va = fields and type(fields.VA) == "string" and fields.VA or nil
+    local addon = va and (va:match("RPForge/([^;]+)") and ("RP Forge " .. va:match("RPForge/([^;]+)")) or va:match("^([^/;]+)")) or "not known yet"
+    local hp = RPF.Health and RPF.Health.Of(name)
+    if hp then return name .. ": health " .. hp.cur .. " / " .. hp.max .. " heard; the frame should show. Their addon: " .. addon .. "." end
+    local asked = RPF.Health and RPF.Health.AskedAt(name)
+    local heard = RPF.Health and RPF.Health.HeardAt(name)
+    local parts = { name .. ": no health heard" .. (heard and " lately" or "") .. "." }
+    parts[#parts + 1] = asked and ("Asked " .. math.floor(GetTime() - asked) .. " s ago.") or "Not asked yet."
+    parts[#parts + 1] = "Their addon: " .. addon .. "."
+    parts[#parts + 1] = "They need RP Forge 0.5.6 or newer with Share ticked on their sheet."
+    return table.concat(parts, " ")
+end
+
+RPF.AddCommand("status", "Your status frame: /rpf status ic | ooc | both | none (or check: why your target's doesn't show)", function(rest)
     rest = strlower(strtrim(tostring(rest or "")))
+    if rest == "check" then
+        local name = UnitExists("target") and UnitIsPlayer("target") and RPF.Sharing.MergedName("target")
+        if name and RPF.Health and not RPF.Health.Of(name) then RPF.Health.Ask(name) end
+        RPF.Print(StatusFrames.Check())
+        return
+    end
     for _, m in ipairs(MODES) do
         if rest == m[1] then
             StatusFrames.SetMode(m[1])
@@ -278,5 +306,5 @@ RPF.AddCommand("status", "Your status frame: /rpf status ic | ooc | both | none"
             return
         end
     end
-    RPF.Print("try /rpf status ic, ooc, both or none (now: " .. StatusFrames.Mode() .. ").")
+    RPF.Print("try /rpf status ic, ooc, both or none (now: " .. StatusFrames.Mode() .. "), or /rpf status check.")
 end)

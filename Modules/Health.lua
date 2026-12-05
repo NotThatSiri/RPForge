@@ -151,6 +151,13 @@ function Health.Ask(name)
     RPF.Comm.Send("HQ", "1", "WHISPER", name)
 end
 
+-- When you last asked someone, and when they last told (for /rpf status check): GetTime() and time() or nil.
+function Health.AskedAt(name) return asked[Bare(name)] end
+function Health.HeardAt(name)
+    local item = known[Bare(name)]
+    return item and item.at or nil
+end
+
 -- On tooltips: "Health: 12 / 20, Wounded", in the state's colour.
 local function UsesRPForge(name)
     local fields = RPF.Sharing.GetProfile(name)
