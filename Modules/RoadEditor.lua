@@ -75,6 +75,12 @@ function RoadEditor.MapChoices(dayKey)
         list[#list + 1] = { heading = true, label = "Other places on your road" }
         for i = 1, math.min(#others, 20) do list[#list + 1] = others[i] end
     end
+    -- Any zone at all, by continent.
+    local zones = RoadMap.ZoneChoices()
+    if #zones > 0 then
+        list[#list + 1] = { heading = true, label = "Every zone" }
+        for _, z in ipairs(zones) do list[#list + 1] = z end
+    end
     return list
 end
 

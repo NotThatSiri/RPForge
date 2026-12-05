@@ -2,6 +2,36 @@
 
 All notable changes to RP Forge are listed here. Versions follow [Semantic Versioning](https://semver.org).
 
+## [0.6.6] - 2026-12-05
+
+### Changed
+- Picking a spot on the map (a new place, moving a place, placing an event of your own) is no longer
+  stuck on the map you're in: the map button lists where you are, the zones of your places (or your
+  road), and **every zone** by continent (Kalimdor, Eastern Kingdoms), each continent's zones in
+  alphabetical halves so the list fits.
+
+## [0.6.5] - 2026-12-05
+
+### Added
+- Your places and your road work together: arriving at one of your places goes on your road ("Arrived at
+  The Rusty Anvil."; stepping out and back in within 15 minutes doesn't count again), and while you're
+  there your stay is named after it ("The Rusty Anvil, Elwynn Forest, 45 min") in the Diary, the book and
+  Together, instead of the game's area. In more than one of your places, the smallest counts.
+
+## [0.6.4] - 2026-12-05
+
+Places & Triggers part 2: places.
+
+### Added
+- **Places** (World > Places, a new section): save a place where you stand (**+ Here**, or
+  /rpf place The Rusty Anvil) or by clicking the map (**+ On the map**). Each place has a name, a kind
+  (tavern, camp, home, shrine, market, danger, other) and a size (10, 25, 50 or 100 yards from the
+  middle). Move it here or on the map later, or delete it. Your places are for all your characters.
+- RP Forge **knows when you arrive, how long you stay, and when you leave** a place (a look every two
+  seconds; not on flights or inside dungeons). Arriving shows the place's name for a moment at the top
+  of the screen, like a zone's; a toggle on the page turns that off.
+- The page lists your places (and marks the one you're in) with a map snapshot of each.
+
 ## [0.6.3] - 2026-12-05
 
 ### Changed

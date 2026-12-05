@@ -22,6 +22,14 @@ local function Chat() return RPF.GetModule("RPChat") end
 -- Newest first. id: stays the same forever (it remembers that you read it). action(): returns the button's
 -- label and what it does, or nil for no button.
 WhatsNew.NOTES = {
+    { id = "places", version = "0.6.4", title = "Places",
+        body = "Save places in the world: World > Places. Stand somewhere and click + Here, or + On the map and "
+            .. "click the spot. Give it a name, a kind (tavern, camp, home, shrine, market, danger) and a size, "
+            .. "from 10 to 100 yards. Or type /rpf place The Rusty Anvil.\n\n"
+            .. "RP Forge knows when you arrive, how long you stay and when you leave, and shows the place's name "
+            .. "for a moment when you arrive, like a zone's. Your places are for all your characters.\n\n"
+            .. "Next, rules for your places: rest at the campfire and feel rested.",
+        action = function() return "Open Places", function() UI.OpenWindow("places") end end },
     { id = "status-frames", version = "0.6.1", title = "Status frames",
         body = "A small frame on your screen with your roleplay name, your health and your effects as a buff "
             .. "bar: hover an effect to read it, right-click to take it off. Choose when it shows: In "
