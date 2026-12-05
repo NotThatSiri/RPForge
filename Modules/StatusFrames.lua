@@ -7,7 +7,8 @@
 --   target's  when you target an RP Forge user who shares their health: their name, health and effects.
 --             Gone when you have no such target. (settings.targetStatus, on to start.)
 -- Both can be dragged; where you put them is kept (settings.statusPos, settings.targetStatusPos).
--- Right-click a frame for its options. /rpf status ic | ooc | both | none.
+-- Left-click a frame to open the profile; right-click for its options. /rpf status ic | ooc | both | none | target.
+-- First impressions (glances) show as small icons under the health bar (settings.statusImpressions).
 local _, RPF = ...
 local UI = RPF.UI
 
@@ -25,6 +26,7 @@ local mine, theirs
 
 function StatusFrames.Mode() return RPF.db.settings.statusFrame or "both" end
 function StatusFrames.TargetOn() return RPF.db.settings.targetStatus ~= false end
+function StatusFrames.ImpressionsOn() return RPF.db.settings.statusImpressions ~= false end
 
 -- Your roleplay status from your profile as others see it: "ic", "ooc", or nil when there's none.
 local function MyStatus()
@@ -60,17 +62,52 @@ local function Place(frame, key, default)
     end
 end
 
+-- Right-click: your frame's options, or your target's.
 local function OptionsMenu(owner)
-    local items = { { "Show my status:", nil, disabled = true } }
-    for _, m in ipairs(MODES) do
-        local mode = m[1]
-        items[#items + 1] = { "   " .. m[2], function() StatusFrames.SetMode(mode) end, checked = StatusFrames.Mode() == mode }
+    local items = {}
+    if owner.isTarget then
+        items[#items + 1] = { "Open their profile", function() if owner.who then UI.ViewProfile(owner.who) end end }
+        items[#items + 1] = "-"
+        items[#items + 1] = { "Hide my target's frame", function() StatusFrames.SetTargetOn(false) end }
+    else
+        items[#items + 1] = { "Open my profile", function() UI.ViewProfile(RPF.Sharing.MergedName("player")) end }
+        items[#items + 1] = "-"
+        items[#items + 1] = { "Show my status:", nil, disabled = true }
+        for _, m in ipairs(MODES) do
+            local mode = m[1]
+            items[#items + 1] = { "   " .. m[2], function() StatusFrames.SetMode(mode) end, checked = StatusFrames.Mode() == mode }
+        end
+        items[#items + 1] = "-"
+        items[#items + 1] = { "Show my target's status", function() StatusFrames.SetTargetOn(not StatusFrames.TargetOn()) end,
+            checked = StatusFrames.TargetOn() }
     end
-    items[#items + 1] = "-"
-    items[#items + 1] = { "Show my target's status", function() StatusFrames.SetTargetOn(not StatusFrames.TargetOn()) end,
-        checked = StatusFrames.TargetOn() }
+    items[#items + 1] = { "Show first impressions", function() StatusFrames.SetImpressionsOn(not StatusFrames.ImpressionsOn()) end,
+        checked = StatusFrames.ImpressionsOn() }
     items[#items + 1] = { "Put them back where they started", function() StatusFrames.ResetPositions() end }
     UI.ShowMenu(owner, items)
+end
+
+local GLANCE = 20 -- a first impression's icon
+
+-- A first impression's icon: hover to read it.
+local function Glance(f, i)
+    local b = f.glances[i]
+    if not b then
+        b = UI.IconButton(f, GLANCE)
+        b:SetScript("OnEnter", function(self)
+            local g = self.glance
+            if not g then return end
+            GameTooltip:SetOwner(self, "ANCHOR_BOTTOMLEFT")
+            GameTooltip:AddLine(g.title ~= "" and g.title or "First impression", 1, 0.82, 0.45)
+            if g.text ~= "" then GameTooltip:AddLine(g.text, 0.9, 0.9, 0.9, true) end
+            GameTooltip:Show()
+        end)
+        b:SetScript("OnLeave", function() GameTooltip:Hide() end)
+        b:SetScript("OnClick", function() if f.who then UI.ViewProfile(f.who) end end)
+        f.glances[i] = b
+    end
+    b:Show()
+    return b
 end
 
 local function Build(name, posKey, default, isTarget)
@@ -81,12 +118,22 @@ local function Build(name, posKey, default, isTarget)
     f:EnableMouse(true)
     f:SetMovable(true)
     f:RegisterForDrag("LeftButton")
-    f:SetScript("OnDragStart", function(self) self:StartMoving() end)
+    f.dragged = false
+    f:SetScript("OnDragStart", function(self) self.dragged = true; self:StartMoving() end)
     f:SetScript("OnDragStop", function(self)
         self:StopMovingOrSizing()
         SavePosition(self, posKey)
     end)
-    f:SetScript("OnMouseUp", function(self, button) if button == "RightButton" then OptionsMenu(self) end end)
+    f:SetScript("OnMouseDown", function(self) self.dragged = false end)
+    -- Left-click opens the profile (not after a drag); right-click, the options.
+    f:SetScript("OnMouseUp", function(self, button)
+        if button == "RightButton" then
+            OptionsMenu(self)
+        elseif button == "LeftButton" and not self.dragged and self.who then
+            UI.ViewProfile(self.who)
+        end
+        self.dragged = false
+    end)
     UI.Backdrop(f, "window", "border")
     f.isTarget = isTarget
     f.name = UI.Text(f, "", 12, "accent")
@@ -103,7 +150,8 @@ local function Build(name, posKey, default, isTarget)
     f.fill:SetPoint("BOTTOMLEFT", 1, 1)
     f.value = UI.Text(f.bar, "", 10, "text", "CENTER")
     f.value:SetPoint("CENTER")
-    f.icons = {}
+    f.icons, f.glances = {}, {}
+    f.who = false
     Place(f, posKey, default)
     f.posKey, f.default = posKey, default
     f:Hide()
@@ -139,9 +187,25 @@ local function Icon(f, i)
     return b
 end
 
--- Fill a frame: name, health (cur, max) and effects { { name, icon, what, left, short, id } }.
-local function Fill(f, name, cur, max, effects)
-    f.name:SetText(name or "")
+-- Fill a frame for who (their character name): the name shown, their status (FC), health (cur, max),
+-- effects { { name, icon, what, left, short, id } } and first impressions (PE, when shown).
+local function Fill(f, who, name, fc, cur, max, effects, pe)
+    f.who = who
+    local status, statusColour
+    if RPF.Sharing.StatusText then status, statusColour = RPF.Sharing.StatusText(fc) end
+    f.name:SetText((name or "") .. (status and ("  " .. UI.ColorCode("muted") .. "-|r  " .. UI.ColorCode(statusColour) .. status .. "|r") or ""))
+    -- First impressions: a row of small icons under the health bar.
+    local glances = StatusFrames.ImpressionsOn() and UI.ParseGlances and UI.ParseGlances(pe) or {}
+    for i, g in ipairs(glances) do
+        if i > PER_ROW then break end
+        local b = Glance(f, i)
+        b:ClearAllPoints()
+        b:SetPoint("TOPLEFT", f, "TOPLEFT", 8 + (i - 1) * (GLANCE + GAP), -44)
+        b:SetIcon(g.icon or "Interface\\Icons\\INV_Misc_QuestionMark")
+        b.glance = g
+    end
+    for i = math.min(#glances, PER_ROW) + 1, #f.glances do f.glances[i]:Hide() end
+    local top = 44 + (#glances > 0 and (GLANCE + 6) or 0)
     local state, colour = RPF.Health.State(cur, max)
     f.value:SetText(cur .. " / " .. max .. "  " .. state)
     local width = math.max(0, (f.bar:GetWidth() > 0 and f.bar:GetWidth() or (WIDTH - 16)) - 2)
@@ -153,14 +217,14 @@ local function Fill(f, name, cur, max, effects)
         local b = Icon(f, i)
         local col, row = (i - 1) % PER_ROW, math.floor((i - 1) / PER_ROW)
         b:ClearAllPoints()
-        b:SetPoint("TOPLEFT", f, "TOPLEFT", 8 + col * (ICON + GAP), -44 - row * (ICON + 14))
+        b:SetPoint("TOPLEFT", f, "TOPLEFT", 8 + col * (ICON + GAP), -top - row * (ICON + 14))
         b:SetIcon(e.icon or RPF.Effects.DEFAULT_ICON)
         b.time:SetText(e.short or "")
         b.effect = e
     end
     for i = #effects + 1, #f.icons do f.icons[i]:Hide() end
     local rows = math.ceil(#effects / PER_ROW)
-    f:SetHeight(44 + rows * (ICON + 14) + (rows > 0 and 2 or 0))
+    f:SetHeight(top + rows * (ICON + 14) + (rows > 0 and 2 or 0))
 end
 
 -- "4m", "45s", "" (until removed).
@@ -187,7 +251,9 @@ function StatusFrames.RenderMine()
             left = RPF.Effects.LeftText(e), short = Short(e) }
     end
     local me = RPF.Sharing.MergedName("player")
-    Fill(mine, RPF.Relationships and RPF.Relationships.Shown(me) or me, RPF.Health.Data().cur, RPF.Health.Max(), effects)
+    local fields = RPF.Sharing.GetProfile(me) or {}
+    Fill(mine, me, RPF.Relationships and RPF.Relationships.Shown(me) or me, fields.FC,
+        RPF.Health.Data().cur, RPF.Health.Max(), effects, fields.PE)
     mine:Show()
 end
 
@@ -217,7 +283,8 @@ function StatusFrames.RenderTarget()
         for effectName in hp.effects:gmatch("[^,]+") do effects[#effects + 1] = { name = strtrim(effectName) } end
         RPF.Effects.Ask(name)
     end
-    Fill(theirs, RPF.Relationships and RPF.Relationships.Shown(name) or name, hp.cur, hp.max, effects)
+    local fields = RPF.Sharing.GetProfile(name) or {}
+    Fill(theirs, name, RPF.Relationships and RPF.Relationships.Shown(name) or name, fields.FC, hp.cur, hp.max, effects, fields.PE)
     theirs:Show()
 end
 
@@ -230,6 +297,12 @@ end
 
 function StatusFrames.SetTargetOn(on)
     RPF.db.settings.targetStatus = on and true or false
+    StatusFrames.RenderTarget()
+end
+
+function StatusFrames.SetImpressionsOn(on)
+    RPF.db.settings.statusImpressions = on and true or false
+    StatusFrames.RenderMine()
     StatusFrames.RenderTarget()
 end
 
@@ -291,12 +364,17 @@ function StatusFrames.Check()
     return table.concat(parts, " ")
 end
 
-RPF.AddCommand("status", "Your status frame: /rpf status ic | ooc | both | none (or check: why your target's doesn't show)", function(rest)
+RPF.AddCommand("status", "Your status frame: /rpf status ic | ooc | both | none, target (your target's frame on or off), or check (why your target's doesn't show)", function(rest)
     rest = strlower(strtrim(tostring(rest or "")))
     if rest == "check" then
         local name = UnitExists("target") and UnitIsPlayer("target") and RPF.Sharing.MergedName("target")
         if name and RPF.Health and not RPF.Health.Of(name) then RPF.Health.Ask(name) end
         RPF.Print(StatusFrames.Check())
+        return
+    end
+    if rest == "target" then
+        StatusFrames.SetTargetOn(not StatusFrames.TargetOn())
+        RPF.Print("your target's frame is " .. (StatusFrames.TargetOn() and "on." or "off."))
         return
     end
     for _, m in ipairs(MODES) do

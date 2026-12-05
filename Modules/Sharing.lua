@@ -30,6 +30,13 @@ local FC_TEXT = {
     ["4"] = { "Storyteller", "accent" },
 }
 
+-- A character status (FC) in words, and its colour key: "In character", "good". Nil when there's none.
+function Sharing.StatusText(fc)
+    local status = FC_TEXT[fc or ""]
+    if not status then return nil end
+    return status[1], status[2]
+end
+
 -- Our profile field -> MSP field.
 local FIELD_MAP = {
     title = "PX", fullTitle = "NT", nickname = "NI", house = "NH", pronouns = "PN",

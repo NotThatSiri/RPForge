@@ -45,6 +45,8 @@ local function ParseGlances(value)
     return glances
 end
 
+UI.ParseGlances = ParseGlances
+
 -- Traits: [trait value="0.65" left-name="Brave" right-name="Cautious"] or [trait value="0.5" id="3"].
 local function ParseTraits(value)
     local traits = {}
