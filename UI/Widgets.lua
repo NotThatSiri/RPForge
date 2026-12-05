@@ -544,3 +544,38 @@ function UI.Tooltip(frame, title, body)
     end)
     frame:HookScript("OnLeave", function() GameTooltip:Hide() end)
 end
+
+-- A small downward chevron for dropdowns, drawn in code in a theme colour (no image files). size: its width.
+function UI.Chevron(parent, size, colourKey)
+    size = size or 10
+    local f = CreateFrame("Frame", nil, parent)
+    f:SetSize(size, size * 0.6)
+    local c = UI.Color(colourKey or "muted")
+    if f.CreateLine then
+        local points = { { 0, 0.1 }, { 0.5, 0.9 }, { 1, 0.1 } }
+        for i = 1, 2 do
+            local line = f:CreateLine(nil, "OVERLAY")
+            line:SetThickness(1.5)
+            line:SetColorTexture(c[1], c[2], c[3], 1)
+            line:SetStartPoint("TOPLEFT", f, points[i][1] * size, -points[i][2] * size * 0.6)
+            line:SetEndPoint("TOPLEFT", f, points[i + 1][1] * size, -points[i + 1][2] * size * 0.6)
+        end
+    else
+        local text = UI.Text(f, "v", 10, colourKey or "muted", "CENTER")
+        text:SetPoint("CENTER")
+    end
+    return f
+end
+
+-- Make a button look like a dropdown: its text on the left, a chevron on the right.
+function UI.MakeDropdown(button)
+    button.label:ClearAllPoints()
+    button.label:SetPoint("LEFT", 8, 0)
+    button.label:SetPoint("RIGHT", -22, 0)
+    button.label:SetJustifyH("LEFT")
+    button.label:SetWordWrap(false)
+    button.chevron = UI.Chevron(button, 9, "muted")
+    button.chevron:SetPoint("RIGHT", -9, 0)
+    return button
+end
+

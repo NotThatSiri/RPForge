@@ -259,7 +259,7 @@ local function Picker(parent, width, choices, onPick, emptyText)
     b.label:SetPoint("RIGHT", -20, 0)
     b.label:SetJustifyH("LEFT")
     b.label:SetWordWrap(false)
-    local arrow = UI.Text(b, "v", 10, "muted", "CENTER")
+    local arrow = UI.Chevron(b, 9, "muted")
     arrow:SetPoint("RIGHT", -8, 0)
     function b:SetValue(value)
         self.value = value
@@ -280,14 +280,16 @@ local function Picker(parent, width, choices, onPick, emptyText)
     return b
 end
 
--- A text box with a "v" button listing suggestions.
+-- A text box with a small button (a chevron) listing suggestions.
 local function SuggestBox(parent, width, suggestions, onChange, onSuggest)
     local box = UI.EditBox(parent, width, 24)
     box:SetMaxLetters(80)
     box:SetScript("OnTextChanged", function(self, userInput)
         if userInput then RPF.SafeCall("text", onChange, self:GetText()) end
     end)
-    box.more = UI.Button(parent, "v", 24, 24)
+    box.more = UI.Button(parent, "", 24, 24)
+    box.more.chevron = UI.Chevron(box.more, 9, "muted")
+    box.more.chevron:SetPoint("CENTER", 0, -1)
     box.more:SetPoint("LEFT", box, "RIGHT", 2, 0)
     box.more:SetScript("OnClick", function(self)
         local items = {}

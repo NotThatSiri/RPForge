@@ -2,6 +2,45 @@
 
 All notable changes to RP Forge are listed here. Versions follow [Semantic Versioning](https://semver.org).
 
+## [0.6.3] - 2026-12-05
+
+### Changed
+- Dropdowns show a small chevron, drawn in your theme's colour, instead of a "v": the profile
+  switcher, the mention sound, how you know someone, relationship types and suggestions, the status
+  frame setting, an effect's skill, and the map pickers.
+
+### Fixed
+- The effects window was too narrow: the last ability and "health a minute" ran past its edge. It's
+  wider, and its buttons and fields fill it evenly.
+
+## [0.6.2] - 2026-12-05
+
+### Fixed
+- Your target's frame didn't show for other RP Forge users: their health was only asked for once their
+  profile had said they use RP Forge, which can take a while or not happen. Now any player you target
+  is asked (at most once a minute each); to players without RP Forge it's an addon message their game
+  ignores.
+
+### Added
+- **/rpf status check** with someone targeted: why their frame does or doesn't show (asked when,
+  heard or not, their addon and version).
+
+## [0.6.1] - 2026-12-05
+
+### Added
+- **Your status frame:** a small frame on your screen with your roleplay name, a health bar, and your
+  effects as a **buff bar**: each effect's icon with its time left. Hover one to read what it does;
+  right-click it to take it off.
+  - Choose when it shows: **In character** (Storyteller counts), **Out of character** (Looking for RP
+    counts), **Both** (to start) or **None**. Right-click the frame, use **Frame** on your sheet, or
+    /rpf status ic | ooc | both | none.
+- **Your target's status frame:** when you target an RP Forge user who shares their health, a second
+  frame shows their name, health and effects (hover an effect to read what it does). It goes away when
+  you have no such target. Targeting one asks them for their health if you don't have it yet. Turn it
+  off from the right-click menu.
+- Drag either frame where you like; the place is kept. "Put them back where they started" in the
+  right-click menu resets them.
+
 ## [0.6.0] - 2026-12-05
 
 The start of the Places & Triggers milestone, with more from effects first.

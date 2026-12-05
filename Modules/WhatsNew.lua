@@ -22,6 +22,14 @@ local function Chat() return RPF.GetModule("RPChat") end
 -- Newest first. id: stays the same forever (it remembers that you read it). action(): returns the button's
 -- label and what it does, or nil for no button.
 WhatsNew.NOTES = {
+    { id = "status-frames", version = "0.6.1", title = "Status frames",
+        body = "A small frame on your screen with your roleplay name, your health and your effects as a buff "
+            .. "bar: hover an effect to read it, right-click to take it off. Choose when it shows: In "
+            .. "character, Out of character, Both or None (right-click the frame, or Frame on your sheet).\n\n"
+            .. "Target an RP Forge user who shares their health and a second frame shows theirs: their health "
+            .. "and their effects (hover to read what each does). It goes away when you have no such target.\n\n"
+            .. "Drag either frame where you like.",
+        action = function() return "Open your sheet", function() UI.OpenWindow("sheet") end end },
     { id = "effects-2", version = "0.6.0", title = "More from effects",
         body = "Effects can do more now. Make your own with an icon from the game's icons, and tick \"Save it\" "
             .. "to use it again: it gets a button next to the ready-made ones, for all your characters. "

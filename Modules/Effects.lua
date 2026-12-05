@@ -337,7 +337,7 @@ end
 
 local function Build()
     window = CreateFrame("Frame", "RPForgeEffects", UIParent, UI.BACKDROP_TEMPLATE)
-    window:SetSize(460, 720)
+    window:SetSize(500, 720)
     window:SetPoint("CENTER", 120, 0)
     window:SetFrameStrata("DIALOG")
     window:SetToplevel(true)
@@ -392,8 +392,8 @@ local function Build()
     w.presets = {}
     for i, preset in ipairs(Effects.PRESETS) do
         local col, row = (i - 1) % 4, math.floor((i - 1) / 4)
-        local b = UI.Button(w, preset.name, 101, 24)
-        b:SetPoint("TOPLEFT", 16 + col * 106, y - 16 - row * 28)
+        local b = UI.Button(w, preset.name, 112, 24)
+        b:SetPoint("TOPLEFT", 16 + col * 118, y - 16 - row * 28)
         b:SetScript("OnClick", function() Effects.Add(preset) end)
         UI.Tooltip(b, preset.name, preset.tip .. (preset.minutes and (" " .. preset.minutes .. " minutes.") or ""))
         w.presets[i] = b
@@ -406,10 +406,10 @@ local function Build()
     w.savedButtons = {}
     for i = 1, SAVED_SHOWN do
         local col, row = (i - 1) % 4, math.floor((i - 1) / 4)
-        local b = UI.Button(w, "", 101, 24)
-        b:SetPoint("TOPLEFT", 16 + col * 106, y - 16 - row * 28)
+        local b = UI.Button(w, "", 112, 24)
+        b:SetPoint("TOPLEFT", 16 + col * 118, y - 16 - row * 28)
         b.label:SetWordWrap(false)
-        b.label:SetWidth(92)
+        b.label:SetWidth(102)
         b:RegisterForClicks("LeftButtonUp", "RightButtonUp")
         b:SetScript("OnClick", function(self, button)
             local s = Effects.Saved()[self.index]
@@ -436,10 +436,10 @@ local function Build()
     w.ownIcon:SetPoint("TOPLEFT", 16, y - 16)
     w.ownIcon:SetIcon(Effects.DEFAULT_ICON)
     UI.Tooltip(w.ownIcon, "Icon", "Pick an icon from the game's icons.")
-    w.ownName = UI.Field(w, "NAME", 170, 40, function() end)
+    w.ownName = UI.Field(w, "NAME", 190, 40, function() end)
     w.ownName:SetPoint("TOPLEFT", 64, y - 14)
-    w.ownMinutes = UI.Field(w, "MINUTES (EMPTY: UNTIL REMOVED)", 190, 4, function() end)
-    w.ownMinutes:SetPoint("TOPLEFT", 244, y - 14)
+    w.ownMinutes = UI.Field(w, "MINUTES (EMPTY: UNTIL REMOVED)", 210, 4, function() end)
+    w.ownMinutes:SetPoint("TOPLEFT", 270, y - 14)
     -- Steppers: - value +.
     local function Stepper(label, x, yy, get, set)
         local text = UI.Text(w, label, 10, "muted")
@@ -460,30 +460,30 @@ local function Build()
     w.steppers = {}
     for i, a in ipairs(RPF.Sheet.ABILITIES) do
         local key = a[1]
-        w.steppers[key] = Stepper(key, 16 + (i - 1) * 72, y - 64, function() return w.own.abilities[key] or 0 end,
+        w.steppers[key] = Stepper(key, 16 + (i - 1) * 78, y - 64, function() return w.own.abilities[key] or 0 end,
             function(v) w.own.abilities[key] = math.max(-10, math.min(10, v)) end)
     end
     -- One skill: pick which, then how much.
-    w.skillPick = UI.Button(w, "Skill: none  v", 130, 20)
+    w.skillPick = UI.MakeDropdown(UI.Button(w, "Skill: none", 130, 20))
     w.skillPick:SetPoint("TOPLEFT", 16, y - 118)
     w.skillPick:SetScript("OnClick", function(self)
-        local items = { { "None", function() w.own.skill = nil; w.own.skills = {}; self.label:SetText("Skill: none  v"); w.steppers.skill.Show() end } }
+        local items = { { "None", function() w.own.skill = nil; w.own.skills = {}; self.label:SetText("Skill: none"); w.steppers.skill.Show() end } }
         for _, s in ipairs(RPF.Sheet.SKILLS) do
             local key, name = s[1], s[2]
             items[#items + 1] = { name, function()
                 w.own.skill = key
                 w.own.skills = { [key] = w.own.skills[w.own.skill or ""] or 0 }
-                self.label:SetText(name .. "  v")
+                self.label:SetText(name)
                 w.steppers.skill.Show()
             end, checked = w.own.skill == key }
         end
         UI.ShowMenu(self, items)
     end)
-    w.steppers.skill = Stepper("SKILL", 152, y - 104, function() return w.own.skill and w.own.skills[w.own.skill] or 0 end,
+    w.steppers.skill = Stepper("SKILL", 160, y - 104, function() return w.own.skill and w.own.skills[w.own.skill] or 0 end,
         function(v) if w.own.skill then w.own.skills[w.own.skill] = math.max(-10, math.min(10, v)) end end)
-    w.steppers.maxHp = Stepper("MAX HEALTH", 236, y - 104, function() return w.own.maxHp end,
+    w.steppers.maxHp = Stepper("MAX HEALTH", 250, y - 104, function() return w.own.maxHp end,
         function(v) w.own.maxHp = math.max(-100, math.min(100, v)) end)
-    w.steppers.hp = Stepper("HEALTH A MINUTE", 340, y - 104, function() return w.own.hp end,
+    w.steppers.hp = Stepper("HEALTH A MINUTE", 366, y - 104, function() return w.own.hp end,
         function(v) w.own.hp = math.max(-20, math.min(20, v)) end)
     w.saveIt = UI.Toggle(w, "Save it to use again", nil, function() return w.own.save end, function(on) w.own.save = on end)
     w.saveIt:SetPoint("TOPLEFT", 16, y - 152)
@@ -507,7 +507,7 @@ local function Build()
         w.ownMinutes:SetValue("")
         w.own = { abilities = {}, skills = {}, hp = 0, maxHp = 0 }
         w.ownIcon:SetIcon(Effects.DEFAULT_ICON)
-        w.skillPick.label:SetText("Skill: none  v")
+        w.skillPick.label:SetText("Skill: none")
         for _, s in pairs(w.steppers) do s.Show() end
         w.saveIt:Refresh()
         w.problem:SetText("")
