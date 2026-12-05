@@ -248,8 +248,32 @@ UI.RegisterPage({
         local dice = UI.Button(frame, "Dice roller", 110, 24)
         dice:SetPoint("TOPRIGHT", -28, -24)
         dice:SetScript("OnClick", function() if RPF.Dice then RPF.Dice.Toggle() end end)
+        -- When your status frame shows (StatusFrames.lua).
+        local status = UI.Button(frame, "", 150, 24)
+        local function StatusLabel()
+            local mode = RPF.StatusFrames and RPF.StatusFrames.Mode() or "both"
+            for _, m in ipairs(RPF.StatusFrames and RPF.StatusFrames.MODES or {}) do
+                if m[1] == mode then return "Frame: " .. m[2] .. "  v" end
+            end
+            return "Frame  v"
+        end
+        status.label:SetText(StatusLabel())
+        status:SetScript("OnClick", function(self)
+            if not RPF.StatusFrames then return end
+            local items = {}
+            for _, m in ipairs(RPF.StatusFrames.MODES) do
+                local mode = m[1]
+                items[#items + 1] = { m[2], function()
+                    RPF.StatusFrames.SetMode(mode)
+                    self.label:SetText(StatusLabel())
+                end, checked = RPF.StatusFrames.Mode() == mode }
+            end
+            UI.ShowMenu(self, items)
+        end)
+        UI.Tooltip(status, "Your status frame", "A small frame on your screen with your health and effects. Show it In character, Out of character, Both, or None.")
         local effects = UI.Button(frame, "Effects", 90, 24)
         effects:SetPoint("RIGHT", dice, "LEFT", -8, 0)
+        status:SetPoint("RIGHT", effects, "LEFT", -8, 0)
         effects:SetScript("OnClick", function() if RPF.Effects then RPF.Effects.Toggle() end end)
         UI.Tooltip(effects, "Effects", "Put effects on yourself, such as Bleeding or Blessed, or make your own.")
         page.effects = UI.Text(frame, "", 11, "text", "RIGHT")

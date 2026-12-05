@@ -2,6 +2,22 @@
 
 All notable changes to RP Forge are listed here. Versions follow [Semantic Versioning](https://semver.org).
 
+## [0.6.1] - 2026-12-05
+
+### Added
+- **Your status frame:** a small frame on your screen with your roleplay name, a health bar, and your
+  effects as a **buff bar**: each effect's icon with its time left. Hover one to read what it does;
+  right-click it to take it off.
+  - Choose when it shows: **In character** (Storyteller counts), **Out of character** (Looking for RP
+    counts), **Both** (to start) or **None**. Right-click the frame, use **Frame** on your sheet, or
+    /rpf status ic | ooc | both | none.
+- **Your target's status frame:** when you target an RP Forge user who shares their health, a second
+  frame shows their name, health and effects (hover an effect to read what it does). It goes away when
+  you have no such target. Targeting one asks them for their health if you don't have it yet. Turn it
+  off from the right-click menu.
+- Drag either frame where you like; the place is kept. "Put them back where they started" in the
+  right-click menu resets them.
+
 ## [0.6.0] - 2026-12-05
 
 The start of the Places & Triggers milestone, with more from effects first.

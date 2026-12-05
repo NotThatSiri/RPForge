@@ -1,0 +1,282 @@
+-- RP Forge: status frames (Character, 0.6).
+--
+-- Two small frames on your screen, like the game's player and target frames, for roleplay:
+--   yours     your roleplay name, a health bar, and your effects as a buff bar (hover an icon to read it,
+--             right-click to take it off). Shown In character, Out of character, Both or None
+--             (settings.statusFrame; "both" to start). IC counts Storyteller; OOC counts Looking for RP.
+--   target's  when you target an RP Forge user who shares their health: their name, health and effects.
+--             Gone when you have no such target. (settings.targetStatus, on to start.)
+-- Both can be dragged; where you put them is kept (settings.statusPos, settings.targetStatusPos).
+-- Right-click a frame for its options. /rpf status ic | ooc | both | none.
+local _, RPF = ...
+local UI = RPF.UI
+
+local StatusFrames = {}
+RPF.StatusFrames = StatusFrames
+
+local WIDTH = 230
+local ICON, GAP, PER_ROW = 24, 4, 8
+local MODES = { { "ic", "In character" }, { "ooc", "Out of character" }, { "both", "Both" }, { "none", "None" } }
+StatusFrames.MODES = MODES
+
+local mine, theirs
+
+-- Settings -----------------------------------------------------------------------------------------------------
+
+function StatusFrames.Mode() return RPF.db.settings.statusFrame or "both" end
+function StatusFrames.TargetOn() return RPF.db.settings.targetStatus ~= false end
+
+-- Your roleplay status from your profile as others see it: "ic", "ooc", or nil when there's none.
+local function MyStatus()
+    local fields = RPF.Sharing.GetProfile(RPF.Sharing.MergedName("player")) or {}
+    local fc = fields.FC
+    if fc == "2" or fc == "4" then return "ic" end
+    if fc == "1" or fc == "3" then return "ooc" end
+    return nil
+end
+StatusFrames.MyStatus = MyStatus
+
+function StatusFrames.ShowsMine()
+    local mode = StatusFrames.Mode()
+    if mode == "none" then return false end
+    if mode == "both" then return true end
+    return MyStatus() == mode
+end
+
+-- Building a frame -------------------------------------------------------------------------------------------
+
+local function SavePosition(frame, key)
+    local point, _, relative, x, y = frame:GetPoint()
+    RPF.db.settings[key] = { point = point, relative = relative, x = x, y = y }
+end
+
+local function Place(frame, key, default)
+    local pos = RPF.db.settings[key]
+    frame:ClearAllPoints()
+    if type(pos) == "table" and pos.point then
+        frame:SetPoint(pos.point, UIParent, pos.relative or pos.point, pos.x or 0, pos.y or 0)
+    else
+        frame:SetPoint(default[1], UIParent, default[1], default[2], default[3])
+    end
+end
+
+local function OptionsMenu(owner)
+    local items = { { "Show my status:", nil, disabled = true } }
+    for _, m in ipairs(MODES) do
+        local mode = m[1]
+        items[#items + 1] = { "   " .. m[2], function() StatusFrames.SetMode(mode) end, checked = StatusFrames.Mode() == mode }
+    end
+    items[#items + 1] = "-"
+    items[#items + 1] = { "Show my target's status", function() StatusFrames.SetTargetOn(not StatusFrames.TargetOn()) end,
+        checked = StatusFrames.TargetOn() }
+    items[#items + 1] = { "Put them back where they started", function() StatusFrames.ResetPositions() end }
+    UI.ShowMenu(owner, items)
+end
+
+local function Build(name, posKey, default, isTarget)
+    local f = CreateFrame("Frame", name, UIParent, UI.BACKDROP_TEMPLATE)
+    f:SetSize(WIDTH, 60)
+    f:SetFrameStrata("MEDIUM")
+    f:SetClampedToScreen(true)
+    f:EnableMouse(true)
+    f:SetMovable(true)
+    f:RegisterForDrag("LeftButton")
+    f:SetScript("OnDragStart", function(self) self:StartMoving() end)
+    f:SetScript("OnDragStop", function(self)
+        self:StopMovingOrSizing()
+        SavePosition(self, posKey)
+    end)
+    f:SetScript("OnMouseUp", function(self, button) if button == "RightButton" then OptionsMenu(self) end end)
+    UI.Backdrop(f, "window", "border")
+    f.isTarget = isTarget
+    f.name = UI.Text(f, "", 12, "accent")
+    f.name:SetPoint("TOPLEFT", 8, -7)
+    f.name:SetPoint("RIGHT", -8, 0)
+    f.name:SetWordWrap(false)
+    f.bar = UI.Panel(f, "panelAlt", "border")
+    f.bar:SetPoint("TOPLEFT", 8, -24)
+    f.bar:SetPoint("RIGHT", -8, 0)
+    f.bar:SetHeight(14)
+    f.fill = f.bar:CreateTexture(nil, "ARTWORK")
+    f.fill:SetTexture(UI.WHITE)
+    f.fill:SetPoint("TOPLEFT", 1, -1)
+    f.fill:SetPoint("BOTTOMLEFT", 1, 1)
+    f.value = UI.Text(f.bar, "", 10, "text", "CENTER")
+    f.value:SetPoint("CENTER")
+    f.icons = {}
+    Place(f, posKey, default)
+    f.posKey, f.default = posKey, default
+    f:Hide()
+    return f
+end
+
+local function Icon(f, i)
+    local b = f.icons[i]
+    if not b then
+        b = UI.IconButton(f, ICON)
+        b.time = UI.Text(b, "", 9, "text", "CENTER")
+        b.time:SetPoint("TOP", b, "BOTTOM", 0, -1)
+        b:RegisterForClicks("LeftButtonUp", "RightButtonUp")
+        b:SetScript("OnEnter", function(self)
+            local e = self.effect
+            if not e then return end
+            GameTooltip:SetOwner(self, "ANCHOR_BOTTOMLEFT")
+            GameTooltip:AddLine(e.name, 1, 0.82, 0.45)
+            if e.what and e.what ~= "" then GameTooltip:AddLine(e.what, 0.9, 0.9, 0.9, true) end
+            if e.left then GameTooltip:AddLine(e.left, 0.7, 0.7, 0.7) end
+            if not f.isTarget then GameTooltip:AddLine("Right-click to take it off.", 0.6, 0.6, 0.6) end
+            GameTooltip:Show()
+        end)
+        b:SetScript("OnLeave", function() GameTooltip:Hide() end)
+        b:SetScript("OnClick", function(self, button)
+            if button == "RightButton" and not f.isTarget and self.effect and self.effect.id and RPF.Effects then
+                RPF.Effects.Remove(self.effect.id)
+            end
+        end)
+        f.icons[i] = b
+    end
+    b:Show()
+    return b
+end
+
+-- Fill a frame: name, health (cur, max) and effects { { name, icon, what, left, short, id } }.
+local function Fill(f, name, cur, max, effects)
+    f.name:SetText(name or "")
+    local state, colour = RPF.Health.State(cur, max)
+    f.value:SetText(cur .. " / " .. max .. "  " .. state)
+    local width = math.max(0, (f.bar:GetWidth() > 0 and f.bar:GetWidth() or (WIDTH - 16)) - 2)
+    f.fill:SetWidth(math.max(0.01, width * cur / max))
+    f.fill:SetShown(cur > 0)
+    local c = UI.Color(colour == "text" and "accent" or colour)
+    f.fill:SetVertexColor(c[1], c[2], c[3], 0.85)
+    for i, e in ipairs(effects) do
+        local b = Icon(f, i)
+        local col, row = (i - 1) % PER_ROW, math.floor((i - 1) / PER_ROW)
+        b:ClearAllPoints()
+        b:SetPoint("TOPLEFT", f, "TOPLEFT", 8 + col * (ICON + GAP), -44 - row * (ICON + 14))
+        b:SetIcon(e.icon or RPF.Effects.DEFAULT_ICON)
+        b.time:SetText(e.short or "")
+        b.effect = e
+    end
+    for i = #effects + 1, #f.icons do f.icons[i]:Hide() end
+    local rows = math.ceil(#effects / PER_ROW)
+    f:SetHeight(44 + rows * (ICON + 14) + (rows > 0 and 2 or 0))
+end
+
+-- "4m", "45s", "" (until removed).
+local function Short(effect)
+    local left = RPF.Effects.Left(effect)
+    if not left then return "" end
+    if left < 60 then return math.ceil(left) .. "s" end
+    if left < 3600 then return math.ceil(left / 60) .. "m" end
+    return math.floor(left / 3600) .. "h"
+end
+
+-- Yours ----------------------------------------------------------------------------------------------------------
+
+function StatusFrames.RenderMine()
+    if not RPF.Health or not RPF.Effects then return end
+    if not mine then mine = Build("RPForgeStatus", "statusPos", { "CENTER", -260, -190 }, false) end
+    if not StatusFrames.ShowsMine() or not RPF.Health.Data() then
+        mine:Hide()
+        return
+    end
+    local effects = {}
+    for _, e in ipairs(RPF.Effects.List()) do
+        effects[#effects + 1] = { id = e.id, name = e.name, icon = e.icon, what = RPF.Effects.Describe(e),
+            left = RPF.Effects.LeftText(e), short = Short(e) }
+    end
+    local me = RPF.Sharing.MergedName("player")
+    Fill(mine, RPF.Relationships and RPF.Relationships.Shown(me) or me, RPF.Health.Data().cur, RPF.Health.Max(), effects)
+    mine:Show()
+end
+
+-- Your target's ------------------------------------------------------------------------------------------------------
+
+local function TargetName()
+    if not UnitExists("target") or not UnitIsPlayer("target") then return nil end
+    local name = RPF.Sharing.MergedName("target")
+    if not name or name == RPF.Sharing.MergedName("player") then return nil end
+    return name
+end
+
+function StatusFrames.RenderTarget()
+    if not RPF.Health or not RPF.Effects then return end
+    if not theirs then theirs = Build("RPForgeTargetStatus", "targetStatusPos", { "CENTER", 0, -190 }, true) end
+    local name = StatusFrames.TargetOn() and TargetName()
+    local hp = name and RPF.Health.Of(name)
+    if not hp then
+        theirs:Hide()
+        return
+    end
+    local effects = {}
+    local details = RPF.Effects.DetailsOf(name)
+    if details then
+        for _, e in ipairs(details) do effects[#effects + 1] = { name = e.name, icon = e.icon, what = e.what } end
+    elseif hp.effects then
+        for effectName in hp.effects:gmatch("[^,]+") do effects[#effects + 1] = { name = strtrim(effectName) } end
+        RPF.Effects.Ask(name)
+    end
+    Fill(theirs, RPF.Relationships and RPF.Relationships.Shown(name) or name, hp.cur, hp.max, effects)
+    theirs:Show()
+end
+
+-- When things change ----------------------------------------------------------------------------------------------
+
+function StatusFrames.SetMode(mode)
+    RPF.db.settings.statusFrame = mode
+    StatusFrames.RenderMine()
+end
+
+function StatusFrames.SetTargetOn(on)
+    RPF.db.settings.targetStatus = on and true or false
+    StatusFrames.RenderTarget()
+end
+
+function StatusFrames.ResetPositions()
+    RPF.db.settings.statusPos, RPF.db.settings.targetStatusPos = nil, nil
+    for _, f in ipairs({ mine, theirs }) do
+        if f then Place(f, f.posKey, f.default) end
+    end
+end
+
+local function Both()
+    StatusFrames.RenderMine()
+    StatusFrames.RenderTarget()
+end
+
+RPF.Listen("DATA_READY", function()
+    C_Timer.After(1, Both)
+    -- Time left on your effects, every second.
+    if C_Timer.NewTicker then
+        C_Timer.NewTicker(1, function()
+            if mine and mine:IsShown() then RPF.SafeCall("status frame", StatusFrames.RenderMine) end
+        end)
+    end
+end)
+RPF.Listen("HEALTH_CHANGED", StatusFrames.RenderMine)
+RPF.Listen("EFFECTS_CHANGED", StatusFrames.RenderMine)
+RPF.Listen("PROFILE_CHANGED", StatusFrames.RenderMine)
+RPF.Listen("PERSON_UPDATED", function() StatusFrames.RenderMine(); StatusFrames.RenderTarget() end)
+RPF.Listen("HEALTH_HEARD", StatusFrames.RenderTarget)
+RPF.Listen("EFFECTS_HEARD", StatusFrames.RenderTarget)
+RPF.OnEvent("PLAYER_TARGET_CHANGED", function()
+    -- A new RP Forge target: ask for their health if it isn't known yet.
+    local name = TargetName()
+    local fields = name and RPF.Sharing.GetProfile(name)
+    local usesForge = fields and type(fields.VA) == "string" and fields.VA:find("RPForge/", 1, true) ~= nil
+    if usesForge and RPF.Health and not RPF.Health.Of(name) then RPF.Health.Ask(name) end
+    StatusFrames.RenderTarget()
+end)
+
+RPF.AddCommand("status", "Your status frame: /rpf status ic | ooc | both | none", function(rest)
+    rest = strlower(strtrim(tostring(rest or "")))
+    for _, m in ipairs(MODES) do
+        if rest == m[1] then
+            StatusFrames.SetMode(m[1])
+            RPF.Print("your status frame shows: " .. m[2] .. ".")
+            return
+        end
+    end
+    RPF.Print("try /rpf status ic, ooc, both or none (now: " .. StatusFrames.Mode() .. ").")
+end)
