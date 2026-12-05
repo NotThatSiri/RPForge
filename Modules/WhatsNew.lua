@@ -38,7 +38,8 @@ WhatsNew.NOTES = {
             .. "from 10 to 100 yards. Or type /rpf place The Rusty Anvil.\n\n"
             .. "RP Forge knows when you arrive, how long you stay and when you leave, and shows the place's name "
             .. "for a moment when you arrive, like a zone's. Your places are for all your characters.\n\n"
-            .. "Rules for your places came next: see Rules.",
+            .. "Each place shows the rules that happen there (+ A rule here makes one), and your places "
+            .. "show as small gold diamonds on your road's maps in the Diary and the book.",
         action = function() return "Open Places", function() UI.OpenWindow("places") end end },
     { id = "status-frames", version = "0.6.1", title = "Status frames",
         body = "A small frame on your screen with your roleplay name, your health and your effects as a buff "

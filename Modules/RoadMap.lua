@@ -18,6 +18,7 @@ local ROUND = "Interface\\CHARACTERFRAME\\TempPortraitAlphaMask" -- a filled cir
 local BREAK = 10 * 60   -- no line across a gap longer than this (you logged out, took a flight...)
 local MAX_POINTS = 600  -- the path is thinned to at most this many points
 
+local MARK = 7 -- a place marker's size
 local PIN_COLOURS = {
     person = "accent", quest = "good", group = "good", death = "bad", level = "warn", item = "warn",
     zone = "text", place = "text", dungeon = "accent", stay = "accent", flight = "text", gear = "warn", note = "accent", arrive = "accent",
@@ -208,7 +209,9 @@ function RoadMap.New(parent, colours, dotSize)
     Back(snap, "panelAlt", "border")
     snap.holder = CreateFrame("Frame", nil, snap)
     snap.holder:SetPoint("TOPLEFT", 1, -1)
-    snap.tiles, snap.lines, snap.dots, snap.pins, snap.overlays = {}, {}, {}, {}, {}
+    snap.tiles, snap.lines, snap.dots, snap.pins, snap.overlays, snap.marks = {}, {}, {}, {}, {}, {}
+    -- Your places (World > Places) as small diamonds; the Places page turns this off.
+    snap.showPlaces = true
     snap.none = UI.Text(snap, "There's no map to show for this place.", 11, "muted", "CENTER")
     snap.none:SetPoint("CENTER")
 
@@ -288,6 +291,41 @@ function RoadMap.New(parent, colours, dotSize)
         return pin
     end
 
+    -- A place marker: a small diamond (a square turned on its corner) with a dark edge.
+    local function Mark(i)
+        local mark = snap.marks[i]
+        if not mark then
+            mark = CreateFrame("Frame", nil, snap.holder)
+            mark:SetSize(MARK + 4, MARK + 4)
+            mark.edge = mark:CreateTexture(nil, "ARTWORK")
+            mark.edge:SetTexture(UI.WHITE)
+            mark.edge:SetSize(MARK + 2, MARK + 2)
+            mark.edge:SetPoint("CENTER")
+            mark.fill = mark:CreateTexture(nil, "OVERLAY")
+            mark.fill:SetTexture(UI.WHITE)
+            mark.fill:SetSize(MARK - 1, MARK - 1)
+            mark.fill:SetPoint("CENTER")
+            if mark.edge.SetRotation then
+                mark.edge:SetRotation(math.pi / 4)
+                mark.fill:SetRotation(math.pi / 4)
+            end
+            mark:EnableMouse(true)
+            mark:SetScript("OnEnter", function(self)
+                local p = self.place
+                GameTooltip:SetOwner(self, "ANCHOR_RIGHT")
+                GameTooltip:AddLine(p.name, 1, 1, 1)
+                GameTooltip:AddLine("Your place: " .. RPF.Places.KindName(p.kind) .. ", " .. p.size .. " yards", 0.7, 0.7, 0.7)
+                local rules = RPF.Rules and RPF.Rules.ForPlace(p) or {}
+                for _, r in ipairs(rules) do GameTooltip:AddLine("Rule: " .. r.name, 0.7, 0.7, 0.7) end
+                GameTooltip:Show()
+            end)
+            mark:SetScript("OnLeave", function() GameTooltip:Hide() end)
+            snap.marks[i] = mark
+        end
+        mark:Show()
+        return mark
+    end
+
     local function HideAll(list) for _, item in pairs(list) do item:Hide() end end
 
     -- Draw mapID at (at most) width x height, keeping the map's shape. Returns the size used.
@@ -295,7 +333,7 @@ function RoadMap.New(parent, colours, dotSize)
     -- view (optional): { zoom, left, top } to show exactly that part (the large map, dragged or zoomed).
     function snap:Draw(mapID, trail, events, width, height, closeUp, view)
         self.args = { mapID, trail, events, width, height, closeUp }
-        HideAll(self.tiles); HideAll(self.lines); HideAll(self.dots); HideAll(self.pins)
+        HideAll(self.tiles); HideAll(self.lines); HideAll(self.dots); HideAll(self.pins); HideAll(self.marks)
         local layer, textures = RoadMap.Art(mapID)
         if not layer then
             self:SetSize(width, math.min(height, 120))
@@ -413,6 +451,26 @@ function RoadMap.New(parent, colours, dotSize)
                 pin.edge2:SetVertexColor(edge[1] * 0.6, edge[2] * 0.6, edge[3] * 0.6, 1)
                 pin:ClearAllPoints()
                 pin:SetPoint("CENTER", self.holder, "TOPLEFT", x * w, -y * h)
+            end
+        end
+
+        -- Your places on this map, under the dots.
+        if self.showPlaces and RPF.Places then
+            local j = 0
+            local fill, edge = Colour("warn"), Colour("text")
+            for _, p in ipairs(RPF.Places.All()) do
+                local m, x, y = p.map, p.x, p.y
+                if m and x and m ~= mapID then m, x, y = ToZone(m, x, y) end
+                if m == mapID and x and y then
+                    j = j + 1
+                    local mark = Mark(j)
+                    mark.place = p
+                    mark:SetFrameLevel(self.holder:GetFrameLevel() + 3)
+                    mark.fill:SetVertexColor(fill[1], fill[2], fill[3], 1)
+                    mark.edge:SetVertexColor(edge[1] * 0.6, edge[2] * 0.6, edge[3] * 0.6, 1)
+                    mark:ClearAllPoints()
+                    mark:SetPoint("CENTER", self.holder, "TOPLEFT", x * w, -y * h)
+                end
             end
         end
         return w + 2, h + 2

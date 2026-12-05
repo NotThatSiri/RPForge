@@ -2,6 +2,17 @@
 
 All notable changes to RP Forge are listed here. Versions follow [Semantic Versioning](https://semver.org).
 
+## [0.6.9] - 2026-12-05
+
+Places & Triggers part 4: seeing your places.
+
+### Added
+- **Your places on your road's maps**: small gold diamonds on the maps in the Diary, the book and the
+  large map (hover one for its name, kind, size and rules). They're drawn under your road's dots.
+- **Rules here** on each place (World > Places): the rules that happen there, for it by name or for any
+  place of its kind (click one to open it; hover to read it), and **+ A rule here** to make one for
+  this place, empty or from a ready-made one.
+
 ## [0.6.8] - 2026-12-05
 
 ### Changed
