@@ -32,6 +32,13 @@ end
 
 function Health.SharingOn() return RPF.db.settings.shareHealth ~= false end
 
+-- Your max health with your effects (Effects.lua): +5 max health from an effect counts here.
+function Health.Max()
+    local hp = Health.Data()
+    if not hp then return 1 end
+    return math.max(1, hp.max + (RPF.Effects and RPF.Effects.MaxHpBonus() or 0))
+end
+
 -- The state of cur out of max: label and colour key.
 function Health.State(cur, max)
     cur, max = tonumber(cur) or 0, math.max(1, tonumber(max) or 1)
@@ -54,7 +61,7 @@ function Health.Set(cur, max)
     local hp = Health.Data()
     if not hp then return end
     hp.max = math.max(1, math.min(MAX_HP, math.floor(tonumber(max) or hp.max)))
-    hp.cur = math.max(0, math.min(hp.max, math.floor(tonumber(cur) or hp.cur)))
+    hp.cur = math.max(0, math.min(Health.Max(), math.floor(tonumber(cur) or hp.cur)))
     RPF.Send("HEALTH_CHANGED")
     Share()
 end
@@ -81,7 +88,7 @@ local function Payload()
     local hp = Health.Data()
     if not hp then return nil end
     local effects = RPF.Effects and RPF.Effects.Names() or ""
-    return hp.cur .. SEP .. hp.max .. SEP .. (UnitGUID and UnitGUID("player") or "") .. SEP .. effects:sub(1, 150)
+    return hp.cur .. SEP .. Health.Max() .. SEP .. (UnitGUID and UnitGUID("player") or "") .. SEP .. effects:sub(1, 150)
 end
 
 local function SendNow()
@@ -129,7 +136,7 @@ function Health.Of(name)
     if name and me and Bare(name) == Bare(me) then
         local hp = Health.SharingOn() and Health.Data()
         local effects = RPF.Effects and RPF.Effects.Names() or ""
-        return hp and { cur = hp.cur, max = hp.max, at = time(), effects = effects ~= "" and effects or nil } or nil
+        return hp and { cur = hp.cur, max = Health.Max(), at = time(), effects = effects ~= "" and effects or nil } or nil
     end
     local item = known[Bare(name)]
     if item and time() - item.at < FRESH then return item end
@@ -270,16 +277,19 @@ end
 function Health.RenderPanel(panel)
     local hp = Health.Data()
     if not panel or not hp then return end
-    local state, colour = Health.State(hp.cur, hp.max)
+    local max = Health.Max()
+    local state, colour = Health.State(hp.cur, max)
     panel.state:SetText(state)
     UI.SetTextColor(panel.state, colour)
-    panel.value:SetText(hp.cur .. " / " .. hp.max)
-    local width = math.max(0, (panel.bar:GetWidth() - 2) * hp.cur / hp.max)
+    panel.value:SetText(hp.cur .. " / " .. max)
+    local width = math.max(0, (panel.bar:GetWidth() - 2) * hp.cur / max)
     panel.fill:SetWidth(math.max(0.01, width))
     panel.fill:SetShown(hp.cur > 0)
     local c = UI.Color(colour == "text" and "accent" or colour)
     panel.fill:SetVertexColor(c[1], c[2], c[3], 0.85)
-    panel.max:SetText(tostring(hp.max))
+    -- Your own max, and what effects add to it.
+    local bonus = max - hp.max
+    panel.max:SetText(tostring(hp.max) .. (bonus ~= 0 and (" " .. UI.ColorCode(bonus > 0 and "good" or "bad") .. RPF.Sheet.Signed(bonus) .. "|r") or ""))
     panel.share:Refresh()
 end
 
@@ -302,5 +312,14 @@ RPF.AddCommand("hp", "Your health: /rpf hp -3 (take), /rpf hp +4 (heal), /rpf hp
         return
     end
     hp = Health.Data()
-    RPF.Print("health: " .. Health.Text(hp.cur, hp.max) .. ".")
+    RPF.Print("health: " .. Health.Text(hp.cur, Health.Max()) .. ".")
+end)
+
+-- Effects changed your max: keep your health within it.
+RPF.Listen("EFFECTS_CHANGED", function()
+    local hp = Health.Data()
+    if hp and hp.cur > Health.Max() then
+        hp.cur = Health.Max()
+        RPF.Send("HEALTH_CHANGED")
+    end
 end)

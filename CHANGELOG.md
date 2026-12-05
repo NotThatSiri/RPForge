@@ -2,6 +2,24 @@
 
 All notable changes to RP Forge are listed here. Versions follow [Semantic Versioning](https://semver.org).
 
+## [0.6.0] - 2026-12-05
+
+The start of the Places & Triggers milestone, with more from effects first.
+
+### Added
+- **Save your own effects** to use again: tick "Save it" when you make one. Saved effects get a button
+  next to the ready-made ones, for all your characters (up to 12; one with the same name is replaced).
+  Right-click one to delete it.
+- **Icons** for effects: the ready-made ones have the game's icons, and your own pick any game icon.
+  They show in the effects window and on your sheet.
+- Effects can raise or lower **one skill** ("+3 to Stealth") and your **max health** ("+5 max health"),
+  as well as abilities and health each minute. Your health stays within your max when an effect ends.
+- **Others' effects explained:** on someone's profile, their effects show with their icons, and hovering
+  them tells what each does. Opening their profile asks them for it.
+
+### Fixed
+- When several effects wore off at the same moment, the list could trip over itself.
+
 ## [0.5.7] - 2026-11-29
 
 ### Fixed

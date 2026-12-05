@@ -183,12 +183,46 @@ local function RenderInto(v, field, seenText, fallbackName)
 end
 
 -- Health after race, class and status, when it's shared (Health.lua): "Health 12 / 20, Hurt".
+-- Their effects with icons, when they've told what each does (Effects.lua); hover them to read it.
 local function AddHealth(v, name)
+    if v.effectsHover then v.effectsHover.list = nil; v.effectsHover:Hide() end
     local hp = RPF.Health and name and RPF.Health.Of(name)
     if not hp then return end
     local state, colour = RPF.Health.State(hp.cur, hp.max)
+    local effects = ""
+    local details = hp.effects and RPF.Effects and RPF.Effects.DetailsOf(name)
+    if details and #details > 0 then
+        local parts = {}
+        for _, e in ipairs(details) do
+            parts[#parts + 1] = UI.IconMarkup(e.icon or RPF.Effects.DEFAULT_ICON, 14) .. " " .. e.name
+        end
+        effects = "   " .. table.concat(parts, "  ")
+        -- Hovering the line reads what each effect does.
+        if not v.effectsHover then
+            v.effectsHover = CreateFrame("Frame", nil, v.frame)
+            v.effectsHover:SetAllPoints(v.sub)
+            v.effectsHover:EnableMouse(true)
+            v.effectsHover:SetScript("OnEnter", function(self)
+                if not self.list then return end
+                GameTooltip:SetOwner(self, "ANCHOR_BOTTOM")
+                GameTooltip:AddLine("Effects", 1, 0.82, 0.45)
+                for _, e in ipairs(self.list) do
+                    GameTooltip:AddLine(UI.IconMarkup(e.icon or RPF.Effects.DEFAULT_ICON, 14) .. " " .. e.name, 1, 1, 1)
+                    if e.what and e.what ~= "" then GameTooltip:AddLine("   " .. e.what, 0.8, 0.8, 0.8, true) end
+                end
+                GameTooltip:Show()
+            end)
+            v.effectsHover:SetScript("OnLeave", function() GameTooltip:Hide() end)
+        end
+        v.effectsHover.list = details
+        v.effectsHover:Show()
+    elseif hp.effects then
+        effects = "   " .. UI.ColorCode("muted") .. hp.effects .. "|r"
+        -- Ask them what their effects do (shown as soon as they answer).
+        if RPF.Effects and name ~= Sharing.MergedName("player") then RPF.Effects.Ask(name) end
+    end
     v.sub:SetText(v.sub:GetText() .. "   " .. UI.ColorCode(colour) .. "Health " .. hp.cur .. " / " .. hp.max .. ", " .. state .. "|r"
-        .. (hp.effects and ("   " .. UI.ColorCode("muted") .. hp.effects .. "|r") or ""))
+        .. effects)
 end
 
 -- Build the viewer layout on a page. addButtons(v) adds buttons at the top right and returns the
@@ -709,3 +743,9 @@ RPF.Listen("HEALTH_HEARD", function(sender)
         == strlower((tostring(sender):gsub("%-.*$", ""))) then RenderProfile() end
 end)
 RPF.Listen("HEALTH_CHANGED", function() if mine and mine.frame:IsVisible() then RenderMine() end end)
+RPF.Listen("EFFECTS_HEARD", function(sender)
+    if viewer and viewer.frame:IsVisible() and viewing and strlower((tostring(viewing):gsub("%-.*$", "")))
+        == strlower((tostring(sender):gsub("%-.*$", ""))) then RenderProfile() end
+end)
+RPF.Listen("EFFECTS_CHANGED", function() if mine and mine.frame:IsVisible() then RenderMine() end end)
+

@@ -106,6 +106,18 @@ able to grow towards full 5e later.
 | 3 | Health | Your character's health, shared with RP Forge users (on your tooltip and profile) so roleplay fights read the same for everyone |
 | 4 | Effects | Timed effects you put on yourself (Bleeding, Blessed...) that change your sheet or your health. A storyteller giving effects to others comes with Campaigns (0.11), places giving them with Places & Triggers (0.6) |
 
+## 0.6 Places & Triggers in detail
+
+Places you save in the world, and simple rules that make things happen there, for your own character.
+Rules a storyteller runs for a group come with Campaigns (0.11); sharing places comes with packs (0.7).
+
+| Order | Part | Contents |
+|---|---|---|
+| 1 | Effects, part 2 | Save your own effects to use again; icons for effects; effects that change one skill or your max health; others' effects explained (what each does) on their profile |
+| 2 | Places | Save a place where you stand or by clicking the map: name, size (10 to 100 yards), kind (tavern, camp, home, shrine, market, danger...); RP Forge knows when you enter, stay in or leave one. For your account, so all your characters can use them |
+| 3 | Rules | When (enter, leave, stay N minutes, an emote there) / If (In Character, an effect or not, health below, time of day) / Then (add or remove an effect, heal or take damage, a line in your RP chat, a line on your road); ready-made rules to start from (campfire rest, tavern, shrine, danger) |
+| 4 | Seeing places | A Places page with a map snapshot and the rules of each; your places as markers on your road's maps |
+
 ## Principles
 
 - **Players decide.** Content is made in game and shared in packs; the addon provides the tools.

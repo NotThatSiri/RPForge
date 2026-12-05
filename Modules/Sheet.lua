@@ -68,6 +68,7 @@ function Sheet.SkillBonus(key)
     local sheet, skill = Sheet.Data(), Sheet.Skill(key)
     if not sheet or not skill then return 0 end
     return Sheet.AbilityMod(skill[3]) + (sheet.skills[key] and sheet.proficiency or 0)
+        + (RPF.Effects and RPF.Effects.SkillBonus(key) or 0)
 end
 
 function Sheet.SetScore(key, score)
@@ -152,7 +153,8 @@ local function Render()
     -- Effects on you now, with the time left.
     local parts = {}
     for _, e in ipairs(RPF.Effects and RPF.Effects.List() or {}) do
-        parts[#parts + 1] = e.name .. " " .. UI.ColorCode("muted") .. RPF.Effects.LeftText(e) .. "|r"
+        parts[#parts + 1] = UI.IconMarkup(e.icon or RPF.Effects.DEFAULT_ICON, 14) .. " " .. e.name .. " "
+            .. UI.ColorCode("muted") .. RPF.Effects.LeftText(e) .. "|r"
     end
     page.effects:SetText(#parts > 0 and (UI.ColorCode("muted") .. "Effects:|r " .. table.concat(parts, ", ")) or "")
 end
