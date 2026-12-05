@@ -2,6 +2,13 @@
 
 All notable changes to RP Forge are listed here. Versions follow [Semantic Versioning](https://semver.org).
 
+## [0.7.3] - 2026-12-05
+
+### Changed
+- **Inventory** under Character: opens your bag and your gear beside the window, with how full your bag
+  is, your Armor and what you're wearing.
+- **Items** moved to a new **Forge** section, for making things.
+
 ## [0.7.2] - 2026-12-05
 
 ### Added

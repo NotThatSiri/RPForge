@@ -930,9 +930,9 @@ end
 UI.RegisterPage({
     key = "items",
     title = "Items",
-    section = "Character",
-    sectionOrder = 2,
-    order = 30,
+    section = "Forge", -- making things: items now, more to come
+    sectionOrder = 5,
+    order = 10,
     build = function(frame)
         page = frame
         local heading = UI.Text(frame, "Items", 20, "accent")
@@ -948,7 +948,7 @@ UI.RegisterPage({
         local open = UI.Button(frame, "My bag", 80, 24)
         open:SetPoint("LEFT", new, "RIGHT", 6, 0)
         open:SetScript("OnClick", function() Items.ToggleBag() end)
-        local hint = UI.Text(frame, "Your own items for roleplay, for all your characters.", 11, "muted")
+        local hint = UI.Text(frame, "Make your own items for roleplay, for all your characters.", 11, "muted")
         hint:SetPoint("TOPLEFT", 28, -56)
         page.rows = {}
         for i = 1, ROWS do

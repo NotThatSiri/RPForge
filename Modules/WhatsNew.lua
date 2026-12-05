@@ -33,7 +33,7 @@ WhatsNew.NOTES = {
             .. "RP gear is roleplay only: it has nothing to do with your real equipment.",
         action = function() return "Open my gear", function() if RPF.Gear then RPF.Gear.Open() end end end },
     { id = "items", version = "0.7.0", title = "Items and your bag",
-        body = "Make your own items for roleplay: Character > Items. Give one a name, an icon, a quality colour, "
+        body = "Make your own items for roleplay: Forge > Items. Give one a name, an icon, a quality colour, "
             .. "a kind (from weapon to love letter, or your own) and some words, and say what using it does: an effect (ale makes you Tipsy), healing, a line in "
             .. "your RP chat or on your road, and whether it's used up.\n\n"
             .. "Put some in your bag (/rpf bag): right-click to use, click to move, shift-click to split or "
