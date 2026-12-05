@@ -39,6 +39,8 @@ end
 
 -- The roleplay addons someone uses, from their VA field ("TotalRP3/2.9;RPForge/0.6.10"):
 -- { { name = "Total RP 3", version = "2.9", key = "TotalRP3" }, ... } in the order they list them.
+-- Short names, as tooltips show them.
+local ADDON_SHORT = { RPForge = "RP Forge", TotalRP3 = "TRP3", KinshipRP = "Kinship", MyRolePlay = "MRP", XRP = "XRP" }
 local ADDON_NAMES = { RPForge = "RP Forge", TotalRP3 = "Total RP 3", KinshipRP = "Kinship", MyRolePlay = "MyRolePlay",
     XRP = "XRP", GnomTEC_Badge = "GnomTEC Badge" }
 function Sharing.AddonsOf(va)
@@ -50,19 +52,21 @@ function Sharing.AddonsOf(va)
         local library = key and (key == "MSP" or key == "Chomp" or key:match("^Lib")) or false
         if key and key ~= "" and not seen[key] and not library then
             seen[key] = true
-            list[#list + 1] = { key = key, name = ADDON_NAMES[key] or key, version = version or "" }
+            list[#list + 1] = { key = key, name = ADDON_NAMES[key] or key, short = ADDON_SHORT[key] or ADDON_NAMES[key] or key,
+                version = version or "" }
         end
     end
     return list
 end
 
--- "Total RP 3 and RP Forge": the names, for a line of text. Nil when there are none.
+-- "TRP3 2.9 x RP Forge 0.6.10": short names with versions, for a line of text. Nil when there are none.
 function Sharing.AddonsText(va)
     local names = {}
-    for _, a in ipairs(Sharing.AddonsOf(va)) do names[#names + 1] = a.name end
+    for _, a in ipairs(Sharing.AddonsOf(va)) do
+        names[#names + 1] = a.short .. (a.version ~= "" and (" " .. a.version) or "")
+    end
     if #names == 0 then return nil end
-    if #names == 1 then return names[1] end
-    return table.concat(names, ", ", 1, #names - 1) .. " and " .. names[#names]
+    return table.concat(names, " x ")
 end
 
 -- Our profile field -> MSP field.

@@ -257,11 +257,8 @@ function Journal.Connections(name)
     fields = fields or (heard and heard.fields)
     local va = fields and Plain(fields.VA)
     if type(va) == "string" and va ~= "" then
-        local parts = {}
-        for _, a in ipairs(Sharing.AddonsOf and Sharing.AddonsOf(va) or {}) do
-            parts[#parts + 1] = a.name .. (a.version ~= "" and (" " .. a.version) or "")
-        end
-        if #parts > 0 then Line("Uses " .. table.concat(parts, " and "), "muted") end
+        local addons = Sharing.AddonsText and Sharing.AddonsText(va)
+        if addons then Line("Uses " .. addons, "muted") end
     end
     local met = entry.met or entry.added
     if met then
