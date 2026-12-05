@@ -306,11 +306,44 @@ local function ShowList(owner, list, current, onPick)
     UI.ShowMenu(owner, items)
 end
 
-local function PlaceChoices()
-    local list = {}
-    for _, k in ipairs(RPF.Places.KINDS) do list[#list + 1] = { "kind:" .. k[1], "any " .. k[2] } end
-    for _, p in ipairs(RPF.Places.All()) do list[#list + 1] = { p.id, p.name } end
-    return list
+-- Save the spot where you stand as a place for this rule: named after the area you're in, of the kind
+-- the rule had ("any Camp" makes a camp). Nil when there's no map position (a dungeon, a flight).
+function Rules.NewPlaceHere(rule)
+    local kind = type(rule.when.place) == "string" and rule.when.place:match("^kind:(.+)") or nil
+    if not kind then
+        local old = RPF.Places.Get(rule.when.place)
+        kind = old and old.kind or "other"
+    end
+    local area = GetSubZoneText and GetSubZoneText() or ""
+    if area == "" and GetZoneText then area = GetZoneText() or "" end
+    local place = RPF.Places.Add({ name = area ~= "" and area or "A new place", kind = kind })
+    if not place then
+        RPF.Print("there's no map position here (inside a dungeon, or on a flight).")
+        return nil
+    end
+    rule.when.place = place.id
+    Changed()
+    return place
+end
+
+-- The place menu: your places, any place of a kind, and a new place where you stand.
+local function ShowPlaces(owner, rule)
+    local current = rule.when.place
+    local function Pick(place) return function() rule.when.place = place; Changed() end end
+    local items = { { "Your places", nil, disabled = true } }
+    local places = RPF.Places.All()
+    for _, p in ipairs(places) do
+        items[#items + 1] = { p.name .. "  " .. UI.ColorCode("muted") .. "(" .. RPF.Places.KindName(p.kind) .. ")|r",
+            Pick(p.id), checked = current == p.id }
+    end
+    if #places == 0 then items[#items + 1] = { "None saved yet", nil, disabled = true } end
+    items[#items + 1] = { "+ A new place where I stand", function() Rules.NewPlaceHere(rule) end }
+    items[#items + 1] = "-"
+    items[#items + 1] = { "Any place of a kind", nil, disabled = true }
+    for _, k in ipairs(RPF.Places.KINDS) do
+        items[#items + 1] = { "any " .. k[2], Pick("kind:" .. k[1]), checked = current == "kind:" .. k[1] }
+    end
+    UI.ShowMenu(owner, items)
 end
 
 local function EffectChoices()
@@ -432,7 +465,7 @@ local function BuildEditor(frame)
     e.whenPlace:SetPoint("LEFT", e.whenKind, "RIGHT", 6, 0)
     e.whenPlace:SetScript("OnClick", function(self)
         local r = Selected()
-        if r then ShowList(self, PlaceChoices(), r.when.place, function(place) r.when.place = place; Changed() end) end
+        if r then ShowPlaces(self, r) end
     end)
     e.whenMinutes = Stepper(e, function() local r = Selected(); return r and r.when.minutes or 1 end,
         function(v) local r = Selected(); if r then r.when.minutes = v end end, 1, 120)

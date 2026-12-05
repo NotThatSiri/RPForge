@@ -2,6 +2,13 @@
 
 All notable changes to RP Forge are listed here. Versions follow [Semantic Versioning](https://semver.org).
 
+## [0.6.8] - 2026-12-05
+
+### Changed
+- A rule's place menu lists **your places first** (with their kind), then "any place of a kind", and
+  has **+ A new place where I stand**: it saves the spot, named after the area you're in and of the
+  kind the rule had ("any Camp" makes a camp), and uses it for the rule.
+
 ## [0.6.7] - 2026-12-05
 
 Places & Triggers part 3: rules.
