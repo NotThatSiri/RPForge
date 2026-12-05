@@ -1,13 +1,17 @@
--- RP Forge: effects (Character, 0.5).
+-- RP Forge: effects (Character, 0.5; part 2 in 0.6).
 --
 -- Timed effects you put on yourself: Bleeding, Blessed, Exhausted, or your own. An effect can change
--- abilities (their modifiers, so their checks and skills roll with it) and health each minute, for a number
--- of minutes or until you remove it. Health only changes while you're logged in (nothing ticks while
--- you're away), and you're told when an effect wears off. The names are shared with your health
--- (Health.lua), so RP Forge users see "Effects: Bleeding, Blessed" on your tooltip and profile.
+-- abilities (their modifiers, so their checks and skills roll with it), one skill, your max health, and
+-- health each minute, for a number of minutes or until you remove it. Health only changes while you're
+-- logged in (nothing ticks while you're away), and you're told when an effect wears off. Each effect has
+-- an icon from the game's icons.
 --
--- RPF.char.sheet.effects = { { id, name, started, duration (seconds, or nil), abilities = { WIS = 2 },
---   hpPerMinute, lastTick } }
+-- Your own effects can be saved to use again (RPF.db.savedEffects, for all your characters). The names are
+-- shared with your health (Health.lua), so RP Forge users see "Effects: Bleeding, Blessed" on your tooltip
+-- and profile; opening your profile asks for the details ("EQ"/"EF"), so they can read what each does.
+--
+-- RPF.char.sheet.effects = { { id, name, icon, started, duration (seconds, or nil), abilities = { WIS = 2 },
+--   skills = { stealth = 2 }, maxHp, hpPerMinute, lastTick } }
 local _, RPF = ...
 local UI = RPF.UI
 
@@ -15,17 +19,19 @@ local Effects = {}
 RPF.Effects = Effects
 
 local AWAY = 5 * 60 -- a longer gap between ticks: you were logged out, nothing ticks for it
+local SAVED_MAX = 12
 
 -- Ready-made effects.
 Effects.PRESETS = {
-    { name = "Bleeding", minutes = 5, hpPerMinute = -1, tip = "Lose 1 health a minute." },
-    { name = "Blessed", minutes = 10, abilities = { WIS = 2 }, tip = "+2 to Wisdom." },
-    { name = "Inspired", minutes = 10, abilities = { CHA = 2 }, tip = "+2 to Charisma." },
-    { name = "Poisoned", minutes = 10, abilities = { STR = -2, DEX = -2 }, tip = "-2 to Strength and Dexterity." },
-    { name = "Exhausted", abilities = { STR = -2, DEX = -2 }, tip = "-2 to Strength and Dexterity, until you rest." },
-    { name = "Resting", minutes = 10, hpPerMinute = 1, tip = "Gain 1 health a minute." },
-    { name = "Tipsy", minutes = 30, abilities = { DEX = -2, CHA = 2 }, tip = "-2 to Dexterity, +2 to Charisma." },
+    { name = "Bleeding", icon = "Interface\\Icons\\Ability_Gouge", minutes = 5, hpPerMinute = -1, tip = "Lose 1 health a minute." },
+    { name = "Blessed", icon = "Interface\\Icons\\Spell_Holy_HolyBolt", minutes = 10, abilities = { WIS = 2 }, tip = "+2 to Wisdom." },
+    { name = "Inspired", icon = "Interface\\Icons\\Spell_Holy_MindSooth", minutes = 10, abilities = { CHA = 2 }, tip = "+2 to Charisma." },
+    { name = "Poisoned", icon = "Interface\\Icons\\Spell_Nature_NullifyPoison", minutes = 10, abilities = { STR = -2, DEX = -2 }, tip = "-2 to Strength and Dexterity." },
+    { name = "Exhausted", icon = "Interface\\Icons\\Spell_Nature_Sleep", abilities = { STR = -2, DEX = -2 }, tip = "-2 to Strength and Dexterity, until you rest." },
+    { name = "Resting", icon = "Interface\\Icons\\Spell_Nature_Rejuvenation", minutes = 10, hpPerMinute = 1, tip = "Gain 1 health a minute." },
+    { name = "Tipsy", icon = "Interface\\Icons\\INV_Drink_04", minutes = 30, abilities = { DEX = -2, CHA = 2 }, tip = "-2 to Dexterity, +2 to Charisma." },
 }
+Effects.DEFAULT_ICON = "Interface\\Icons\\INV_Misc_QuestionMark"
 
 -- Data ---------------------------------------------------------------------------------------------------------
 
@@ -57,33 +63,51 @@ function Effects.List()
     local list = Store()
     if not list then return {} end
     local now = time()
+    -- Take the worn-off ones away first, then tell everyone (who may ask for the list again).
+    local gone = {}
     for i = #list, 1, -1 do
         local left = Effects.Left(list[i], now)
-        if left and left <= 0 then
-            local gone = table.remove(list, i)
-            RPF.Print(gone.name .. " has worn off.")
-            Changed()
-        end
+        if left and left <= 0 then table.insert(gone, 1, table.remove(list, i)) end
     end
+    for _, e in ipairs(gone) do RPF.Print(e.name .. " has worn off.") end
+    if #gone > 0 then Changed() end
     return list
 end
 
--- Put an effect on yourself: { name, minutes (nil: until removed), abilities, hpPerMinute }.
+local function Clamp(v, low, high) return math.max(low, math.min(high, math.floor(tonumber(v) or 0))) end
+
+-- A clean copy of what an effect does: { name, icon, minutes, abilities, skills, maxHp, hpPerMinute }.
+local function Clean(spec)
+    local abilities, skills = {}, {}
+    for key, value in pairs(spec.abilities or {}) do
+        value = Clamp(value, -10, 10)
+        if value ~= 0 then abilities[key] = value end
+    end
+    for key, value in pairs(spec.skills or {}) do
+        value = Clamp(value, -10, 10)
+        if value ~= 0 and RPF.Sheet.Skill(key) then skills[key] = value end
+    end
+    local minutes = tonumber(spec.minutes)
+    return {
+        name = strtrim(tostring(spec.name or "")):sub(1, 40),
+        icon = spec.icon,
+        minutes = minutes and minutes > 0 and math.floor(minutes) or nil,
+        abilities = abilities, skills = skills,
+        maxHp = Clamp(spec.maxHp, -100, 100), hpPerMinute = Clamp(spec.hpPerMinute, -20, 20),
+    }
+end
+
+-- Put an effect on yourself: { name, icon, minutes (nil: until removed), abilities, skills, maxHp, hpPerMinute }.
 function Effects.Add(spec)
     local list = Store()
     if not list or not spec or not spec.name or strtrim(spec.name) == "" then return nil end
+    local clean = Clean(spec)
     local n = 1
     for _, e in ipairs(list) do n = math.max(n, (e.id or 0) + 1) end
-    local abilities = {}
-    for key, value in pairs(spec.abilities or {}) do
-        value = math.floor(tonumber(value) or 0)
-        if value ~= 0 then abilities[key] = math.max(-10, math.min(10, value)) end
-    end
-    local minutes = tonumber(spec.minutes)
     local effect = {
-        id = n, name = strtrim(spec.name):sub(1, 40), started = time(), lastTick = time(),
-        duration = minutes and minutes > 0 and math.floor(minutes * 60) or nil,
-        abilities = abilities, hpPerMinute = math.floor(tonumber(spec.hpPerMinute) or 0),
+        id = n, name = clean.name, icon = clean.icon, started = time(), lastTick = time(),
+        duration = clean.minutes and clean.minutes * 60 or nil,
+        abilities = clean.abilities, skills = clean.skills, maxHp = clean.maxHp, hpPerMinute = clean.hpPerMinute,
     }
     list[#list + 1] = effect
     Changed()
@@ -102,20 +126,37 @@ function Effects.Remove(id)
     end
 end
 
--- What your effects add to an ability's modifier.
+-- What your effects add to an ability's modifier, a skill's bonus, and your max health.
 function Effects.AbilityBonus(key)
     local total = 0
     for _, e in ipairs(Effects.List()) do total = total + (e.abilities and e.abilities[key] or 0) end
     return total
 end
 
--- "+2 to Wisdom, 1 health a minute" for an effect.
+function Effects.SkillBonus(key)
+    local total = 0
+    for _, e in ipairs(Effects.List()) do total = total + (e.skills and e.skills[key] or 0) end
+    return total
+end
+
+function Effects.MaxHpBonus()
+    local total = 0
+    for _, e in ipairs(Effects.List()) do total = total + (e.maxHp or 0) end
+    return total
+end
+
+-- "+2 to Wisdom, +2 to Stealth, +5 max health, lose 1 health a minute." for an effect.
 function Effects.Describe(effect)
     local parts = {}
     for _, a in ipairs(RPF.Sheet.ABILITIES) do
         local v = effect.abilities and effect.abilities[a[1]]
         if v and v ~= 0 then parts[#parts + 1] = RPF.Sheet.Signed(v) .. " to " .. a[2] end
     end
+    for _, s in ipairs(RPF.Sheet.SKILLS) do
+        local v = effect.skills and effect.skills[s[1]]
+        if v and v ~= 0 then parts[#parts + 1] = RPF.Sheet.Signed(v) .. " to " .. s[2] end
+    end
+    if effect.maxHp and effect.maxHp ~= 0 then parts[#parts + 1] = RPF.Sheet.Signed(effect.maxHp) .. " max health" end
     local hp = effect.hpPerMinute or 0
     if hp < 0 then parts[#parts + 1] = "lose " .. -hp .. " health a minute"
     elseif hp > 0 then parts[#parts + 1] = "gain " .. hp .. " health a minute" end
@@ -130,6 +171,41 @@ function Effects.Names()
     for _, e in ipairs(Effects.List()) do names[#names + 1] = e.name end
     return table.concat(names, ", ")
 end
+
+-- Saved effects (yours, for all your characters) ----------------------------------------------------------------
+
+function Effects.Saved()
+    RPF.db.savedEffects = RPF.db.savedEffects or {}
+    return RPF.db.savedEffects
+end
+
+-- Save an effect to use again (one with the same name is replaced). false when the list is full.
+function Effects.Save(spec)
+    local clean = Clean(spec)
+    if clean.name == "" then return false end
+    local saved = Effects.Saved()
+    for i, s in ipairs(saved) do
+        if strlower(s.name) == strlower(clean.name) then
+            saved[i] = clean
+            Changed()
+            return true
+        end
+    end
+    if #saved >= SAVED_MAX then return false end
+    saved[#saved + 1] = clean
+    Changed()
+    return true
+end
+
+function Effects.DeleteSaved(index)
+    local saved = Effects.Saved()
+    if saved[index] then
+        table.remove(saved, index)
+        Changed()
+    end
+end
+
+-- Ticking -------------------------------------------------------------------------------------------------------
 
 -- Every few seconds: health changes for each whole minute that's passed, and worn-off effects go.
 function Effects.Tick()
@@ -163,10 +239,74 @@ RPF.Listen("DATA_READY", function()
     end
 end)
 
+-- Others' effects in detail --------------------------------------------------------------------------------------
+-- "EQ" asks someone for their effects; "EF" answers: name, icon and what it does, for each (as many as fit).
+
+local ITEM, FIELD = "\030", "\029"
+local details = {} -- bare name -> { at, list = { { name, icon, what } } }
+local askedAt = {}
+
+local function Bare(name) return strlower((tostring(name or ""):gsub("%-.*$", ""))) end
+
+local function DetailsPayload()
+    local parts, length = {}, 0
+    for _, e in ipairs(Effects.List()) do
+        local icon = e.icon and tostring(e.icon):gsub("^Interface\\Icons\\", "") or ""
+        local item = e.name:gsub("[%c]", "") .. FIELD .. icon:gsub("[%c]", "") .. FIELD .. Effects.Describe(e):sub(1, 70)
+        if length + #item + 1 > 200 then break end
+        parts[#parts + 1] = item
+        length = length + #item + 1
+    end
+    return table.concat(parts, ITEM)
+end
+
+RPF.Comm.On("EQ", function(_, sender)
+    if RPF.Health and not RPF.Health.SharingOn() then return end
+    RPF.Comm.Send("EF", DetailsPayload(), "WHISPER", sender)
+end)
+
+RPF.Comm.On("EF", function(payload, sender)
+    local list = {}
+    for item in tostring(payload or ""):gmatch("[^" .. ITEM .. "]+") do
+        local name, icon, what = strsplit(FIELD, item)
+        if name and name ~= "" then
+            -- A file ID stays a number; a short name gets the icons folder back.
+            if icon == "" then icon = nil
+            elseif tonumber(icon) then icon = tonumber(icon)
+            elseif icon and not icon:find("[\\/]") then icon = "Interface\\Icons\\" .. icon end
+            list[#list + 1] = { name = name:sub(1, 40), icon = icon, what = what and what:sub(1, 80) or "" }
+        end
+    end
+    details[Bare(sender)] = { at = time(), list = list }
+    RPF.Send("EFFECTS_HEARD", sender)
+end)
+
+-- Ask someone for their effects in detail (at most once a minute each).
+function Effects.Ask(name)
+    local bare = Bare(name)
+    if bare == "" or (askedAt[bare] and GetTime() - askedAt[bare] < 60) then return end
+    askedAt[bare] = GetTime()
+    RPF.Comm.Send("EQ", "1", "WHISPER", name)
+end
+
+-- Someone's effects in detail, if they told: { { name, icon, what } } or nil. Yours: your own.
+function Effects.DetailsOf(name)
+    local me = RPF.Sharing and RPF.Sharing.MergedName("player")
+    if me and Bare(name) == Bare(me) then
+        local list = {}
+        for _, e in ipairs(Effects.List()) do list[#list + 1] = { name = e.name, icon = e.icon, what = Effects.Describe(e) } end
+        return list
+    end
+    local d = details[Bare(name)]
+    if d and time() - d.at < 30 * 60 then return d.list end
+    return nil
+end
+
 -- The window -------------------------------------------------------------------------------------------------
 
 local window
 local ROWS = 6
+local SAVED_SHOWN = 8
 
 local function Render()
     if not window then return end
@@ -176,17 +316,28 @@ local function Render()
         row:SetShown(e ~= nil)
         if e then
             row.id = e.id
+            row.icon:SetIcon(e.icon or Effects.DEFAULT_ICON)
             row.name:SetText(e.name)
             row.what:SetText(Effects.Describe(e))
             row.left:SetText(Effects.LeftText(e))
         end
     end
     window.none:SetShown(#list == 0)
+    local saved = Effects.Saved()
+    for i, b in ipairs(window.savedButtons) do
+        local s = saved[i]
+        b:SetShown(s ~= nil)
+        if s then
+            b.index = i
+            b.label:SetText(s.name)
+        end
+    end
+    window.noSaved:SetShown(#saved == 0)
 end
 
 local function Build()
     window = CreateFrame("Frame", "RPForgeEffects", UIParent, UI.BACKDROP_TEMPLATE)
-    window:SetSize(460, 560)
+    window:SetSize(460, 720)
     window:SetPoint("CENTER", 120, 0)
     window:SetFrameStrata("DIALOG")
     window:SetToplevel(true)
@@ -214,8 +365,11 @@ local function Build()
         row:SetHeight(36)
         row:SetPoint("TOPLEFT", 16, -62 - (i - 1) * 40)
         row:SetPoint("RIGHT", w, "RIGHT", -16, 0)
+        row.icon = UI.IconButton(row, 28)
+        row.icon:SetPoint("LEFT", 4, 0)
+        row.icon:EnableMouse(false)
         row.name = UI.Text(row, "", 12, "accent")
-        row.name:SetPoint("TOPLEFT", 8, -5)
+        row.name:SetPoint("TOPLEFT", 40, -5)
         row.what = UI.Text(row, "", 10, "muted")
         row.what:SetPoint("TOPLEFT", row.name, "BOTTOMLEFT", 0, -3)
         row.what:SetPoint("RIGHT", -110, 0)
@@ -245,16 +399,48 @@ local function Build()
         w.presets[i] = b
     end
 
+    -- Your saved ones: click to add, right-click to delete.
+    y = y - 16 - 2 * 28 - 8
+    local savedLabel = UI.Text(w, "YOUR SAVED ONES (RIGHT-CLICK TO DELETE)", 10, "muted")
+    savedLabel:SetPoint("TOPLEFT", 16, y)
+    w.savedButtons = {}
+    for i = 1, SAVED_SHOWN do
+        local col, row = (i - 1) % 4, math.floor((i - 1) / 4)
+        local b = UI.Button(w, "", 101, 24)
+        b:SetPoint("TOPLEFT", 16 + col * 106, y - 16 - row * 28)
+        b.label:SetWordWrap(false)
+        b.label:SetWidth(92)
+        b:RegisterForClicks("LeftButtonUp", "RightButtonUp")
+        b:SetScript("OnClick", function(self, button)
+            local s = Effects.Saved()[self.index]
+            if not s then return end
+            if button == "RightButton" then
+                UI.ShowMenu(self, { { "Delete " .. s.name, function() Effects.DeleteSaved(self.index) end }, { "Keep it", nil } })
+            else
+                Effects.Add(s)
+            end
+        end)
+        w.savedButtons[i] = b
+    end
+    w.noSaved = UI.Text(w, "None yet: tick \"Save it\" when you make one below.", 11, "muted")
+    w.noSaved:SetPoint("TOPLEFT", 16, y - 20)
+
     -- Your own.
-    y = y - 16 - 2 * 28 - 10
+    y = y - 16 - 2 * 28 - 8
     local ownLabel = UI.Text(w, "YOUR OWN", 10, "muted")
     ownLabel:SetPoint("TOPLEFT", 16, y)
-    w.ownName = UI.Field(w, "NAME", 200, 40, function() end)
-    w.ownName:SetPoint("TOPLEFT", 16, y - 14)
-    w.ownMinutes = UI.Field(w, "MINUTES (EMPTY: UNTIL REMOVED)", 200, 4, function() end)
-    w.ownMinutes:SetPoint("TOPLEFT", 228, y - 14)
-    -- Ability changes and health a minute: small - value + steppers.
-    w.own = { abilities = {}, hp = 0 }
+    w.own = { abilities = {}, skills = {}, hp = 0, maxHp = 0 }
+    w.ownIcon = UI.IconButton(w, 40, function()
+        UI.PickIcon(w.own.icon, function(icon) w.own.icon = icon; w.ownIcon:SetIcon(icon) end)
+    end)
+    w.ownIcon:SetPoint("TOPLEFT", 16, y - 16)
+    w.ownIcon:SetIcon(Effects.DEFAULT_ICON)
+    UI.Tooltip(w.ownIcon, "Icon", "Pick an icon from the game's icons.")
+    w.ownName = UI.Field(w, "NAME", 170, 40, function() end)
+    w.ownName:SetPoint("TOPLEFT", 64, y - 14)
+    w.ownMinutes = UI.Field(w, "MINUTES (EMPTY: UNTIL REMOVED)", 190, 4, function() end)
+    w.ownMinutes:SetPoint("TOPLEFT", 244, y - 14)
+    -- Steppers: - value +.
     local function Stepper(label, x, yy, get, set)
         local text = UI.Text(w, label, 10, "muted")
         text:SetPoint("TOPLEFT", x, yy)
@@ -269,7 +455,7 @@ local function Build()
         minus:SetScript("OnClick", function() set(get() - 1); Show() end)
         plus:SetScript("OnClick", function() set(get() + 1); Show() end)
         Show()
-        return { Show = Show, minus = minus, plus = plus, value = value }
+        return { Show = Show, minus = minus, plus = plus, value = value, label = text }
     end
     w.steppers = {}
     for i, a in ipairs(RPF.Sheet.ABILITIES) do
@@ -277,25 +463,58 @@ local function Build()
         w.steppers[key] = Stepper(key, 16 + (i - 1) * 72, y - 64, function() return w.own.abilities[key] or 0 end,
             function(v) w.own.abilities[key] = math.max(-10, math.min(10, v)) end)
     end
-    w.steppers.hp = Stepper("HEALTH A MINUTE", 16, y - 104, function() return w.own.hp end,
+    -- One skill: pick which, then how much.
+    w.skillPick = UI.Button(w, "Skill: none  v", 130, 20)
+    w.skillPick:SetPoint("TOPLEFT", 16, y - 118)
+    w.skillPick:SetScript("OnClick", function(self)
+        local items = { { "None", function() w.own.skill = nil; w.own.skills = {}; self.label:SetText("Skill: none  v"); w.steppers.skill.Show() end } }
+        for _, s in ipairs(RPF.Sheet.SKILLS) do
+            local key, name = s[1], s[2]
+            items[#items + 1] = { name, function()
+                w.own.skill = key
+                w.own.skills = { [key] = w.own.skills[w.own.skill or ""] or 0 }
+                self.label:SetText(name .. "  v")
+                w.steppers.skill.Show()
+            end, checked = w.own.skill == key }
+        end
+        UI.ShowMenu(self, items)
+    end)
+    w.steppers.skill = Stepper("SKILL", 152, y - 104, function() return w.own.skill and w.own.skills[w.own.skill] or 0 end,
+        function(v) if w.own.skill then w.own.skills[w.own.skill] = math.max(-10, math.min(10, v)) end end)
+    w.steppers.maxHp = Stepper("MAX HEALTH", 236, y - 104, function() return w.own.maxHp end,
+        function(v) w.own.maxHp = math.max(-100, math.min(100, v)) end)
+    w.steppers.hp = Stepper("HEALTH A MINUTE", 340, y - 104, function() return w.own.hp end,
         function(v) w.own.hp = math.max(-20, math.min(20, v)) end)
+    w.saveIt = UI.Toggle(w, "Save it to use again", nil, function() return w.own.save end, function(on) w.own.save = on end)
+    w.saveIt:SetPoint("TOPLEFT", 16, y - 152)
+    w.saveIt:SetWidth(200)
     w.add = UI.Button(w, "Add", 100, 26, "primary")
-    w.add:SetPoint("TOPRIGHT", -16, y - 112)
+    w.add:SetPoint("TOPRIGHT", -16, y - 150)
     w.add:SetScript("OnClick", function()
         local name = strtrim(w.ownName.box:GetText() or "")
         if name == "" then
             w.problem:SetText("Give it a name first.")
             return
         end
-        Effects.Add({ name = name, minutes = tonumber(w.ownMinutes.box:GetText()), abilities = w.own.abilities, hpPerMinute = w.own.hp })
+        local spec = { name = name, icon = w.own.icon, minutes = tonumber(w.ownMinutes.box:GetText()),
+            abilities = w.own.abilities, skills = w.own.skills, maxHp = w.own.maxHp, hpPerMinute = w.own.hp }
+        if w.own.save and not Effects.Save(spec) then
+            w.problem:SetText("Your saved list is full: delete one first (right-click it).")
+            return
+        end
+        Effects.Add(spec)
         w.ownName:SetValue("")
         w.ownMinutes:SetValue("")
-        w.own = { abilities = {}, hp = 0 }
+        w.own = { abilities = {}, skills = {}, hp = 0, maxHp = 0 }
+        w.ownIcon:SetIcon(Effects.DEFAULT_ICON)
+        w.skillPick.label:SetText("Skill: none  v")
         for _, s in pairs(w.steppers) do s.Show() end
+        w.saveIt:Refresh()
         w.problem:SetText("")
     end)
     w.problem = UI.Text(w, "", 11, "bad")
-    w.problem:SetPoint("TOPLEFT", 16, y - 142)
+    w.problem:SetPoint("TOPLEFT", 16, y - 182)
+    w.problem:SetPoint("RIGHT", w, "RIGHT", -16, 0)
     w.since = 0
     w:SetScript("OnUpdate", function(self, elapsed)
         self.since = (self.since or 0) + elapsed

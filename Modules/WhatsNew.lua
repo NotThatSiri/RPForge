@@ -22,6 +22,14 @@ local function Chat() return RPF.GetModule("RPChat") end
 -- Newest first. id: stays the same forever (it remembers that you read it). action(): returns the button's
 -- label and what it does, or nil for no button.
 WhatsNew.NOTES = {
+    { id = "effects-2", version = "0.6.0", title = "More from effects",
+        body = "Effects can do more now. Make your own with an icon from the game's icons, and tick \"Save it\" "
+            .. "to use it again: it gets a button next to the ready-made ones, for all your characters. "
+            .. "Right-click a saved one to delete it.\n\n"
+            .. "An effect can now raise or lower one skill (+3 Stealth) and your max health (+5), as well as "
+            .. "your abilities and health each minute. The ready-made ones have icons.\n\n"
+            .. "On someone's profile, their effects show with icons: hover them to read what each one does.",
+        action = function() return "Open your effects", function() if RPF.Effects then RPF.Effects.Open() end end end },
     { id = "effects", version = "0.5.6", title = "Effects",
         body = "Put effects on your character: Bleeding, Blessed, Inspired, Poisoned, Exhausted, Resting or "
             .. "Tipsy, or make your own with a name, how long it lasts, changes to your abilities, and health "
@@ -406,7 +414,7 @@ end
 
 -- Lines: the versions grouped by their first two numbers (0.3.38 is on the 0.3 line), each a milestone.
 local LINE_NAMES = { ["0.1"] = "Foundation", ["0.2"] = "Profile & Persona", ["0.3"] = "Chat", ["0.4"] = "Journal",
-    ["0.5"] = "Character" }
+    ["0.5"] = "Character", ["0.6"] = "Places & Triggers" }
 local function Line(version) return tostring(version):match("^(%d+%.%d+)") or tostring(version) end
 WhatsNew.Line = Line
 
