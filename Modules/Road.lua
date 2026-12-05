@@ -12,6 +12,7 @@
 --   group     joined a group, others joined, parted ways
 --   person    wrote someone into your Journal (how = "added"), or ran into someone in it ("met")
 --   flight    took a flight (from, to)
+--   arrive    arrived at one of your own places (Places.lua)
 --   gear      put on a piece of gear you hadn't worn before (new, old: item links)
 --   note      an event you wrote yourself (text)
 -- Any event can be edited (RoadEditor.lua): text replaces how it reads; at, where and map/x/y move it;
@@ -178,6 +179,8 @@ function Road.Line(event)
         return "Came by " .. tostring(event.link or event.name) .. (event.count and event.count > 1 and (" x" .. event.count) or "") .. "."
     elseif kind == "stay" then
         return "Stayed at " .. tostring(event.name) .. (event.seconds and (", " .. Road.Duration(event.seconds)) or "") .. "."
+    elseif kind == "arrive" then
+        return "Arrived at " .. tostring(event.name) .. "."
     elseif kind == "flight" then
         return "Flew to " .. tostring(event.to) .. (event.from and (" from " .. event.from) or "") .. "."
     elseif kind == "gear" then
@@ -384,7 +387,15 @@ local function CheckPlace()
     -- (New places come from the game's "Discovered ..." message, below; this only follows where you are.)
     road.visited[zone] = true
     road.seeded = true
-    if type(sub) == "string" and sub ~= "" and sub ~= zone then Road.Visit(sub, zone) else Road.Visit(zone, zone) end
+    -- In one of your places (Places.lua): the stay is there, by your name for it.
+    local mine = Road.MyPlaceHere and Road.MyPlaceHere()
+    if mine then
+        Road.Visit(mine.name, zone)
+    elseif type(sub) == "string" and sub ~= "" and sub ~= zone then
+        Road.Visit(sub, zone)
+    else
+        Road.Visit(zone, zone)
+    end
 end
 Road.CheckPlace = CheckPlace
 
@@ -975,3 +986,34 @@ function Road.Remove(event)
     table.remove(Road.Events(), index)
     Changed(event)
 end
+
+-- Your places --------------------------------------------------------------------------------------------------
+-- Arriving at one of your places goes on your road, and while you're there your stay is named after it.
+
+local ARRIVE_AGAIN = 15 * 60 -- stepping out and back in within this isn't arriving again
+local arrived = {}           -- place id -> time() you last arrived
+
+-- The place of yours you're in now (the smallest, when you're in more than one), or nil.
+function Road.MyPlaceHere()
+    if not RPF.Places then return nil end
+    local best
+    for _, h in ipairs(RPF.Places.Here()) do
+        if not best or (h.place.size or 25) < (best.size or 25) then best = h.place end
+    end
+    return best
+end
+
+RPF.Listen("PLACE_ENTERED", function(place)
+    local zone = RPF.RoadMap and RPF.RoadMap.Name(place.map) or (GetRealZoneText and GetRealZoneText()) or ""
+    if not arrived[place.id] or time() - arrived[place.id] > ARRIVE_AGAIN then
+        Road.Record("arrive", { name = place.name, where = place.name .. (zone ~= "" and (", " .. zone) or ""),
+            map = place.map, x = place.x, y = place.y })
+    end
+    arrived[place.id] = time()
+    CheckPlace()
+end)
+
+RPF.Listen("PLACE_LEFT", function(place)
+    arrived[place.id] = time()
+    CheckPlace()
+end)

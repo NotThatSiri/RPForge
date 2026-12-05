@@ -2,6 +2,14 @@
 
 All notable changes to RP Forge are listed here. Versions follow [Semantic Versioning](https://semver.org).
 
+## [0.6.5] - 2026-12-05
+
+### Added
+- Your places and your road work together: arriving at one of your places goes on your road ("Arrived at
+  The Rusty Anvil."; stepping out and back in within 15 minutes doesn't count again), and while you're
+  there your stay is named after it ("The Rusty Anvil, Elwynn Forest, 45 min") in the Diary, the book and
+  Together, instead of the game's area. In more than one of your places, the smallest counts.
+
 ## [0.6.4] - 2026-12-05
 
 Places & Triggers part 2: places.

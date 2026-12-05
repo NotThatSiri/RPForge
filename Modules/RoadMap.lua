@@ -20,7 +20,7 @@ local MAX_POINTS = 600  -- the path is thinned to at most this many points
 
 local PIN_COLOURS = {
     person = "accent", quest = "good", group = "good", death = "bad", level = "warn", item = "warn",
-    zone = "text", place = "text", dungeon = "accent", stay = "accent", flight = "text", gear = "warn", note = "accent",
+    zone = "text", place = "text", dungeon = "accent", stay = "accent", flight = "text", gear = "warn", note = "accent", arrive = "accent",
 }
 
 -- The map's name: "Elwynn Forest".
