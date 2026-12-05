@@ -22,6 +22,15 @@ local function Chat() return RPF.GetModule("RPChat") end
 -- Newest first. id: stays the same forever (it remembers that you read it). action(): returns the button's
 -- label and what it does, or nil for no button.
 WhatsNew.NOTES = {
+    { id = "items", version = "0.7.0", title = "Items and your bag",
+        body = "Make your own items for roleplay: Character > Items. Give one a name, an icon, a quality colour "
+            .. "and some words, and say what using it does: an effect (ale makes you Tipsy), healing, a line in "
+            .. "your RP chat or on your road, and whether it's used up.\n\n"
+            .. "Put some in your bag (/rpf bag): right-click to use, click to move, shift-click to split or "
+            .. "throw away. Rules can give you items or check that you have one.\n\n"
+            .. "RP Forge items are roleplay only: they are not game items, have no gold value and are never "
+            .. "traded for gold. RP Forge never touches your real items or money.",
+        action = function() return "Open Items", function() UI.OpenWindow("items") end end },
     { id = "rules", version = "0.6.7", title = "Rules",
         body = "Rules for your places: World > Rules. When you arrive at a place, leave it, stay a while, or do "
             .. "an emote there (/sit, /pray, /drink...), if you're in character, have an effect or not, are hurt, "
@@ -441,7 +450,7 @@ end
 
 -- Lines: the versions grouped by their first two numbers (0.3.38 is on the 0.3 line), each a milestone.
 local LINE_NAMES = { ["0.1"] = "Foundation", ["0.2"] = "Profile & Persona", ["0.3"] = "Chat", ["0.4"] = "Journal",
-    ["0.5"] = "Character", ["0.6"] = "Places & Triggers" }
+    ["0.5"] = "Character", ["0.6"] = "Places & Triggers", ["0.7"] = "Items & Packs" }
 local function Line(version) return tostring(version):match("^(%d+%.%d+)") or tostring(version) end
 WhatsNew.Line = Line
 

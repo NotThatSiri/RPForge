@@ -2,6 +2,25 @@
 
 All notable changes to RP Forge are listed here. Versions follow [Semantic Versioning](https://semver.org).
 
+## [0.7.0] - 2026-12-05
+
+Items & Packs part 1: items and your bag.
+
+### Added
+- **Items** (Character > Items, /rpf items): make your own items for roleplay. Each has a name, an icon
+  from the game's icons, a quality colour (poor to legendary), a kind (food, drink, potion, trinket,
+  document, tool, other), words shown in its tooltip, and how many fit in a stack. Say what **using it**
+  does: an effect (a ready-made or saved one), healing, a line in your RP chat, a line on your road,
+  and whether it's used up. Your items are for all your characters.
+- **Your bag** (/rpf bag, or My bag on the Items page): 32 slots for each character. Put items in from
+  the Items page. Right-click to use; click to pick up and click a slot to put it down (onto the same
+  item's stack, or swap); shift-click to split a stack or throw it away. Tooltips look like the game's.
+- **Rules and items**: "If I have / don't have the item", and "Then give me / take the item". For
+  example: stay at any Market for 5 minutes and get Fresh Bread.
+- **Roleplay only**: RP Forge items are made up for your stories. They are not game items, have no gold
+  value, and are never traded for gold; RP Forge never touches your real items, the trade window, mail,
+  the auction house or your money. Every item's tooltip, the bag and the Items page say so.
+
 ## [0.6.10] - 2026-12-05
 
 ### Added

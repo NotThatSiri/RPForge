@@ -16,9 +16,17 @@ RPF.Rules = Rules
 
 Rules.WHENS = { { "enter", "I arrive at" }, { "leave", "I leave" }, { "stay", "I stay at" }, { "emote", "I do an emote at" } }
 Rules.IFS = { { "ic", "I'm in character" }, { "has", "I have the effect" }, { "lacks", "I don't have the effect" },
-    { "hpBelow", "My health is below" }, { "part", "It's" } }
+    { "hpBelow", "My health is below" }, { "part", "It's" }, { "hasItem", "I have the item" }, { "lacksItem", "I don't have the item" } }
 Rules.THENS = { { "add", "Add the effect" }, { "remove", "Remove the effect" }, { "heal", "Heal" }, { "damage", "Take damage" },
-    { "chat", "A line in my RP chat" }, { "road", "A line on my road" } }
+    { "chat", "A line in my RP chat" }, { "road", "A line on my road" }, { "giveItem", "Give me the item" },
+    { "takeItem", "Take the item" } }
+
+-- An item's name for a rule (items are by id; one that was deleted says so).
+local function ItemName(id)
+    local item = RPF.Items and RPF.Items.Get(id)
+    return item and item.name or "an item that's gone"
+end
+local function IsItemKind(kind) return kind == "hasItem" or kind == "lacksItem" or kind == "giveItem" or kind == "takeItem" end
 Rules.EMOTES = { { "SIT", "/sit" }, { "KNEEL", "/kneel" }, { "PRAY", "/pray" }, { "DRINK", "/drink" }, { "EAT", "/eat" },
     { "SLEEP", "/sleep" }, { "DANCE", "/dance" }, { "BOW", "/bow" }, { "CHEER", "/cheer" }, { "TOAST", "/toast" } }
 Rules.PARTS = { { "morning", "morning" }, { "afternoon", "afternoon" }, { "evening", "evening" }, { "night", "night" } }
@@ -118,7 +126,9 @@ function Rules.Sentence(rule)
         elseif c.kind == "has" then ifs[#ifs + 1] = "I have " .. (c.effect or "?")
         elseif c.kind == "lacks" then ifs[#ifs + 1] = "I don't have " .. (c.effect or "?")
         elseif c.kind == "hpBelow" then ifs[#ifs + 1] = "my health is below " .. (c.n or 0)
-        elseif c.kind == "part" then ifs[#ifs + 1] = "it's " .. (c.part or "?") end
+        elseif c.kind == "part" then ifs[#ifs + 1] = "it's " .. (c.part or "?")
+        elseif c.kind == "hasItem" then ifs[#ifs + 1] = "I have " .. ItemName(c.item)
+        elseif c.kind == "lacksItem" then ifs[#ifs + 1] = "I don't have " .. ItemName(c.item) end
     end
     if #ifs > 0 then text = text .. ", if " .. table.concat(ifs, " and ") end
     local thens = {}
@@ -128,7 +138,9 @@ function Rules.Sentence(rule)
         elseif t.kind == "heal" then thens[#thens + 1] = "heal " .. (t.n or 0)
         elseif t.kind == "damage" then thens[#thens + 1] = "take " .. (t.n or 0) .. " damage"
         elseif t.kind == "chat" then thens[#thens + 1] = "\"" .. (t.text or "") .. "\" in my RP chat"
-        elseif t.kind == "road" then thens[#thens + 1] = "\"" .. (t.text or "") .. "\" on my road" end
+        elseif t.kind == "road" then thens[#thens + 1] = "\"" .. (t.text or "") .. "\" on my road"
+        elseif t.kind == "giveItem" then thens[#thens + 1] = "give me " .. ItemName(t.item)
+        elseif t.kind == "takeItem" then thens[#thens + 1] = "take " .. ItemName(t.item) end
     end
     return text .. ", then " .. (#thens > 0 and table.concat(thens, ", ") or "nothing yet") .. "."
 end
@@ -185,6 +197,10 @@ function Rules.IfsHold(rule)
             if not hp or hp.cur >= (c.n or 0) then return false end
         elseif c.kind == "part" then
             if PartNow() ~= c.part then return false end
+        elseif c.kind == "hasItem" then
+            if not (RPF.Items and RPF.Items.Count(c.item) > 0) then return false end
+        elseif c.kind == "lacksItem" then
+            if RPF.Items and RPF.Items.Count(c.item) > 0 then return false end
         end
     end
     return true
@@ -211,6 +227,10 @@ function Rules.Run(rule)
             end
         elseif t.kind == "road" and t.text and t.text ~= "" then
             if RPF.Road then RPF.Road.Record("note", { text = t.text, custom = true }) end
+        elseif t.kind == "giveItem" and RPF.Items and RPF.Items.Get(t.item) then
+            if RPF.Items.Add(t.item, 1) == 0 then RPF.Print("your bag is full: no room for " .. ItemName(t.item) .. ".") end
+        elseif t.kind == "takeItem" and RPF.Items then
+            RPF.Items.Take(t.item, 1)
         end
     end
 end
@@ -384,6 +404,10 @@ local function Line(parent, kinds, getList, index, y)
                 if kind == "add" or kind == "remove" or kind == "has" or kind == "lacks" then list[index].effect = Rules.EffectNames()[1] end
                 if kind == "heal" or kind == "damage" or kind == "hpBelow" then list[index].n = 2 end
                 if kind == "part" then list[index].part = "evening" end
+                if IsItemKind(kind) then
+                    local first = RPF.Items and RPF.Items.All()[1]
+                    list[index].item = first and first.id
+                end
                 Changed()
             end, checked = item and item.kind == kind }
         end
@@ -394,6 +418,19 @@ local function Line(parent, kinds, getList, index, y)
     line.effect:SetScript("OnClick", function(self)
         local item = getList()[index]
         if item then ShowList(self, EffectChoices(), item.effect, function(name) item.effect = name; Changed() end) end
+    end)
+    line.item = Dropdown(line, 200)
+    line.item:SetPoint("LEFT", line.kind, "RIGHT", 8, 0)
+    line.item:SetScript("OnClick", function(self)
+        local item = getList()[index]
+        if not item then return end
+        local list = {}
+        for _, it in ipairs(RPF.Items and RPF.Items.All() or {}) do list[#list + 1] = { it.id, RPF.Items.ColouredName(it) } end
+        if #list == 0 then
+            UI.ShowMenu(self, { { "No items yet: make some on the Items page", function() RPF.Items.OpenMaker() end } })
+            return
+        end
+        ShowList(self, list, item.item, function(id) item.item = id; Changed() end)
     end)
     line.part = Dropdown(line, 140)
     line.part:SetPoint("LEFT", line.kind, "RIGHT", 8, 0)
@@ -419,6 +456,8 @@ local function Line(parent, kinds, getList, index, y)
         local effect = kind == "add" or kind == "remove" or kind == "has" or kind == "lacks"
         self.effect:SetShown(effect)
         if effect then self.effect.label:SetText(item.effect or "?") end
+        self.item:SetShown(IsItemKind(kind))
+        if IsItemKind(kind) then self.item.label:SetText(item.item and ItemName(item.item) or "Pick an item") end
         self.part:SetShown(kind == "part")
         if kind == "part" then self.part.label:SetText(item.part or "?") end
         local number = kind == "heal" or kind == "damage" or kind == "hpBelow"

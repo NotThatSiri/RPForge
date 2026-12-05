@@ -118,6 +118,20 @@ Rules a storyteller runs for a group come with Campaigns (0.11); sharing places 
 | 3 | Rules | When (enter, leave, stay N minutes, an emote there) / If (In Character, an effect or not, health below, time of day) / Then (add or remove an effect, heal or take damage, a line in your RP chat, a line on your road); ready-made rules to start from (campfire rest, tavern, shrine, danger) |
 | 4 | Seeing places | A Places page with a map snapshot and the rules of each; your places as markers on your road's maps |
 
+## 0.7 Items & Packs in detail
+
+Items, coins and shops for roleplay, and packs to share what you made. **Roleplay only:** RP Forge items
+and coins are made up for your stories. They are not game items or gold, have no gold value, and are
+never traded for gold. RP Forge never touches the game's items, trade window, mail, auction house or
+money, and says so wherever items or coins change hands.
+
+| Order | Part | Contents |
+|---|---|---|
+| 1 | Items and your bag | Item maker (name, icon, quality, kind, words, stack size, what using it does: an effect, healing, a line in your RP chat or on your road, used up or not); a bag of 32 slots per character; rules can check for and give or take items |
+| 2 | Giving and coins | Give items to someone nearby with RP Forge (they accept or decline); RP coins (gold, silver, copper; roleplay only); item links in the RP chat |
+| 3 | Vendors | Your own stand that others nearby can buy from with RP coins; shops at your places |
+| 4 | Packs | Bundle items, effects, places, rules and shops; share as a text code or send to someone nearby; import with a look first; packs listed with on/off and remove; sharing places arrives here |
+
 ## Principles
 
 - **Players decide.** Content is made in game and shared in packs; the addon provides the tools.

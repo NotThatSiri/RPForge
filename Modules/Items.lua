@@ -1,0 +1,719 @@
+-- RP Forge: items and your bag (Items & Packs, 0.7).
+--
+-- Items you make for roleplay: a name, an icon (game art), a quality colour, a kind, words, how many fit in a
+-- stack, and what using it does (an effect, healing, a line in your RP chat or on your road; used up or not).
+-- Your items are for all your characters (RPF.db.items); each character has a bag (RPF.char.bag).
+--
+-- RP Forge items are roleplay only. They are not the game's items, are never traded for gold, and RP Forge
+-- never touches the game's trade window, mail, auction house or money. Every item's tooltip says so.
+local _, RPF = ...
+local UI = RPF.UI
+
+local Items = {}
+RPF.Items = Items
+
+local BAG_SIZE = 32
+local COLS = 8
+local SLOT, SLOT_GAP = 36, 4
+Items.BAG_SIZE = BAG_SIZE
+Items.DEFAULT_ICON = "Interface\\Icons\\INV_Misc_Bag_10"
+Items.RP_ONLY = "RP Forge item: roleplay only. Not a game item; it has no gold value."
+
+Items.QUALITIES = { { 0, "Poor" }, { 1, "Common" }, { 2, "Uncommon" }, { 3, "Rare" }, { 4, "Epic" }, { 5, "Legendary" } }
+-- The game's quality colours: 9d9d9d, ffffff, 1eff00, 0070dd, a335ee, ff8000.
+local QUALITY_COLOURS = {
+    [0] = { 157 / 255, 157 / 255, 157 / 255 }, [1] = { 1, 1, 1 }, [2] = { 30 / 255, 1, 0 }, [3] = { 0, 112 / 255, 221 / 255 },
+    [4] = { 163 / 255, 53 / 255, 238 / 255 }, [5] = { 1, 128 / 255, 0 },
+}
+Items.KINDS = { { "food", "Food" }, { "drink", "Drink" }, { "potion", "Potion" }, { "trinket", "Trinket" },
+    { "document", "Document" }, { "tool", "Tool" }, { "other", "Other" } }
+
+local function Label(list, key)
+    for _, item in ipairs(list) do if item[1] == key then return item[2] end end
+    return tostring(key)
+end
+
+-- The colour of a quality: { r, g, b }.
+function Items.QualityColour(quality)
+    return QUALITY_COLOURS[quality or 1] or QUALITY_COLOURS[1]
+end
+
+-- Text in a colour { r, g, b }.
+function Items.Coloured(c, text)
+    local function Byte(v) return math.floor(v * 255 + 0.5) end
+    return string.format("|cff%02x%02x%02x%s|r", Byte(c[1]), Byte(c[2]), Byte(c[3]), text)
+end
+
+function Items.ColouredName(item)
+    local c = Items.QualityColour(item.quality)
+    return Items.Coloured(c, item.name)
+end
+
+-- Your items ------------------------------------------------------------------------------------------------
+
+local function Changed() RPF.Send("ITEMS_CHANGED") end
+local function BagChanged() RPF.Send("BAG_CHANGED") end
+
+function Items.All()
+    RPF.db.items = RPF.db.items or {}
+    return RPF.db.items
+end
+
+function Items.Get(id)
+    for _, item in ipairs(Items.All()) do if item.id == id then return item end end
+    return nil
+end
+
+local function Clamp(v, low, high) return math.max(low, math.min(high, math.floor(tonumber(v) or low))) end
+
+-- A new item: { name, icon, quality, kind, text, stack, use = { effect, heal, chat, road }, consume }.
+function Items.New(fields)
+    fields = fields or {}
+    local n = 1
+    for _, item in ipairs(Items.All()) do n = math.max(n, (item.id or 0) + 1) end
+    local item = {
+        id = n,
+        uid = "RPF-" .. time() .. "-" .. n, -- the same item, wherever it goes (giving, packs)
+        name = strtrim(tostring(fields.name or "A new item")):sub(1, 50),
+        icon = fields.icon or Items.DEFAULT_ICON,
+        quality = Clamp(fields.quality or 1, 0, 5),
+        kind = fields.kind or "other",
+        text = fields.text and tostring(fields.text):sub(1, 300) or "",
+        stack = Clamp(fields.stack or 20, 1, 200),
+        use = fields.use or {},
+        consume = fields.consume and true or false,
+    }
+    table.insert(Items.All(), item)
+    Changed()
+    return item
+end
+
+function Items.Set(id, key, value)
+    local item = Items.Get(id)
+    if not item then return end
+    if key == "name" then value = strtrim(tostring(value or "")):sub(1, 50); if value == "" then value = "An item" end end
+    if key == "stack" then value = Clamp(value, 1, 200) end
+    if key == "quality" then value = Clamp(value, 0, 5) end
+    if key == "text" then value = tostring(value or ""):sub(1, 300) end
+    item[key] = value
+    Changed()
+    BagChanged()
+end
+
+-- Delete an item: gone from your list and from this character's bag.
+function Items.Remove(id)
+    local all = Items.All()
+    for i, item in ipairs(all) do
+        if item.id == id then
+            table.remove(all, i)
+            local slots = Items.Slots()
+            if slots then
+                for s = 1, BAG_SIZE do if slots[s] and slots[s].id == id then slots[s] = nil end end
+            end
+            Changed()
+            BagChanged()
+            return
+        end
+    end
+end
+
+-- What using it does, in words: "Gives Tipsy, heals 5. Used up."; nil when it does nothing.
+function Items.UseText(item)
+    local use, parts = item.use or {}, {}
+    if use.effect and use.effect ~= "" then parts[#parts + 1] = "gives " .. use.effect end
+    if (use.heal or 0) > 0 then parts[#parts + 1] = "heals " .. use.heal end
+    if use.chat and use.chat ~= "" then parts[#parts + 1] = "a line in your RP chat" end
+    if use.road and use.road ~= "" then parts[#parts + 1] = "a line on your road" end
+    if #parts == 0 then return nil end
+    local text = table.concat(parts, ", ")
+    text = text:sub(1, 1):upper() .. text:sub(2) .. "."
+    if item.consume then text = text .. " Used up." end
+    return text
+end
+
+-- The tooltip, like the game's: name in its quality colour, kind, what using it does, its words, and that
+-- it's roleplay only.
+function Items.ShowTooltip(owner, item, count)
+    if not item then return end
+    GameTooltip:SetOwner(owner, "ANCHOR_RIGHT")
+    local c = Items.QualityColour(item.quality)
+    GameTooltip:AddLine(item.name, c[1], c[2], c[3])
+    GameTooltip:AddLine(Label(Items.KINDS, item.kind), 1, 1, 1)
+    local use = Items.UseText(item)
+    if use then GameTooltip:AddLine("Use: " .. use, 0.12, 1, 0, true) end
+    if item.text and item.text ~= "" then GameTooltip:AddLine("\"" .. item.text .. "\"", 1, 0.82, 0, true) end
+    if count and count > 1 then GameTooltip:AddLine(count .. " in this stack (at most " .. item.stack .. ")", 0.7, 0.7, 0.7) end
+    GameTooltip:AddLine(Items.RP_ONLY, 0.5, 0.5, 0.5, true)
+    GameTooltip:Show()
+end
+
+-- Your bag ------------------------------------------------------------------------------------------------
+-- slots[1..32] = { id, n } or nil.
+
+function Items.Slots()
+    if not RPF.char then return nil end
+    RPF.char.bag = RPF.char.bag or {}
+    RPF.char.bag.slots = RPF.char.bag.slots or {}
+    return RPF.char.bag.slots
+end
+
+function Items.Count(id)
+    local slots, n = Items.Slots() or {}, 0
+    for s = 1, BAG_SIZE do if slots[s] and slots[s].id == id then n = n + slots[s].n end end
+    return n
+end
+
+-- Put n of an item in your bag: onto its stacks first, then empty slots. Returns how many fit.
+function Items.Add(id, n)
+    local item, slots = Items.Get(id), Items.Slots()
+    if not item or not slots then return 0 end
+    local left = math.max(0, math.floor(n or 1))
+    for s = 1, BAG_SIZE do
+        if left == 0 then break end
+        local slot = slots[s]
+        if slot and slot.id == id and slot.n < item.stack then
+            local put = math.min(left, item.stack - slot.n)
+            slot.n, left = slot.n + put, left - put
+        end
+    end
+    for s = 1, BAG_SIZE do
+        if left == 0 then break end
+        if not slots[s] then
+            local put = math.min(left, item.stack)
+            slots[s], left = { id = id, n = put }, left - put
+        end
+    end
+    local added = math.floor(n or 1) - left
+    if added > 0 then BagChanged() end
+    return added
+end
+
+-- Take n of an item out of your bag (from the last stacks first). False, and nothing taken, without enough.
+function Items.Take(id, n)
+    n = math.max(1, math.floor(n or 1))
+    if Items.Count(id) < n then return false end
+    local slots = Items.Slots()
+    for s = BAG_SIZE, 1, -1 do
+        local slot = slots[s]
+        if n == 0 then break end
+        if slot and slot.id == id then
+            local take = math.min(n, slot.n)
+            slot.n, n = slot.n - take, n - take
+            if slot.n == 0 then slots[s] = nil end
+        end
+    end
+    BagChanged()
+    return true
+end
+
+-- Move a slot onto another: into an empty one, onto the same item's stack (as much as fits), or swap.
+function Items.Move(from, to)
+    local slots = Items.Slots()
+    if not slots or from == to or not slots[from] then return end
+    local a, b = slots[from], slots[to]
+    if not b then
+        slots[to], slots[from] = a, nil
+    elseif b.id == a.id then
+        local item = Items.Get(a.id)
+        local room = (item and item.stack or b.n) - b.n
+        local put = math.min(room, a.n)
+        b.n, a.n = b.n + put, a.n - put
+        if a.n == 0 then slots[from] = nil end
+        if put == 0 then slots[to], slots[from] = a, b end
+    else
+        slots[to], slots[from] = a, b
+    end
+    BagChanged()
+end
+
+-- Split n off a stack into the first empty slot. False without an empty slot.
+function Items.Split(s, n)
+    local slots = Items.Slots()
+    local slot = slots and slots[s]
+    if not slot or slot.n < 2 then return false end
+    n = math.max(1, math.min(slot.n - 1, math.floor(n or 1)))
+    for t = 1, BAG_SIZE do
+        if not slots[t] then
+            slots[t] = { id = slot.id, n = n }
+            slot.n = slot.n - n
+            BagChanged()
+            return true
+        end
+    end
+    return false
+end
+
+function Items.Destroy(s)
+    local slots = Items.Slots()
+    if slots and slots[s] then slots[s] = nil; BagChanged() end
+end
+
+-- Use the item in a slot: what it does, as a rule's Then would (an effect starts over if you have it). Used
+-- up: one fewer. False when it does nothing.
+function Items.Use(s)
+    local slots = Items.Slots()
+    local slot = slots and slots[s]
+    local item = slot and Items.Get(slot.id)
+    if not item or not Items.UseText(item) then return false end
+    local use, thens = item.use or {}, {}
+    if use.effect and use.effect ~= "" then thens[#thens + 1] = { kind = "add", effect = use.effect } end
+    if (use.heal or 0) > 0 then thens[#thens + 1] = { kind = "heal", n = use.heal } end
+    if use.chat and use.chat ~= "" then thens[#thens + 1] = { kind = "chat", text = use.chat } end
+    if use.road and use.road ~= "" then thens[#thens + 1] = { kind = "road", text = use.road } end
+    if RPF.Rules then RPF.Rules.Run({ thens = thens }) end
+    if item.consume then
+        slot.n = slot.n - 1
+        if slot.n <= 0 then slots[s] = nil end
+        BagChanged()
+    end
+    return true
+end
+
+-- Slots of items that were deleted (on another character) are emptied.
+RPF.Listen("DATA_READY", function()
+    local slots = Items.Slots()
+    if not slots then return end
+    for s = 1, BAG_SIZE do
+        if slots[s] and not Items.Get(slots[s].id) then slots[s] = nil end
+    end
+end)
+
+-- The bag window ----------------------------------------------------------------------------------------------
+
+local bag
+local held -- the slot picked up to move
+
+local RenderBag
+
+local function SlotMenu(button)
+    local s = button.index
+    local slot = Items.Slots()[s]
+    local item = slot and Items.Get(slot.id)
+    if not item then return end
+    local items = {}
+    if Items.UseText(item) then items[#items + 1] = { "Use", function() Items.Use(s) end } end
+    if slot.n > 1 then
+        items[#items + 1] = { "Split the stack in half", function() Items.Split(s, math.floor(slot.n / 2)) end }
+        items[#items + 1] = { "Take one off the stack", function() Items.Split(s, 1) end }
+    end
+    items[#items + 1] = { "Change this item", function() Items.OpenMaker(item.id) end }
+    items[#items + 1] = "-"
+    items[#items + 1] = { slot.n > 1 and ("Throw away all " .. slot.n) or "Throw it away", function()
+        UI.ShowMenu(button, { { "Throw away " .. item.name .. (slot.n > 1 and (" x" .. slot.n) or ""), function() Items.Destroy(s) end },
+            { "Keep it", nil } })
+    end }
+    UI.ShowMenu(button, items)
+end
+
+local function BuildBag()
+    bag = CreateFrame("Frame", "RPForgeBag", UIParent, UI.BACKDROP_TEMPLATE)
+    local width = 16 * 2 + COLS * (SLOT + SLOT_GAP) - SLOT_GAP
+    local rows = math.ceil(BAG_SIZE / COLS)
+    bag:SetSize(width, 46 + rows * (SLOT + SLOT_GAP) + 58)
+    bag:SetPoint("CENTER", 260, 0)
+    bag:SetFrameStrata("DIALOG")
+    bag:SetToplevel(true)
+    bag:SetClampedToScreen(true)
+    bag:EnableMouse(true)
+    bag:SetMovable(true)
+    bag:RegisterForDrag("LeftButton")
+    bag:SetScript("OnDragStart", function(self) self:StartMoving() end)
+    bag:SetScript("OnDragStop", function(self) self:StopMovingOrSizing() end)
+    bag:SetScript("OnHide", function() held = nil end)
+    UI.Backdrop(bag, "window", "border")
+    tinsert(UISpecialFrames, "RPForgeBag")
+    bag.title = UI.Text(bag, "MY BAG", 13, "accent")
+    bag.title:SetPoint("TOPLEFT", 16, -14)
+    bag.make = UI.Button(bag, "Make items", 90, 24)
+    bag.make:SetPoint("TOPRIGHT", -42, -10)
+    bag.make:SetScript("OnClick", function() Items.OpenMaker() end)
+    bag.close = UI.Button(bag, "X", 26, 24)
+    bag.close:SetPoint("TOPRIGHT", -10, -10)
+    bag.close:SetScript("OnClick", function() bag:Hide() end)
+    bag.slots = {}
+    for s = 1, BAG_SIZE do
+        local b = CreateFrame("Button", nil, bag, UI.BACKDROP_TEMPLATE)
+        b:SetSize(SLOT, SLOT)
+        local col, row = (s - 1) % COLS, math.floor((s - 1) / COLS)
+        b:SetPoint("TOPLEFT", 16 + col * (SLOT + SLOT_GAP), -46 - row * (SLOT + SLOT_GAP))
+        b.index = s
+        b.icon = b:CreateTexture(nil, "ARTWORK")
+        b.icon:SetPoint("TOPLEFT", 2, -2)
+        b.icon:SetPoint("BOTTOMRIGHT", -2, 2)
+        b.icon:SetTexCoord(0.07, 0.93, 0.07, 0.93)
+        b.count = UI.Text(b, "", 11, "text", "RIGHT")
+        b.count:SetPoint("BOTTOMRIGHT", -3, 3)
+        b:RegisterForClicks("LeftButtonUp", "RightButtonUp")
+        b:SetScript("OnClick", function(self, button)
+            local slot = Items.Slots()[self.index]
+            if button == "RightButton" then
+                held = nil
+                local item = slot and Items.Get(slot.id)
+                if item and Items.UseText(item) and not IsShiftKeyDown() then Items.Use(self.index) else SlotMenu(self) end
+            elseif IsShiftKeyDown() and slot then
+                held = nil
+                SlotMenu(self)
+            elseif held then
+                Items.Move(held, self.index)
+                held = nil
+            elseif slot then
+                held = self.index
+            end
+            RenderBag()
+        end)
+        b:SetScript("OnEnter", function(self)
+            local slot = Items.Slots()[self.index]
+            if slot then Items.ShowTooltip(self, Items.Get(slot.id), slot.n) end
+        end)
+        b:SetScript("OnLeave", function() GameTooltip:Hide() end)
+        bag.slots[s] = b
+    end
+    bag.hint = UI.Text(bag, "Right-click to use. Click to pick up, click a slot to put it there. Shift-click for more.", 10, "muted")
+    bag.hint:SetPoint("BOTTOMLEFT", 16, 30)
+    bag.hint:SetPoint("RIGHT", -16, 0)
+    bag.hint:SetJustifyH("LEFT")
+    bag.rpOnly = UI.Text(bag, "Roleplay only: RP Forge items are not game items and have no gold value.", 10, "muted")
+    bag.rpOnly:SetPoint("BOTTOMLEFT", 16, 12)
+    bag.rpOnly:SetPoint("RIGHT", -16, 0)
+    bag.rpOnly:SetJustifyH("LEFT")
+    bag:Hide()
+end
+
+RenderBag = function()
+    if not bag then return end
+    local slots = Items.Slots() or {}
+    for s, b in ipairs(bag.slots) do
+        local slot = slots[s]
+        local item = slot and Items.Get(slot.id)
+        if item then
+            UI.SetIcon(b.icon, item.icon or Items.DEFAULT_ICON)
+            b.icon:Show()
+            b.count:SetText(slot.n > 1 and tostring(slot.n) or "")
+            UI.Backdrop(b, "panelAlt", held == s and "accent" or "border")
+            local c = Items.QualityColour(item.quality)
+            if held ~= s and (item.quality or 1) ~= 1 then b:SetBackdropBorderColor(c[1], c[2], c[3], 1) end
+        else
+            b.icon:Hide()
+            b.count:SetText("")
+            UI.Backdrop(b, "panelAlt", "border")
+        end
+    end
+end
+
+function Items.OpenBag()
+    if not bag then BuildBag() end
+    bag:Show()
+    bag:Raise()
+    RenderBag()
+    return bag
+end
+
+function Items.ToggleBag()
+    if bag and bag:IsShown() then bag:Hide() else Items.OpenBag() end
+end
+
+RPF.Listen("BAG_CHANGED", function() if bag and bag:IsShown() then RenderBag() end end)
+RPF.Listen("ITEMS_CHANGED", function() if bag and bag:IsShown() then RenderBag() end end)
+
+-- The Items page: make and change your items ---------------------------------------------------------------
+
+local ROWS = 11
+local page
+local selected
+local putCount = 1
+local offset = 0 -- the list scrolls with the mouse wheel
+
+local function Selected() return selected and Items.Get(selected) end
+
+local Render
+
+local function Stepper(parent, get, set, low, high)
+    local f = CreateFrame("Frame", nil, parent)
+    f:SetSize(90, 24)
+    f.minus = UI.Button(f, "-", 22, 22)
+    f.minus:SetPoint("LEFT")
+    f.value = UI.Text(f, "0", 12, "text", "CENTER")
+    f.value:SetPoint("LEFT", f.minus, "RIGHT", 0, 0)
+    f.value:SetWidth(36)
+    f.plus = UI.Button(f, "+", 22, 22)
+    f.plus:SetPoint("LEFT", f.value, "RIGHT", 0, 0)
+    local function Step(by)
+        -- Shift: steps of 10.
+        if IsShiftKeyDown and IsShiftKeyDown() then by = by * 10 end
+        set(math.max(low, math.min(high, get() + by)))
+        f:Show_()
+    end
+    f.minus:SetScript("OnClick", function() Step(-1) end)
+    f.plus:SetScript("OnClick", function() Step(1) end)
+    function f:Show_() f.value:SetText(tostring(get())) end
+    return f
+end
+
+local function UseOf()
+    local item = Selected()
+    if item then item.use = item.use or {} end
+    return item and item.use
+end
+
+local function BuildEditor(frame)
+    local e = CreateFrame("Frame", nil, frame)
+    e:SetPoint("TOPLEFT", 324, -64)
+    e:SetPoint("BOTTOMRIGHT", -28, 16)
+    page.editor = e
+
+    e.icon = UI.IconButton(e, 40, function()
+        local item = Selected()
+        if item then UI.PickIcon(item.icon, function(icon) Items.Set(item.id, "icon", icon) end) end
+    end)
+    e.icon:SetPoint("TOPLEFT", 0, -4)
+    e.icon:HookScript("OnEnter", function(self) Items.ShowTooltip(self, Selected()) end)
+    e.icon:HookScript("OnLeave", function() GameTooltip:Hide() end)
+    e.name = UI.Field(e, "NAME (CLICK THE ICON TO CHANGE IT)", 250, 50, function(text)
+        if selected then Items.Set(selected, "name", text) end
+    end)
+    e.name:SetPoint("TOPLEFT", 52, 0)
+    e.delete = UI.Button(e, "Delete", 70, 24)
+    e.delete:SetPoint("TOPRIGHT", 0, -16)
+    e.delete:SetScript("OnClick", function(self)
+        local id = selected
+        local item = Selected()
+        if not item then return end
+        UI.ShowMenu(self, { { "Delete " .. item.name .. " (and take it out of this bag)", function()
+            Items.Remove(id)
+            local first = Items.All()[1]
+            selected = first and first.id
+            Render()
+        end }, { "Keep it", nil } })
+    end)
+
+    local qualityLabel = UI.Text(e, "QUALITY", 10, "muted")
+    qualityLabel:SetPoint("TOPLEFT", 0, -54)
+    e.quality = UI.MakeDropdown(UI.Button(e, "", 130, 24))
+    e.quality:SetPoint("TOPLEFT", 0, -70)
+    e.quality:SetScript("OnClick", function(self)
+        local item = Selected()
+        if not item then return end
+        local list = {}
+        for _, q in ipairs(Items.QUALITIES) do
+            local quality = q[1]
+            local c = Items.QualityColour(quality)
+            list[#list + 1] = { Items.Coloured(c, q[2]),
+                function() Items.Set(item.id, "quality", quality) end, checked = item.quality == quality }
+        end
+        UI.ShowMenu(self, list)
+    end)
+    local kindLabel = UI.Text(e, "KIND", 10, "muted")
+    kindLabel:SetPoint("TOPLEFT", 140, -54)
+    e.kind = UI.MakeDropdown(UI.Button(e, "", 120, 24))
+    e.kind:SetPoint("TOPLEFT", 140, -70)
+    e.kind:SetScript("OnClick", function(self)
+        local item = Selected()
+        if not item then return end
+        local list = {}
+        for _, k in ipairs(Items.KINDS) do
+            local kind = k[1]
+            list[#list + 1] = { k[2], function() Items.Set(item.id, "kind", kind) end, checked = item.kind == kind }
+        end
+        UI.ShowMenu(self, list)
+    end)
+    local stackLabel = UI.Text(e, "MOST IN A STACK", 10, "muted")
+    stackLabel:SetPoint("TOPLEFT", 270, -54)
+    e.stack = Stepper(e, function() local item = Selected(); return item and item.stack or 1 end,
+        function(v) if selected then Items.Set(selected, "stack", v) end end, 1, 200)
+    e.stack:SetPoint("TOPLEFT", 270, -70)
+
+    e.text = UI.TextArea(e, "WORDS ON IT (SHOWN IN ITS TOOLTIP)", 44, 300, function(text)
+        if selected then Items.Set(selected, "text", text) end
+    end)
+    e.text:SetPoint("TOPLEFT", 0, -106)
+    e.text:SetPoint("RIGHT", e, "RIGHT", 0, 0)
+
+    -- When used.
+    local useLabel = UI.Text(e, "WHEN USED (RIGHT-CLICK IT IN YOUR BAG)", 10, "muted")
+    useLabel:SetPoint("TOPLEFT", 0, -180)
+    e.effect = UI.MakeDropdown(UI.Button(e, "", 180, 24))
+    e.effect:SetPoint("TOPLEFT", 0, -196)
+    e.effect:SetScript("OnClick", function(self)
+        local use = UseOf()
+        if not use then return end
+        local list = { { "No effect", function() use.effect = nil; Changed() end, checked = not use.effect } }
+        for _, name in ipairs(RPF.Rules and RPF.Rules.EffectNames() or {}) do
+            list[#list + 1] = { name, function() use.effect = name; Changed() end, checked = use.effect == name }
+        end
+        UI.ShowMenu(self, list)
+    end)
+    UI.Tooltip(e.effect, "An effect", "Using it puts this effect on you: a ready-made one or one you saved (Effects).")
+    local healLabel = UI.Text(e, "HEALS", 10, "muted")
+    healLabel:SetPoint("LEFT", e.effect, "RIGHT", 12, 12)
+    e.heal = Stepper(e, function() local use = UseOf(); return use and use.heal or 0 end,
+        function(v) local use = UseOf(); if use then use.heal = v; Changed() end end, 0, 999)
+    e.heal:SetPoint("LEFT", e.effect, "RIGHT", 12, 0)
+    e.consume = UI.Toggle(e, "Used up", nil, function() local item = Selected() return item and item.consume end,
+        function(on) if selected then Items.Set(selected, "consume", on and true or false) end end)
+    e.consume:SetPoint("LEFT", e.heal, "RIGHT", 14, 0)
+    e.consume:SetWidth(90)
+    e.chat = UI.Field(e, "A LINE IN MY RP CHAT", 200, 120, function(text)
+        local use = UseOf(); if use then use.chat = strtrim(text) ~= "" and strtrim(text) or nil; Changed() end
+    end)
+    e.chat:SetPoint("TOPLEFT", 0, -232)
+    e.chat:SetPoint("RIGHT", e, "CENTER", -6, 0)
+    e.road = UI.Field(e, "A LINE ON MY ROAD", 200, 120, function(text)
+        local use = UseOf(); if use then use.road = strtrim(text) ~= "" and strtrim(text) or nil; Changed() end
+    end)
+    e.road:SetPoint("TOPLEFT", e, "TOP", 6, -232)
+    e.road:SetPoint("RIGHT", e, "RIGHT", 0, 0)
+    e.useText = UI.Text(e, "", 11, "good")
+    e.useText:SetPoint("TOPLEFT", 0, -284)
+    e.useText:SetPoint("RIGHT", e, "RIGHT", 0, 0)
+    e.useText:SetJustifyH("LEFT")
+
+    -- Into your bag.
+    local putLabel = UI.Text(e, "PUT IN MY BAG", 10, "muted")
+    putLabel:SetPoint("TOPLEFT", 0, -318)
+    e.count = Stepper(e, function() return putCount end, function(v) putCount = v end, 1, 200)
+    e.count:SetPoint("TOPLEFT", 0, -334)
+    e.put = UI.Button(e, "Put in my bag", 120, 24, "primary")
+    e.put:SetPoint("LEFT", e.count, "RIGHT", 8, 0)
+    e.put:SetScript("OnClick", function()
+        local item = Selected()
+        if not item then return end
+        local added = Items.Add(item.id, putCount)
+        if added < putCount then RPF.Print("your bag is full: " .. added .. " of " .. putCount .. " fit.") end
+        Items.OpenBag()
+        Render()
+    end)
+    e.have = UI.Text(e, "", 11, "muted")
+    e.have:SetPoint("LEFT", e.put, "RIGHT", 10, 0)
+
+    e.rpOnly = UI.Text(e, "Roleplay only. RP Forge items are made up for your stories: they are not game items, "
+        .. "can't be sold, and are never traded for gold. RP Forge never touches your real items or money.", 10, "muted")
+    e.rpOnly:SetPoint("BOTTOMLEFT", 0, 0)
+    e.rpOnly:SetPoint("RIGHT", e, "RIGHT", 0, 0)
+    e.rpOnly:SetJustifyH("LEFT")
+    e:Hide()
+end
+
+Render = function()
+    if not page then return end
+    local all = Items.All()
+    offset = math.max(0, math.min(offset, #all - ROWS))
+    for i, row in ipairs(page.rows) do
+        local item = all[offset + i]
+        row:SetShown(item ~= nil)
+        if item then
+            row.id = item.id
+            UI.SetIcon(row.icon, item.icon or Items.DEFAULT_ICON)
+            row.name:SetText(Items.ColouredName(item))
+            local count = Items.Count(item.id)
+            row.sub:SetText(Label(Items.KINDS, item.kind) .. (count > 0 and ("  -  " .. count .. " in my bag") or ""))
+            UI.Backdrop(row, item.id == selected and "selected" or "panel", item.id == selected and "accent" or "border")
+        end
+    end
+    page.more:SetShown(#all > ROWS)
+    page.more:SetText((offset + 1) .. "-" .. math.min(#all, offset + ROWS) .. " of " .. #all .. ": scroll for more")
+    page.empty:SetShown(#all == 0)
+    local item = Selected()
+    local e = page.editor
+    e:SetShown(item ~= nil)
+    if not item then return end
+    e.icon:SetIcon(item.icon or Items.DEFAULT_ICON)
+    if not e.name.box:HasFocus() then e.name:SetValue(item.name) end
+    local c = Items.QualityColour(item.quality)
+    e.quality.label:SetText(Items.Coloured(c, Label(Items.QUALITIES, item.quality)))
+    e.kind.label:SetText(Label(Items.KINDS, item.kind))
+    e.stack:Show_()
+    if not (e.text.edit and e.text.edit:HasFocus()) then e.text:SetValue(item.text or "") end
+    local use = item.use or {}
+    e.effect.label:SetText(use.effect or (UI.ColorCode("muted") .. "No effect|r"))
+    e.heal:Show_()
+    e.consume:Refresh()
+    if not e.chat.box:HasFocus() then e.chat:SetValue(use.chat or "") end
+    if not e.road.box:HasFocus() then e.road:SetValue(use.road or "") end
+    local useText = Items.UseText(item)
+    e.useText:SetText(useText and ("Use: " .. useText) or (UI.ColorCode("muted") .. "Using it does nothing yet: it's for show and for rules.|r"))
+    e.count:Show_()
+    local count = Items.Count(item.id)
+    e.have:SetText(count > 0 and ("You have " .. count .. ".") or "")
+end
+
+UI.RegisterPage({
+    key = "items",
+    title = "Items",
+    section = "Character",
+    sectionOrder = 2,
+    order = 30,
+    build = function(frame)
+        page = frame
+        local heading = UI.Text(frame, "Items", 20, "accent")
+        heading:SetPoint("TOPLEFT", 28, -24)
+        local new = UI.Button(frame, "+ New", 70, 24, "primary")
+        new:SetPoint("TOPLEFT", 120, -24)
+        new:SetScript("OnClick", function()
+            selected = Items.New().id
+            Render()
+            page.editor.name.box:SetFocus()
+        end)
+        UI.Tooltip(new, "A new item", "Make an item for your roleplay: a name, an icon, what it does when used.")
+        local open = UI.Button(frame, "My bag", 80, 24)
+        open:SetPoint("LEFT", new, "RIGHT", 6, 0)
+        open:SetScript("OnClick", function() Items.ToggleBag() end)
+        local hint = UI.Text(frame, "Your own items for roleplay, for all your characters.", 11, "muted")
+        hint:SetPoint("TOPLEFT", 28, -56)
+        page.rows = {}
+        for i = 1, ROWS do
+            local row = CreateFrame("Button", nil, frame, UI.BACKDROP_TEMPLATE)
+            row:SetSize(272, 40)
+            row:SetPoint("TOPLEFT", 28, -80 - (i - 1) * 44)
+            UI.Backdrop(row, "panel", "border")
+            row.icon = row:CreateTexture(nil, "ARTWORK")
+            row.icon:SetSize(28, 28)
+            row.icon:SetPoint("LEFT", 6, 0)
+            row.icon:SetTexCoord(0.07, 0.93, 0.07, 0.93)
+            row.name = UI.Text(row, "", 12, "text")
+            row.name:SetPoint("TOPLEFT", 42, -6)
+            row.name:SetPoint("RIGHT", -8, 0)
+            row.name:SetWordWrap(false)
+            row.sub = UI.Text(row, "", 10, "muted")
+            row.sub:SetPoint("TOPLEFT", row.name, "BOTTOMLEFT", 0, -4)
+            row.sub:SetPoint("RIGHT", -8, 0)
+            row.sub:SetWordWrap(false)
+            row:SetScript("OnClick", function(self) selected = self.id; putCount = 1; Render() end)
+            row:SetScript("OnEnter", function(self) Items.ShowTooltip(self, Items.Get(self.id), nil) end)
+            row:SetScript("OnLeave", function() GameTooltip:Hide() end)
+            page.rows[i] = row
+        end
+        frame:EnableMouseWheel(true)
+        frame:SetScript("OnMouseWheel", function(_, delta)
+            offset = offset - delta
+            Render()
+        end)
+        page.more = UI.Text(frame, "", 10, "muted")
+        page.more:SetPoint("TOPLEFT", 28, -80 - ROWS * 44)
+        page.empty = UI.Text(frame, "No items yet.\n\nClick + New to make one: a mug of ale that makes you Tipsy, "
+            .. "a healing salve, a letter, a lucky coin. Then put some in your bag.\n\nRP Forge items are for "
+            .. "roleplay only: they are not game items and have no gold value.", 11, "muted")
+        page.empty:SetPoint("TOPLEFT", 28, -86)
+        page.empty:SetWidth(272)
+        BuildEditor(frame)
+    end,
+    onShow = function()
+        if not Selected() then
+            local first = Items.All()[1]
+            selected = first and first.id
+        end
+        Render()
+    end,
+})
+
+-- Open the Items page, on an item (id) or the one you had.
+function Items.OpenMaker(id)
+    if id then selected = id end
+    UI.OpenWindow("items")
+    Render()
+end
+
+RPF.Listen("ITEMS_CHANGED", function() if page and page:IsVisible() then Render() end end)
+RPF.Listen("BAG_CHANGED", function() if page and page:IsVisible() then Render() end end)
+
+RPF.AddCommand("bag", "Your bag of RP Forge items (roleplay only)", function() Items.ToggleBag() end)
+RPF.AddCommand("items", "Make your own items for roleplay", function() Items.OpenMaker() end)
