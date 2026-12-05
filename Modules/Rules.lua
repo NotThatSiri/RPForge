@@ -71,6 +71,16 @@ function Rules.New(template)
     return rule
 end
 
+-- The rules that happen at a place: for it by name, or for any place of its kind.
+function Rules.ForPlace(place)
+    local list = {}
+    for _, r in ipairs(Rules.All()) do
+        local want = r.when and r.when.place
+        if want == place.id or want == "kind:" .. tostring(place.kind) then list[#list + 1] = r end
+    end
+    return list
+end
+
 function Rules.Remove(id)
     local all = Rules.All()
     for i, r in ipairs(all) do
@@ -509,6 +519,13 @@ local function BuildEditor(frame)
     e.try:SetScript("OnClick", function() local r = Selected(); if r then Rules.Run(r) end end)
     UI.Tooltip(e.try, "Try it now", "Does the Then part straight away, to see it work.")
     e:Hide()
+end
+
+-- Open the Rules page, on a rule (id) or the one you had.
+function Rules.Open(id)
+    if id then selected = id end
+    UI.OpenWindow("rules")
+    Render()
 end
 
 Render = function()

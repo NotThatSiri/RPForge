@@ -273,7 +273,54 @@ local function BuildEditor(frame)
 
     -- The place on the map.
     e.snap = RPF.RoadMap.New(e)
+    e.snap.showPlaces = false -- the place is already the dot
     e.snap:SetPoint("TOPLEFT", 0, -178)
+
+    -- The rules that happen here (World > Rules).
+    e.rulesLabel = UI.Text(e, "RULES HERE", 10, "muted")
+    e.rulesLabel:SetPoint("BOTTOMLEFT", 0, 62)
+    e.rules = {}
+    for i = 1, 3 do
+        local b = UI.Button(e, "", 140, 24)
+        b:SetPoint("BOTTOMLEFT", (i - 1) * 146, 32)
+        b:SetScript("OnClick", function(self) if self.rule then RPF.Rules.Open(self.rule.id) else RPF.Rules.Open() end end)
+        b:SetScript("OnEnter", function(self)
+            if not self.rule then return end
+            GameTooltip:SetOwner(self, "ANCHOR_RIGHT")
+            GameTooltip:AddLine(self.rule.name, 1, 1, 1)
+            GameTooltip:AddLine(RPF.Rules.Sentence(self.rule), 0.8, 0.8, 0.8, true)
+            if not self.rule.on then GameTooltip:AddLine("Switched off.", 0.7, 0.7, 0.7) end
+            GameTooltip:Show()
+        end)
+        b:SetScript("OnLeave", function() GameTooltip:Hide() end)
+        e.rules[i] = b
+    end
+    e.noRules = UI.Text(e, "None yet: things can happen when you arrive, stay, leave or do an emote here.", 11, "muted")
+    e.noRules:SetPoint("BOTTOMLEFT", 0, 38)
+    e.noRules:SetPoint("RIGHT", e, "RIGHT", 0, 0)
+    e.noRules:SetJustifyH("LEFT")
+    e.noRules:SetWordWrap(false)
+    e.newRule = UI.Button(e, "+ A rule here", 120, 24)
+    e.newRule:SetPoint("BOTTOMLEFT", 0, 0)
+    e.newRule:SetScript("OnClick", function(self)
+        local place = Selected()
+        if not place then return end
+        local items = { { "An empty rule", function()
+            local rule = RPF.Rules.New()
+            rule.when.place = place.id
+            RPF.Rules.Open(rule.id)
+        end } }
+        items[#items + 1] = "-"
+        for _, t in ipairs(RPF.Rules.TEMPLATES) do
+            items[#items + 1] = { t.name, function()
+                local rule = RPF.Rules.New(t)
+                rule.when.place = place.id
+                RPF.Rules.Open(rule.id)
+            end }
+        end
+        UI.ShowMenu(self, items)
+    end)
+    UI.Tooltip(e.newRule, "A rule here", "A new rule for this place: start empty or from a ready-made one.")
     RPF.RoadMap.ClickToEnlarge(e.snap, function() local p = Selected() return p and p.name end)
     e:Hide()
 end
@@ -304,7 +351,25 @@ Render = function()
     e.problem:SetText("")
     local width = math.max(200, e:GetWidth())
     e.snap:Draw(place.map, {}, { { kind = "stay", name = place.name, where = ZoneName(place.map), at = 0, map = place.map, x = place.x, y = place.y } },
-        width, math.max(150, e:GetHeight() - 178), true)
+        width, math.max(120, e:GetHeight() - 178 - 90), true)
+    -- Its rules: the first two (or three), then "N more".
+    local rules = RPF.Rules and RPF.Rules.ForPlace(place) or {}
+    e.noRules:SetShown(#rules == 0)
+    for i, b in ipairs(e.rules) do
+        local rule = rules[i]
+        if i == 3 and #rules > 3 then
+            b.rule = nil
+            b.label:SetText((#rules - 2) .. " more...")
+            b:Show()
+        else
+            b.rule = rule
+            b:SetShown(rule ~= nil)
+            if rule then
+                local name = #rule.name > 18 and (rule.name:sub(1, 17) .. "...") or rule.name
+                b.label:SetText(rule.on and name or (UI.ColorCode("muted") .. name .. "|r"))
+            end
+        end
+    end
 end
 
 UI.RegisterPage({
@@ -388,6 +453,7 @@ UI.RegisterPage({
     end,
 })
 
+RPF.Listen("RULES_CHANGED", function() if page and page:IsVisible() then Render() end end)
 RPF.Listen("PLACES_CHANGED", function() if page and page:IsVisible() then Render() end end)
 RPF.Listen("PLACE_ENTERED", function() if page and page:IsVisible() then Render() end end)
 RPF.Listen("PLACE_LEFT", function() if page and page:IsVisible() then Render() end end)
