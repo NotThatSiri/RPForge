@@ -455,71 +455,8 @@ RPF.Listen("SHEET_CHANGED", function() Render() end)
 
 RPF.AddCommand("gear", "Your RP gear: what your character wears (roleplay only)", function() Gear.Toggle() end)
 
--- The Inventory page (Character): opens your bag and your gear beside the window, with what's in them. --------
-
-local inventory
-
-local function RenderInventory()
-    if not inventory then return end
-    local Items = RPF.Items
-    local slots, used = Items.Slots() or {}, 0
-    for s = 1, Items.BAG_SIZE do if slots[s] then used = used + 1 end end
-    inventory.bagText:SetText(used .. " of " .. Items.BAG_SIZE .. " slots used")
-    inventory.armor:SetText(tostring(Gear.Armor()))
-    local lines = {}
-    for _, p in ipairs(Gear.POSITIONS) do
-        local item = Gear.At(p[1])
-        if item then lines[#lines + 1] = UI.ColorCode("muted") .. p[2] .. ":|r  " .. Items.ColouredName(item) end
-    end
-    inventory.worn:SetText(#lines > 0 and table.concat(lines, "\n") or (UI.ColorCode("muted") .. "Nothing worn yet.|r"))
-end
-
-UI.RegisterPage({
-    key = "inventory",
-    title = "Inventory",
-    section = "Character",
-    sectionOrder = 2,
-    order = 30,
-    build = function(frame)
-        inventory = frame
-        local heading = UI.Text(frame, "Inventory", 20, "accent")
-        heading:SetPoint("TOPLEFT", 28, -24)
-        local hint = UI.Text(frame, "Your bag and your gear open beside this window.", 11, "muted")
-        hint:SetPoint("TOPLEFT", 28, -56)
-        local bag = UI.Button(frame, "My bag", 120, 28, "primary")
-        bag:SetPoint("TOPLEFT", 28, -84)
-        bag:SetScript("OnClick", function() RPF.Items.OpenBag() end)
-        local gear = UI.Button(frame, "My gear", 120, 28, "primary")
-        gear:SetPoint("LEFT", bag, "RIGHT", 8, 0)
-        gear:SetScript("OnClick", function() Gear.Open() end)
-        local make = UI.Button(frame, "Make items (Forge)", 150, 28)
-        make:SetPoint("LEFT", gear, "RIGHT", 8, 0)
-        make:SetScript("OnClick", function() RPF.Items.OpenMaker() end)
-
-        local bagLabel = UI.Text(frame, "BAG", 10, "muted")
-        bagLabel:SetPoint("TOPLEFT", 28, -132)
-        frame.bagText = UI.Text(frame, "", 12, "text")
-        frame.bagText:SetPoint("TOPLEFT", 28, -148)
-        local armorLabel = UI.Text(frame, "ARMOR", 10, "muted")
-        armorLabel:SetPoint("TOPLEFT", 220, -132)
-        frame.armor = UI.Text(frame, "", 16, "accent")
-        frame.armor:SetPoint("TOPLEFT", 220, -148)
-        local wornLabel = UI.Text(frame, "WEARING", 10, "muted")
-        wornLabel:SetPoint("TOPLEFT", 28, -184)
-        frame.worn = UI.Text(frame, "", 12, "text")
-        frame.worn:SetPoint("TOPLEFT", 28, -200)
-        frame.worn:SetJustifyH("LEFT")
-        frame.worn:SetSpacing(4)
-        local rpOnly = UI.Text(frame, "Roleplay only: RP Forge items and gear are not your real items or equipment.", 10, "muted")
-        rpOnly:SetPoint("BOTTOMLEFT", 28, 16)
-    end,
-    onShow = function()
-        RPF.Items.OpenBag()
-        Gear.Open()
-        RenderInventory()
-    end,
-})
-
-for _, message in ipairs({ "BAG_CHANGED", "GEAR_CHANGED", "ITEMS_CHANGED" }) do
-    RPF.Listen(message, function() if inventory and inventory:IsVisible() then RenderInventory() end end)
-end
+-- In the side menu, under Character: My bag and My gear open their windows beside the RP Forge window.
+UI.RegisterAction({ key = "bag", title = "My bag", section = "Character", sectionOrder = 2, order = 30,
+    action = function() RPF.Items.ToggleBag() end })
+UI.RegisterAction({ key = "gear", title = "My gear", section = "Character", sectionOrder = 2, order = 31,
+    action = function() Gear.Toggle() end })

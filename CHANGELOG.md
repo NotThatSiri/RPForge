@@ -5,8 +5,8 @@ All notable changes to RP Forge are listed here. Versions follow [Semantic Versi
 ## [0.7.3] - 2026-12-05
 
 ### Changed
-- **Inventory** under Character: opens your bag and your gear beside the window, with how full your bag
-  is, your Armor and what you're wearing.
+- **My bag** and **My gear** in the side menu under Character: each opens its window beside the RP Forge
+  window (click again to close it).
 - **Items** moved to a new **Forge** section, for making things.
 - More max health from gear or an effect **adds to your health too**, like Stamina in the game: put on
   a +5 Health helm and 20 / 20 becomes 25 / 25. Less max health only keeps your health within the new
