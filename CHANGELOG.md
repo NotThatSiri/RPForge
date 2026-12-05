@@ -4,7 +4,7 @@ All notable changes to RP Forge are listed here. Versions follow [Semantic Versi
 
 ## [0.7.0] - 2026-12-05
 
-Items & Packs part 1: items and your bag.
+Items & Coins part 1: items and your bag.
 
 ### Added
 - **Items** (Character > Items, /rpf items): make your own items for roleplay. Each has a name, an icon

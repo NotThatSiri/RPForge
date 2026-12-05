@@ -29,16 +29,18 @@ RP Forge uses [Semantic Versioning](https://semver.org): `MAJOR.MINOR.PATCH`.
 | 0.4 | Journal | The people you meet and choose to add, how you know them and what you did together; your road: quests, items, places and events |
 | 0.5 | Character | 5e-style character sheet; effects (timed buffs and debuffs that change sheet values); Health |
 | 0.6 | Places & Triggers | Save places (spot, size, type); When / If / Then rules; automatic effects such as resting at a campfire |
-| 0.7 | Items & Packs | Item maker, inventory, vendors; content packs to share and import |
-| 0.8 | Quests & Contracts | Quests with objectives that complete themselves; bounties and contracts using the same checks |
-| 0.9 | Professions & Business | Professions trained by doing; gathering in places; crafting; player businesses |
-| 0.10 | Progression & Houses | Renown, achievements and seasons from visible rules with caps and a log; surname Houses; guild companies with automatic membership |
-| 0.11 | Campaigns | Tools for storytellers: run campaigns, hand out quests and items, follow the party |
-| 0.12 | Sessions | IC session manager: automatic sessions with who, where, how long and the transcript, part of a campaign when there is one; linked from the Journal |
+| 0.7 | Items & Coins | Item maker and bag; RP gear with stats and an equipment window; bags and containers; giving items and RP coins; vendors |
+| 0.8 | Blueprints | A node editor: connect starts, checks, logic (If, And, Or, Not, chance, wait) and actions; the one engine behind items, places, rules and everything after |
+| 0.9 | Packs & Quests | Share items, effects, places, rules and blueprints in packs; quests with objectives that complete themselves; bounties and contracts using the same checks |
+| 0.10 | Professions & Business | Professions trained by doing; gathering in places; crafting; player businesses |
+| 0.11 | Progression & Houses | Renown, achievements and seasons from visible rules with caps and a log; surname Houses; guild companies with automatic membership |
+| 0.12 | Campaigns | Tools for storytellers: run campaigns, hand out quests and items, follow the party |
+| 0.13 | Sessions | IC session manager: automatic sessions with who, where, how long and the transcript, part of a campaign when there is one; linked from the Journal |
 | 1.0 | Release | Feature freeze, group testing, polish, guide, public release |
 
 The session log comes after Campaigns so a session can say which campaign it belongs to. Campaigns and
-Sessions may move to 1.1 if that gets 1.0 out sooner.
+Sessions may move to 1.1 if that gets 1.0 out sooner. Blueprints come before Packs so packs carry them
+from the start, and before Quests so quests are built on them.
 
 ## 0.2 Profile & Persona in detail
 
@@ -118,19 +120,36 @@ Rules a storyteller runs for a group come with Campaigns (0.11); sharing places 
 | 3 | Rules | When (enter, leave, stay N minutes, an emote there) / If (In Character, an effect or not, health below, time of day) / Then (add or remove an effect, heal or take damage, a line in your RP chat, a line on your road); ready-made rules to start from (campfire rest, tavern, shrine, danger) |
 | 4 | Seeing places | A Places page with a map snapshot and the rules of each; your places as markers on your road's maps |
 
-## 0.7 Items & Packs in detail
+## 0.7 Items & Coins in detail
 
-Items, coins and shops for roleplay, and packs to share what you made. **Roleplay only:** RP Forge items
-and coins are made up for your stories. They are not game items or gold, have no gold value, and are
-never traded for gold. RP Forge never touches the game's items, trade window, mail, auction house or
-money, and says so wherever items or coins change hands.
+Items, gear, coins and shops for roleplay. **Roleplay only:** RP Forge items, gear and coins are made up
+for your stories. They are not game items or gold, have no gold value, and are never traded for gold.
+RP Forge never touches the game's items, equipment, trade window, mail, auction house or money, and
+says so wherever items or coins change hands.
 
 | Order | Part | Contents |
 |---|---|---|
-| 1 | Items and your bag | Item maker (name, icon, quality, kind, words, stack size, what using it does: an effect, healing, a line in your RP chat or on your road, used up or not); a bag of 32 slots per character; rules can check for and give or take items |
-| 2 | Giving and coins | Give items to someone nearby with RP Forge (they accept or decline); RP coins (gold, silver, copper; roleplay only); item links in the RP chat |
-| 3 | Vendors | Your own stand that others nearby can buy from with RP coins; shops at your places |
-| 4 | Packs | Bundle items, effects, places, rules and shops; share as a text code or send to someone nearby; import with a look first; packs listed with on/off and remove; sharing places arrives here |
+| 1 | Items and your bag | Item maker (name, icon, quality, kind or your own kind, words, stack size, what using it does: an effect, healing, a line in your RP chat or on your road, used up or not); a bag of 32 slots per character; rules can check for and give or take items |
+| 2 | Equipment | An equipment window like the character pane (head to feet, neck, two rings, two trinkets, main and off hand, shirt, tabard), RP gear only; items get a slot and stats when worn (abilities, skills, max health, health per minute); Armor on the sheet; weapon damage and an Attack roll in the dice roller; others can see what you wear |
+| 3 | Containers | Bag slots: bags that make your bag bigger; containers you open (a lockbox, a letter case), limited to some kinds, locked with a key item; no containers inside containers |
+| 4 | Giving and coins | Give items to someone nearby with RP Forge (they accept or decline); RP coins (gold, silver, copper; roleplay only); item links in the RP chat; an item's price; giving away keeps the design with the copy |
+| 5 | Vendors | Your own stand that others nearby can buy from with RP coins; shops at your places |
+
+## 0.8 Blueprints in detail
+
+A node editor: nodes on a canvas, joined by wires. White arrows say what happens next; yes/no wires carry
+checks into logic. Nodes only do what RP Forge provides (no typed code), so a shared blueprint can't do
+harm, never touches real items or gold, and never speaks for you in the game's chat.
+
+| Kind | Nodes |
+|---|---|
+| Starts | An item used, received, thrown away, equipped or opened; arriving at, staying at or leaving a place; an emote; a dice roll; health below; a time of day; later, quest steps |
+| Checks | In character, has an effect, has an item, health below, time of day, at a place, a skill check against a number |
+| Logic | If, And, Or, Not, random chance, once only, wait, count |
+| Actions | Add or remove an effect (pick one or make one inside the node), heal, damage, give or take an item, a line in the RP chat or on the road, a message on screen, a sound |
+
+The simple Rules form stays as the easy way in, with "Open as blueprint" for more; items' "when used"
+becomes a small blueprint. Numbers on wires (a roll's result as the amount healed) can come later.
 
 ## Principles
 

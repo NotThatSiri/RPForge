@@ -450,7 +450,7 @@ end
 
 -- Lines: the versions grouped by their first two numbers (0.3.38 is on the 0.3 line), each a milestone.
 local LINE_NAMES = { ["0.1"] = "Foundation", ["0.2"] = "Profile & Persona", ["0.3"] = "Chat", ["0.4"] = "Journal",
-    ["0.5"] = "Character", ["0.6"] = "Places & Triggers", ["0.7"] = "Items & Packs" }
+    ["0.5"] = "Character", ["0.6"] = "Places & Triggers", ["0.7"] = "Items & Coins" }
 local function Line(version) return tostring(version):match("^(%d+%.%d+)") or tostring(version) end
 WhatsNew.Line = Line
 

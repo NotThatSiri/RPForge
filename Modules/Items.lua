@@ -1,4 +1,4 @@
--- RP Forge: items and your bag (Items & Packs, 0.7).
+-- RP Forge: items and your bag (Items & Coins, 0.7).
 --
 -- Items you make for roleplay: a name, an icon (game art), a quality colour, a kind, words, how many fit in a
 -- stack, and what using it does (an effect, healing, a line in your RP chat or on your road; used up or not).
