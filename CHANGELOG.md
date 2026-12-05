@@ -8,8 +8,9 @@ Items & Packs part 1: items and your bag.
 
 ### Added
 - **Items** (Character > Items, /rpf items): make your own items for roleplay. Each has a name, an icon
-  from the game's icons, a quality colour (poor to legendary), a kind (food, drink, potion, trinket,
-  document, tool, other), words shown in its tooltip, and how many fit in a stack. Say what **using it**
+  from the game's icons, a quality colour (poor to legendary), a kind (food and drink, gear, writing,
+  goods, keepsakes: 27 kinds from herb to wanted poster, or **your own kind**, typed in), words shown
+  in its tooltip, and how many fit in a stack. Say what **using it**
   does: an effect (a ready-made or saved one), healing, a line in your RP chat, a line on your road,
   and whether it's used up. Your items are for all your characters.
 - **Your bag** (/rpf bag, or My bag on the Items page): 32 slots for each character. Put items in from

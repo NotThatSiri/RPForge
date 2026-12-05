@@ -25,12 +25,36 @@ local QUALITY_COLOURS = {
     [0] = { 157 / 255, 157 / 255, 157 / 255 }, [1] = { 1, 1, 1 }, [2] = { 30 / 255, 1, 0 }, [3] = { 0, 112 / 255, 221 / 255 },
     [4] = { 163 / 255, 53 / 255, 238 / 255 }, [5] = { 1, 128 / 255, 0 },
 }
-Items.KINDS = { { "food", "Food" }, { "drink", "Drink" }, { "potion", "Potion" }, { "trinket", "Trinket" },
-    { "document", "Document" }, { "tool", "Tool" }, { "other", "Other" } }
+-- Kinds, in groups for the menu. "custom" is your own word for it (item.kindText).
+Items.KIND_GROUPS = {
+    { "Food and drink", { { "food", "Food" }, { "drink", "Drink" }, { "potion", "Potion" }, { "herb", "Herb" },
+        { "ingredient", "Ingredient" } } },
+    { "Gear", { { "weapon", "Weapon" }, { "armor", "Armor" }, { "clothing", "Clothing" }, { "jewelry", "Jewelry" },
+        { "trinket", "Trinket" } } },
+    { "Writing", { { "letter", "Letter" }, { "book", "Book" }, { "map", "Map" }, { "document", "Document" },
+        { "poster", "Poster" } } },
+    { "Goods", { { "reagent", "Reagent" }, { "gem", "Gem" }, { "tradegood", "Trade good" }, { "tool", "Tool" },
+        { "key", "Key" }, { "container", "Container" } } },
+    { "Keepsakes", { { "keepsake", "Keepsake" }, { "gift", "Gift" }, { "relic", "Relic" }, { "toy", "Toy" },
+        { "instrument", "Instrument" }, { "junk", "Junk" } } },
+}
+Items.KINDS = {}
+for _, group in ipairs(Items.KIND_GROUPS) do
+    for _, k in ipairs(group[2]) do Items.KINDS[#Items.KINDS + 1] = k end
+end
+Items.KINDS[#Items.KINDS + 1] = { "other", "Other" }
 
 local function Label(list, key)
     for _, item in ipairs(list) do if item[1] == key then return item[2] end end
     return tostring(key)
+end
+
+-- An item's kind in words: one of the list, or your own.
+function Items.KindText(item)
+    if item.kind == "custom" then
+        return (item.kindText and item.kindText ~= "") and item.kindText or "Other"
+    end
+    return Label(Items.KINDS, item.kind)
 end
 
 -- The colour of a quality: { r, g, b }.
@@ -138,7 +162,7 @@ function Items.ShowTooltip(owner, item, count)
     GameTooltip:SetOwner(owner, "ANCHOR_RIGHT")
     local c = Items.QualityColour(item.quality)
     GameTooltip:AddLine(item.name, c[1], c[2], c[3])
-    GameTooltip:AddLine(Label(Items.KINDS, item.kind), 1, 1, 1)
+    GameTooltip:AddLine(Items.KindText(item), 1, 1, 1)
     local use = Items.UseText(item)
     if use then GameTooltip:AddLine("Use: " .. use, 0.12, 1, 0, true) end
     if item.text and item.text ~= "" then GameTooltip:AddLine("\"" .. item.text .. "\"", 1, 0.82, 0, true) end
@@ -504,18 +528,50 @@ local function BuildEditor(frame)
     end)
     local kindLabel = UI.Text(e, "KIND", 10, "muted")
     kindLabel:SetPoint("TOPLEFT", 140, -54)
-    e.kind = UI.MakeDropdown(UI.Button(e, "", 120, 24))
-    e.kind:SetPoint("TOPLEFT", 140, -70)
-    e.kind:SetScript("OnClick", function(self)
+    -- The kinds: a group opens its kinds; "Your own kind" lets you type one.
+    local function KindMenu(owner)
         local item = Selected()
         if not item then return end
         local list = {}
-        for _, k in ipairs(Items.KINDS) do
-            local kind = k[1]
-            list[#list + 1] = { k[2], function() Items.Set(item.id, "kind", kind) end, checked = item.kind == kind }
+        for _, group in ipairs(Items.KIND_GROUPS) do
+            local has = false
+            for _, k in ipairs(group[2]) do if k[1] == item.kind then has = true end end
+            list[#list + 1] = { group[1] .. "  >", function()
+                local sub = {}
+                for _, k in ipairs(group[2]) do
+                    local kind = k[1]
+                    sub[#sub + 1] = { k[2], function() Items.Set(item.id, "kind", kind) end, checked = item.kind == kind }
+                end
+                UI.ShowMenu(owner, sub)
+            end, checked = has }
         end
-        UI.ShowMenu(self, list)
+        list[#list + 1] = { "Other", function() Items.Set(item.id, "kind", "other") end, checked = item.kind == "other" }
+        list[#list + 1] = "-"
+        list[#list + 1] = { "Your own kind...", function()
+            Items.Set(item.id, "kind", "custom")
+            e.kindCustom:SetFocus()
+        end, checked = item.kind == "custom" }
+        UI.ShowMenu(owner, list)
+    end
+    e.kind = UI.MakeDropdown(UI.Button(e, "", 120, 24))
+    e.kind:SetPoint("TOPLEFT", 140, -70)
+    e.kind:SetScript("OnClick", function(self) KindMenu(self) end)
+    -- Your own kind: type it; the chevron goes back to the list.
+    e.kindCustom = UI.EditBox(e, 92, 24)
+    e.kindCustom:SetPoint("TOPLEFT", 140, -70)
+    e.kindCustom:SetMaxLetters(30)
+    e.kindCustom:SetScript("OnTextChanged", function(self, userInput)
+        if userInput and selected then
+            local item = Selected()
+            if item then item.kindText = strtrim(self:GetText() or ""):sub(1, 30); Changed() end
+        end
     end)
+    UI.Tooltip(e.kindCustom, "Your own kind", "Type what kind of thing it is: Wanted poster, Holy relic, Family heirloom...")
+    e.kindPick = UI.MakeDropdown(UI.Button(e, "", 26, 24))
+    e.kindPick:SetPoint("LEFT", e.kindCustom, "RIGHT", 2, 0)
+    e.kindPick:SetScript("OnClick", function(self) KindMenu(self) end)
+    e.kindCustom:Hide()
+    e.kindPick:Hide()
     local stackLabel = UI.Text(e, "MOST IN A STACK", 10, "muted")
     stackLabel:SetPoint("TOPLEFT", 270, -54)
     e.stack = Stepper(e, function() local item = Selected(); return item and item.stack or 1 end,
@@ -605,7 +661,7 @@ Render = function()
             UI.SetIcon(row.icon, item.icon or Items.DEFAULT_ICON)
             row.name:SetText(Items.ColouredName(item))
             local count = Items.Count(item.id)
-            row.sub:SetText(Label(Items.KINDS, item.kind) .. (count > 0 and ("  -  " .. count .. " in my bag") or ""))
+            row.sub:SetText(Items.KindText(item) .. (count > 0 and ("  -  " .. count .. " in my bag") or ""))
             UI.Backdrop(row, item.id == selected and "selected" or "panel", item.id == selected and "accent" or "border")
         end
     end
@@ -620,7 +676,15 @@ Render = function()
     if not e.name.box:HasFocus() then e.name:SetValue(item.name) end
     local c = Items.QualityColour(item.quality)
     e.quality.label:SetText(Items.Coloured(c, Label(Items.QUALITIES, item.quality)))
-    e.kind.label:SetText(Label(Items.KINDS, item.kind))
+    local custom = item.kind == "custom"
+    e.kind:SetShown(not custom)
+    e.kindCustom:SetShown(custom)
+    e.kindPick:SetShown(custom)
+    if custom then
+        if not e.kindCustom:HasFocus() then e.kindCustom:SetText(item.kindText or "") end
+    else
+        e.kind.label:SetText(Items.KindText(item))
+    end
     e.stack:Show_()
     if not (e.text.edit and e.text.edit:HasFocus()) then e.text:SetValue(item.text or "") end
     local use = item.use or {}

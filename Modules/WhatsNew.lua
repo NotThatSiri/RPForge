@@ -23,8 +23,8 @@ local function Chat() return RPF.GetModule("RPChat") end
 -- label and what it does, or nil for no button.
 WhatsNew.NOTES = {
     { id = "items", version = "0.7.0", title = "Items and your bag",
-        body = "Make your own items for roleplay: Character > Items. Give one a name, an icon, a quality colour "
-            .. "and some words, and say what using it does: an effect (ale makes you Tipsy), healing, a line in "
+        body = "Make your own items for roleplay: Character > Items. Give one a name, an icon, a quality colour, "
+            .. "a kind (from weapon to love letter, or your own) and some words, and say what using it does: an effect (ale makes you Tipsy), healing, a line in "
             .. "your RP chat or on your road, and whether it's used up.\n\n"
             .. "Put some in your bag (/rpf bag): right-click to use, click to move, shift-click to split or "
             .. "throw away. Rules can give you items or check that you have one.\n\n"
