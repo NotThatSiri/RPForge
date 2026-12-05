@@ -2,6 +2,28 @@
 
 All notable changes to RP Forge are listed here. Versions follow [Semantic Versioning](https://semver.org).
 
+## [0.6.7] - 2026-12-05
+
+Places & Triggers part 3: rules.
+
+### Added
+- **Rules** (World > Rules): *when* something happens at one of your places, *if* things are so, *then*
+  something happens to your character.
+  - **When**: you arrive at a place, leave it, stay there a number of minutes, or do an emote there
+    (/sit, /kneel, /pray, /drink, /eat, /sleep, /dance, /bow, /cheer, /toast). The place can be one of
+    yours, or any place of a kind ("any Camp").
+  - **If** (up to two, or none for always): you're in character, you have an effect, you don't have one,
+    your health is below a number, or it's morning, afternoon, evening or night.
+  - **Then** (up to three): add an effect (a ready-made one, one you saved, or just a name), remove one,
+    heal, take damage, a line in your RP chat, or a line on your road.
+- Ready-made rules to start from: **Campfire rest** (stay at any camp for 2 minutes: Resting, and "Warmed
+  myself by the fire." on your road), **A drink at the tavern** (/drink: Tipsy), **Prayer at a shrine**
+  (/pray: Blessed, and "A calm settles over me."), and **Danger** (linger in a dangerous place while in
+  character: 2 damage, and "Something stirs in the shadows.").
+- Each rule can be switched off, waits a while before it can happen again (10 minutes to start), reads
+  back as a sentence, and has **Try it now**. A "stay" rule happens once a visit. Rules are for all your
+  characters and only ever touch your own.
+
 ## [0.6.6] - 2026-12-05
 
 ### Changed
