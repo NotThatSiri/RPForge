@@ -22,13 +22,23 @@ local function Chat() return RPF.GetModule("RPChat") end
 -- Newest first. id: stays the same forever (it remembers that you read it). action(): returns the button's
 -- label and what it does, or nil for no button.
 WhatsNew.NOTES = {
+    { id = "rules", version = "0.6.7", title = "Rules",
+        body = "Rules for your places: World > Rules. When you arrive at a place, leave it, stay a while, or do "
+            .. "an emote there (/sit, /pray, /drink...), if you're in character, have an effect or not, are hurt, "
+            .. "or it's evening, then add or remove an effect, heal, take damage, or write a line in your RP chat "
+            .. "or on your road.\n\n"
+            .. "Start from a ready-made one: rest at any camp for 2 minutes and start Resting, /drink at a tavern "
+            .. "and get Tipsy, /pray at a shrine and feel Blessed, or linger somewhere dangerous and get hurt. "
+            .. "Each rule can be turned off, waits a while before it happens again, and has Try it now.\n\n"
+            .. "Rules only ever touch your own character.",
+        action = function() return "Open Rules", function() UI.OpenWindow("rules") end end },
     { id = "places", version = "0.6.4", title = "Places",
         body = "Save places in the world: World > Places. Stand somewhere and click + Here, or + On the map and "
             .. "click the spot. Give it a name, a kind (tavern, camp, home, shrine, market, danger) and a size, "
             .. "from 10 to 100 yards. Or type /rpf place The Rusty Anvil.\n\n"
             .. "RP Forge knows when you arrive, how long you stay and when you leave, and shows the place's name "
             .. "for a moment when you arrive, like a zone's. Your places are for all your characters.\n\n"
-            .. "Next, rules for your places: rest at the campfire and feel rested.",
+            .. "Rules for your places came next: see Rules.",
         action = function() return "Open Places", function() UI.OpenWindow("places") end end },
     { id = "status-frames", version = "0.6.1", title = "Status frames",
         body = "A small frame on your screen with your roleplay name, your health and your effects as a buff "
