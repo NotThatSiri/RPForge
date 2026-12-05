@@ -430,10 +430,9 @@ function RoadMap.OpenLarge(mapID, trail, events, view, title, opts)
         large.close = UI.Button(large, "X", 26, 24)
         large.close:SetPoint("TOPRIGHT", -10, -8)
         -- Another map: the maps given in opts.maps.
-        large.mapButton = UI.Button(large, "", 200, 24)
+        large.mapButton = UI.MakeDropdown(UI.Button(large, "", 200, 24))
         large.mapButton:SetPoint("RIGHT", large.close, "LEFT", -8, 0)
         large.mapButton.label:SetWordWrap(false)
-        large.mapButton.label:SetWidth(184)
         large.mapButton:SetScript("OnClick", function(self)
             local items = {}
             for _, m in ipairs(large.maps or {}) do
@@ -444,7 +443,7 @@ function RoadMap.OpenLarge(mapID, trail, events, view, title, opts)
                     items[#items + 1] = { m.label, function()
                         local a = large.snap.args
                         large.shownMap = map
-                        large.mapButton.label:SetText(m.label .. "  v")
+                        large.mapButton.label:SetText(m.label)
                         large.snap:Draw(map, a and a[2] or {}, a and a[3] or {}, 920, 630, false)
                     end, checked = map == large.shownMap }
                 end
@@ -500,7 +499,7 @@ function RoadMap.OpenLarge(mapID, trail, events, view, title, opts)
     local choices = 0
     for _, m in ipairs(opts.maps or {}) do if not m.heading then choices = choices + 1 end end
     large.mapButton:SetShown(choices > 1)
-    large.mapButton.label:SetText((RoadMap.Name(mapID) or ("Map " .. tostring(mapID))) .. "  v")
+    large.mapButton.label:SetText(RoadMap.Name(mapID) or ("Map " .. tostring(mapID)))
     large.onPick = opts.onPick
     large.dayKey = opts.dayKey
     large.title:SetText(title or RoadMap.Name(mapID) or "")

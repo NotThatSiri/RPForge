@@ -2,6 +2,17 @@
 
 All notable changes to RP Forge are listed here. Versions follow [Semantic Versioning](https://semver.org).
 
+## [0.6.3] - 2026-12-05
+
+### Changed
+- Dropdowns show a small chevron, drawn in your theme's colour, instead of a "v": the profile
+  switcher, the mention sound, how you know someone, relationship types and suggestions, the status
+  frame setting, an effect's skill, and the map pickers.
+
+### Fixed
+- The effects window was too narrow: the last ability and "health a minute" ran past its edge. It's
+  wider, and its buttons and fields fill it evenly.
+
 ## [0.6.2] - 2026-12-05
 
 ### Fixed

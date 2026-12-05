@@ -253,10 +253,11 @@ UI.RegisterPage({
         local function StatusLabel()
             local mode = RPF.StatusFrames and RPF.StatusFrames.Mode() or "both"
             for _, m in ipairs(RPF.StatusFrames and RPF.StatusFrames.MODES or {}) do
-                if m[1] == mode then return "Frame: " .. m[2] .. "  v" end
+                if m[1] == mode then return "Frame: " .. m[2] end
             end
-            return "Frame  v"
+            return "Frame"
         end
+        UI.MakeDropdown(status)
         status.label:SetText(StatusLabel())
         status:SetScript("OnClick", function(self)
             if not RPF.StatusFrames then return end

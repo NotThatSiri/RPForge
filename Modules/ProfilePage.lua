@@ -622,7 +622,7 @@ UI.RegisterPage({
         page.switcher.label:SetPoint("RIGHT", -24, 0)
         page.switcher.label:SetJustifyH("LEFT")
         page.switcher.label:SetWordWrap(false)
-        local arrow = UI.Text(page.switcher, "v", 11, "muted", "CENTER")
+        local arrow = UI.Chevron(page.switcher, 9, "muted")
         arrow:SetPoint("RIGHT", -10, 0)
         page.switcher:SetScript("OnClick", function(self) ShowProfileMenu(self) end)
         UI.Tooltip(page.switcher, "Your profiles", "Switch to another profile, or make, copy, rename or delete one.")

@@ -111,7 +111,7 @@ UI.RegisterSettingsPage({
         page.sound.label:SetPoint("LEFT", 8, 0)
         page.sound.label:SetPoint("RIGHT", -20, 0)
         page.sound.label:SetJustifyH("LEFT")
-        local arrow = UI.Text(page.sound, "v", 10, "muted", "CENTER")
+        local arrow = UI.Chevron(page.sound, 9, "muted")
         arrow:SetPoint("RIGHT", -8, 0)
         function page.sound:SetValue(key)
             self.value = key
