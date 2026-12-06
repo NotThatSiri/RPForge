@@ -195,6 +195,10 @@ function Items.ShowTooltip(owner, item, count, stack)
     end
     local use = Items.UseText(item)
     if use then GameTooltip:AddLine("Use: " .. use, 0.12, 1, 0, true) end
+    -- A blueprint starts when it's used (yours, one that came with it, or one an offer says it has).
+    if item.hasBlueprint or (item.id and RPF.Blueprints and RPF.Blueprints.StartsWithItem(item.id)) then
+        GameTooltip:AddLine("Use: does something special (a blueprint)", 0.12, 1, 0, true)
+    end
     if item.text and item.text ~= "" then GameTooltip:AddLine("\"" .. item.text .. "\"", 1, 0.82, 0, true) end
     -- Like a crafted item's: who made it (items you were given).
     local maker = item.madeBy or item.from
@@ -322,19 +326,25 @@ function Items.Destroy(s)
     if slots and slots[s] then slots[s] = nil; BagChanged() end
 end
 
--- Use the item in a slot: what it does, as a rule's Then would (an effect starts over if you have it). Used
--- up: one fewer. False when it does nothing.
+-- Can it be used? It does something itself, or a blueprint starts when it's used.
+function Items.Usable(item)
+    return item and (Items.UseText(item) ~= nil or (RPF.Blueprints and RPF.Blueprints.StartsWithItem(item.id))) or false
+end
+
+-- Use the item in a slot: what it does, as a rule's Then would (an effect starts over if you have it), and
+-- the blueprints that start with it. Used up: one fewer. False when it does nothing.
 function Items.Use(s)
     local slots = Items.Slots()
     local slot = slots and slots[s]
     local item = slot and Items.Get(slot.id)
-    if not item or not Items.UseText(item) then return false end
+    if not item or not Items.Usable(item) then return false end
     local use, thens = item.use or {}, {}
     if use.effect and use.effect ~= "" then thens[#thens + 1] = { kind = "add", effect = use.effect, spec = item.useSpec } end
     if (use.heal or 0) > 0 then thens[#thens + 1] = { kind = "heal", n = use.heal } end
     if use.chat and use.chat ~= "" then thens[#thens + 1] = { kind = "chat", text = use.chat } end
     if use.road and use.road ~= "" then thens[#thens + 1] = { kind = "road", text = use.road } end
-    if RPF.Rules then RPF.Rules.Run({ thens = thens }) end
+    if RPF.Rules and #thens > 0 then RPF.Rules.Run({ thens = thens }) end
+    if RPF.Blueprints then RPF.Blueprints.Fire("itemUsed", { item = item.id, stack = slot }) end
     if item.consume then
         slot.n = slot.n - 1
         if slot.n <= 0 then slots[s] = nil end
@@ -375,7 +385,7 @@ local function SlotMenu(button)
     if RPF.Gear and item.slot then
         items[#items + 1] = { "Wear it", function() local ok, p = RPF.Gear.Equip(s); if not ok then RPF.Print(p) end end }
     end
-    if Items.UseText(item) then items[#items + 1] = { "Use", function() Items.Use(s) end } end
+    if Items.Usable(item) then items[#items + 1] = { "Use", function() Items.Use(s) end } end
     if RPF.Containers and item.container then
         for _, entry in ipairs(RPF.Containers.MenuItems(s)) do items[#items + 1] = entry end
     end
@@ -432,7 +442,7 @@ local function SlotButton(s)
             elseif item and item.slot and RPF.Gear and not IsShiftKeyDown() then
                 local ok, problem = RPF.Gear.Equip(self.index)
                 if not ok then RPF.Print(problem) end
-            elseif item and Items.UseText(item) and not IsShiftKeyDown() then
+            elseif item and Items.Usable(item) and not IsShiftKeyDown() then
                 Items.Use(self.index)
             else
                 SlotMenu(self)
@@ -710,7 +720,7 @@ local function BuildEditor(frame)
     e.stack:SetPoint("TOPLEFT", 270, -70)
 
     -- Two tabs: words and what using it does, or what it gives when worn.
-    e.tab = UI.Segmented(e, { { "use", "Words and use" }, { "worn", "When worn" }, { "box", "Container" } }, 130, function(key)
+    e.tab = UI.Segmented(e, { { "use", "Words and use" }, { "worn", "When worn" }, { "box", "Container" }, { "flow", "Workflow" } }, 104, function(key)
         editorTab = key
         Render()
     end)
@@ -784,6 +794,17 @@ local function BuildEditor(frame)
         end)
         e.price[i] = box
     end
+    -- More than this: a blueprint (Blueprints.lua) that starts when it's used.
+    e.toBlueprint = UI.Button(u, "Open as blueprint", 140, 22)
+    e.toBlueprint:SetPoint("TOPRIGHT", u, "TOPRIGHT", 0, -58)
+    e.toBlueprint:SetScript("OnClick", function()
+        local item = Selected()
+        if not item or not RPF.Blueprints then return end
+        local bp = RPF.Blueprints.FromItem(item)
+        if RPF.BlueprintEditor then RPF.BlueprintEditor.Open(bp.id) end
+    end)
+    UI.Tooltip(e.toBlueprint, "Open as blueprint", "Turn what using it does into a blueprint, to add checks, chances, "
+        .. "dice and more. It travels with the item when you give, trade or sell it.")
     e.useText = UI.Text(u, "", 11, "good")
     e.useText:SetPoint("TOPLEFT", 0, -170)
     e.useText:SetPoint("RIGHT", u, "RIGHT", 0, 0)
@@ -940,6 +961,43 @@ local function BuildEditor(frame)
     e.wornText:SetJustifyH("LEFT")
 
     -- As a container (Containers.lua): a bag that makes your bag bigger, or a container you open.
+    -- Its workflow: the blueprints that start when it's used (Blueprints.lua). They're part of the item: they
+    -- travel with it when you give, trade or sell it.
+    local ft = CreateFrame("Frame", nil, e)
+    ft:SetPoint("TOPLEFT", 0, -136)
+    ft:SetPoint("RIGHT", e, "RIGHT", 0, 0)
+    ft:SetHeight(220)
+    e.flowTab = ft
+    e.flowText = UI.Text(ft, "", 11, "text")
+    e.flowText:SetPoint("TOPLEFT", 0, 0)
+    e.flowText:SetPoint("RIGHT", ft, "RIGHT", 0, 0)
+    e.flowText:SetJustifyH("LEFT")
+    e.flowText:SetSpacing(3)
+    e.flowRows = {}
+    for i = 1, 4 do
+        local row = UI.Button(ft, "", 300, 24)
+        row:SetPoint("TOPLEFT", 0, -64 - (i - 1) * 30)
+        row.label:SetWidth(280)
+        row:SetScript("OnClick", function(self) if self.id and RPF.BlueprintEditor then RPF.BlueprintEditor.Open(self.id) end end)
+        e.flowRows[i] = row
+    end
+    e.newFlow = UI.Button(ft, "+ New workflow", 140, 24, "primary")
+    e.newFlow:SetPoint("TOPLEFT", 0, -64 - 4 * 30 - 6)
+    e.newFlow:SetScript("OnClick", function()
+        local item = Selected()
+        if not item or not RPF.Blueprints then return end
+        -- The first one takes what using it does now (so nothing happens twice); more start empty.
+        local bp
+        if #RPF.Blueprints.ForItem(item.id) == 0 then
+            bp = RPF.Blueprints.FromItem(item)
+        else
+            bp = RPF.Blueprints.New(item.name)
+            local start = RPF.Blueprints.AddNode(bp, "itemUsed", 20, 40)
+            start.p.item = item.id
+        end
+        if RPF.BlueprintEditor then RPF.BlueprintEditor.Open(bp.id) end
+    end)
+
     local ct = CreateFrame("Frame", nil, e)
     ct:SetPoint("TOPLEFT", 0, -136)
     ct:SetPoint("RIGHT", e, "RIGHT", 0, 0)
@@ -1094,6 +1152,23 @@ Render = function()
     e.useTab:SetShown(editorTab == "use")
     e.wornTab:SetShown(editorTab == "worn")
     e.boxTab:SetShown(editorTab == "box")
+    e.flowTab:SetShown(editorTab == "flow")
+    -- Its workflow.
+    local flows = RPF.Blueprints and RPF.Blueprints.ForItem(item.id) or {}
+    e.flowText:SetText(#flows == 0
+        and "Nothing yet. A workflow is a blueprint that starts when this item is used: checks, chances, dice, "
+            .. "effects, items, words. It's part of the item: it goes with it when you give, trade or sell it."
+        or "What happens when it's used. These go with the item when you give, trade or sell it.")
+    for i, row in ipairs(e.flowRows) do
+        local bp = flows[i]
+        row:SetShown(bp ~= nil)
+        if bp then
+            row.id = bp.id
+            local n = 0
+            for _ in pairs(bp.nodes) do n = n + 1 end
+            row.label:SetText("Open: " .. bp.name .. "  (" .. n .. " nodes" .. (bp.on and "" or ", off") .. ")")
+        end
+    end
     -- As a container.
     local box = item.container
     e.boxKind.label:SetText(box and (box.kind == "bag" and "A bag: makes your bag bigger" or "A container you open")
@@ -1145,6 +1220,9 @@ Render = function()
     end
     if not e.road.box:HasFocus() then e.road:SetValue(use.road or "") end
     local useText = Items.UseText(item)
+    local hasBlueprint = RPF.Blueprints and #RPF.Blueprints.ForItem(item.id) > 0
+    e.toBlueprint.label:SetText(hasBlueprint and "Open its blueprint" or "Open as blueprint")
+    if not useText and hasBlueprint then useText = "does something special (its blueprint)." end
     e.useText:SetText(useText and ("Use: " .. useText .. "  " .. UI.ColorCode("muted") .. "(right-click it in your bag)|r") or (UI.ColorCode("muted") .. "Using it does nothing yet: it's for show and for rules.|r"))
     e.count:Show_()
     local count = Items.Count(item.id)

@@ -98,7 +98,7 @@ local function SendMine()
     local parts = {}
     for _, e in ipairs(m.entries) do
         local item = Items().Get(e.id)
-        if item then parts[#parts + 1] = e.count .. "=" .. RPF.Giving.Encode(RPF.Giving.Pack(item)) end
+        if item then parts[#parts + 1] = e.count .. "=" .. RPF.Giving.Encode(RPF.Giving.Pack(item, true)) end
     end
     local payload = session.id .. SEP .. m.version .. SEP .. m.coins .. SEP .. table.concat(parts, ITEM_SEP)
     local send = RPF.Comm.SendLong or RPF.Comm.Send

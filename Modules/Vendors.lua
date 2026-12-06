@@ -93,7 +93,7 @@ RPF.Comm.On("VQ", function(_, sender)
     for i, e in ipairs(stand.entries) do
         local item = Items().Get(e.id)
         if item then
-            parts[#parts + 1] = i .. "=" .. Stock(e.id) .. "=" .. (e.price or 0) .. "=" .. Coins().Encode(Coins().Pack(item))
+            parts[#parts + 1] = i .. "=" .. Stock(e.id) .. "=" .. (e.price or 0) .. "=" .. Coins().Encode(Coins().Pack(item, true))
         end
     end
     local send = RPF.Comm.SendLong or RPF.Comm.Send

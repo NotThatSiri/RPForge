@@ -217,14 +217,14 @@ local function OpenIndex()
     return nil
 end
 
--- Open the container in bag slot s (unless it's locked).
-function Containers.Open(s)
+-- Open the container in bag slot s (unless it's locked; force: a blueprint opens it anyway).
+function Containers.Open(s, force)
     local slots = Items().Slots()
     local stack = slots and slots[s]
     local item = stack and Items().Get(stack.id)
     if not item or not item.container or item.container.kind ~= "box" then return false end
     local locked, keyName = Containers.Locked(stack, item)
-    if locked then
+    if locked and not force then
         RPF.Print(item.name .. " is locked. Unlock it with " .. keyName .. " (right-click it).")
         return false
     end
@@ -247,6 +247,9 @@ function Containers.RightClick(s, showMenu)
     if item.container.kind == "bag" then
         local ok, problem = Containers.EquipBag(s)
         if not ok then RPF.Print(problem) end
+    elseif RPF.Blueprints and RPF.Blueprints.StartsWithItem(item.id) then
+        -- Its blueprint decides: a key, a lock pick and a skill check, a riddle...
+        RPF.Blueprints.Fire("itemUsed", { item = item.id, stack = stack })
     elseif Containers.Locked(stack, item) and showMenu then
         showMenu()
     else

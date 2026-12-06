@@ -86,7 +86,7 @@ local function Encode(value, depth)
     if kind == "number" then return "n" .. tostring(value) end
     if kind == "boolean" then return value and "t" or "f" end
     if kind == "string" then return "s" .. Escape(value) end
-    if kind == "table" and depth < 4 then
+    if kind == "table" and depth < 9 then
         local parts = {}
         for k, v in pairs(value) do
             if type(k) == "string" or type(k) == "number" then
@@ -110,7 +110,7 @@ local function Decode(text, pos, depth)
     elseif kind == "s" then
         local raw, stop = text:match("^([^;}]*)()", pos + 1)
         return Unescape(raw), stop
-    elseif kind == "{" and depth < 4 then
+    elseif kind == "{" and depth < 9 then
         local t = {}
         pos = pos + 1
         while text:sub(pos, pos) ~= "}" do
@@ -139,7 +139,9 @@ end
 local FIELDS = { "uid", "name", "icon", "quality", "kind", "kindText", "text", "stack", "slot", "gearType", "worn",
     "use", "consume", "price", "madeBy" }
 
-function Giving.Pack(item)
+-- withBlueprints: the blueprints that start with it go along (giving, trading, selling); without, only that it
+-- has one (for links and gear, to keep the messages small).
+function Giving.Pack(item, withBlueprints)
     local out = {}
     for _, key in ipairs(FIELDS) do out[key] = item[key] end
     out.madeBy = item.madeBy or item.from or (RPF.PlayerName and RPF.PlayerName("player")) or UnitName("player")
@@ -153,6 +155,10 @@ function Giving.Pack(item)
         out.container = { kind = c.kind, size = c.size, holds = c.holds, keyUid = key and key.uid or c.keyUid,
             keyName = key and key.name or c.keyName }
     end
+    if RPF.Blueprints then
+        if withBlueprints then out.blueprints = RPF.Blueprints.PackForItem(item) end
+        out.hasBlueprint = (out.blueprints ~= nil) or #RPF.Blueprints.ForItem(item.id) > 0 or item.hasBlueprint or nil
+    end
     return out
 end
 
@@ -162,8 +168,9 @@ function Giving.Receive(design, from)
     if type(design) ~= "table" or type(design.uid) ~= "string" or type(design.name) ~= "string" then return nil end
     for _, item in ipairs(Items().All()) do
         if item.uid == design.uid then
-            if not item.from then return item end
+            if not item.from then return item end -- yours: you have its blueprints already
             Giving.Apply(item, design)
+            if design.blueprints and RPF.Blueprints then RPF.Blueprints.Install(item, design.blueprints, from) end
             return item
         end
     end
@@ -171,6 +178,7 @@ function Giving.Receive(design, from)
     item.uid = design.uid
     item.from = from
     Giving.Apply(item, design)
+    if design.blueprints and RPF.Blueprints then RPF.Blueprints.Install(item, design.blueprints, from) end
     return item
 end
 
@@ -198,6 +206,7 @@ function Giving.Apply(item, d, quiet)
     item.consume = d.consume == true
     item.price = Clean(d.price, "number", 0, MAX_COINS)
     item.madeBy = Clean(d.madeBy, "string", 0, 60)
+    item.hasBlueprint = d.hasBlueprint == true or nil
     if type(d.container) == "table" and (d.container.kind == "bag" or d.container.kind == "box") then
         item.container = { kind = d.container.kind, size = Clean(d.container.size, "number", 1, 20) or 8,
             holds = Clean(d.container.holds, "string", 0, 30), keyUid = Clean(d.container.keyUid, "string", 0, 60),
@@ -240,7 +249,7 @@ function Giving.Offer(name, s, count, coins)
     count = item and math.max(1, math.min(stack.n, math.floor(count or stack.n))) or 0
     serial = serial + 1
     local id = tostring(time() % 100000) .. "-" .. serial
-    local design = item and Encode(Giving.Pack(item)) or ""
+    local design = item and Encode(Giving.Pack(item, true)) or ""
     outgoing[id] = { to = name, stack = stack, uid = item and item.uid, count = count, coins = coins, at = time() }
     local payload = id .. SEP .. coins .. SEP .. count .. SEP .. design
     local send = RPF.Comm.SendLong or RPF.Comm.Send

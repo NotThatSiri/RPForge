@@ -2,6 +2,78 @@
 
 All notable changes to RP Forge are listed here. Versions follow [Semantic Versioning](https://semver.org).
 
+## [0.8.3] - 2026-12-06
+
+Blueprints part 3: blueprints that belong to things.
+
+### Added
+- **Item workflows**: a **Workflow** tab in the item maker lists the blueprints that start when the item is
+  used, opens them, and makes new ones (the first takes what using it does). They're part of the item and
+  go with it when you give, trade or sell it, like TRP3 Extended's workflows.
+- Forge > Blueprints shows **Free-standing** blueprints (places, emotes...) and **Item workflows** apart.
+- **Container nodes**: **Is it locked?** (a check), **Unlock it**, **Lock it** and **Open it** act on the
+  container that was used. With a workflow, right-clicking a container runs it instead of the key: a lock
+  pick and a skill check, a riddle, anything. Shift-click still gives its menu (to throw it away).
+- **Fold** a group in the node list by clicking its name.
+- **Duplicate** a node (right-click its title): a copy with the same settings.
+- **Notes**: words on the canvas, to explain your blueprint.
+- **What to check**: the editor and the Blueprints page say what may be wrong: no start, a start joined to
+  nothing, a node never reached, an If without a check, an item or place that's gone.
+
+## [0.8.2] - 2026-12-06
+
+Blueprints part 2: more nodes, and Open as blueprint.
+
+### Added
+- New nodes:
+  - **Random chance** (yes N% of the time).
+  - **Only once** (goes on the first time; changing the blueprint lets it happen again).
+  - **Every Nth time**.
+  - **Wait** (then goes on after a number of seconds).
+  - **Skill check**: rolls d20 + your bonus from your sheet in the dice roller, for all to see, then goes
+    on by **Pass** or **Fail** against the number you set.
+  - **Make an effect**, right on the node: a name, how many minutes, and an ability it raises or lowers.
+  - **Message on screen** (big words only you see) and **Play a sound**.
+- **Open as blueprint** on an item's Words and use tab: what using it does becomes nodes to build on (and
+  leaves the item's simple settings, so nothing happens twice). Then the button opens its blueprint.
+- **Open as blueprint** on a rule: its When becomes a start, its Ifs checks into an If (two joined with
+  And; "don't have" with Not), its Thens happen on Yes. The rule is switched off.
+
+### Fixed
+- The blueprint editor's list of nodes ran past the bottom of the window: it scrolls now, with a scroll bar
+  (drag it, or click along it) and the mouse wheel.
+
+## [0.8.1] - 2026-12-06
+
+### Added
+- **An item's blueprint travels with it.** A blueprint that starts with "Item used" for an item is part of
+  that item now: giving, trading or selling the item sends it along, and the one who gets it gets the
+  blueprint too, switched on, for their copy. Using it does what it did for you: other items it gives come
+  with it, and effects you made keep what they do. Its other starts (places) stay with you.
+- Tooltips say **"Use: does something special (a blueprint)"** for such items, also in offers, trades and
+  shops. Received blueprints show in Forge > Blueprints with who they came from.
+
+## [0.8.0] - 2026-12-06
+
+Blueprints part 1: the editor and the engine.
+
+### Added
+- **Blueprints** (Forge > Blueprints): a canvas where you put **nodes** and join them with **wires**. White
+  wires say what happens next; gold wires carry a yes or no. Drag a node by its title; drag from a dot on
+  the right of one node to a dot on the left of another to join them; right-click a dot to unjoin it, a
+  title to delete the node. Drag the background to look around, and use the mouse wheel to zoom.
+- **Starts**: an item is used, arriving at a place, leaving it, staying there a number of minutes, an
+  emote there. Place starts can wait a while before they happen again; staying happens once a visit.
+- **Checks** (yes or no): in character, has an effect, has an item, health below, time of day.
+- **Logic**: If (goes on by Yes or No), And, Or, Not.
+- **Actions**: add or remove an effect, heal, take damage, give or take an item (how many), a line in your
+  RP chat, a line on your road. Each setting is right on the node.
+- An item a blueprint starts from **can be used** (right-click it in your bag), even if it does nothing
+  itself; used-up items still go down by one.
+- Blueprints can be switched off. A loop of wires stops after a while instead of running forever.
+- Blueprints only do what RP Forge offers (no typed code), only to your own character, and never with your
+  real items, gold or the game's chat.
+
 ## [0.7.12] - 2026-12-06
 
 ### Fixed

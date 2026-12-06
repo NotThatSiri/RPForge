@@ -22,6 +22,31 @@ local function Chat() return RPF.GetModule("RPChat") end
 -- Newest first. id: stays the same forever (it remembers that you read it). action(): returns the button's
 -- label and what it does, or nil for no button.
 WhatsNew.NOTES = {
+    { id = "workflows", version = "0.8.3", title = "Item workflows",
+        body = "Items have a Workflow tab (Forge > Items): the blueprints that start when the item is used. "
+            .. "They're part of the item and go with it when you give, trade or sell it. Forge > Blueprints "
+            .. "shows free-standing blueprints and item workflows apart.\n\n"
+            .. "Containers too: with a workflow, right-clicking a container runs it, and the new nodes Is it "
+            .. "locked?, Unlock it, Lock it and Open it act on that box. A lock pick and a skill check, a riddle...\n\n"
+            .. "And: fold the groups of nodes, Duplicate a node, Notes on the canvas, and a line that says what "
+            .. "to check (no start, a node never reached, an If without a check).",
+        action = function() return "Open Blueprints", function() UI.OpenWindow("blueprints") end end },
+    { id = "blueprints2", version = "0.8.2", title = "More for blueprints",
+        body = "New nodes: Random chance, Only once, Every Nth time, Wait, Skill check (rolls d20 + your "
+            .. "bonus in the dice roller, then Pass or Fail), Make an effect (right on the node), a Message on "
+            .. "screen and a Sound.\n\n"
+            .. "Open as blueprint: on an item's Words and use tab, or on a rule, to build on what it does.\n\n"
+            .. "An item's blueprint now travels with it when you give, trade or sell it.",
+        action = function() return "Open Blueprints", function() UI.OpenWindow("blueprints") end end },
+    { id = "blueprints", version = "0.8.0", title = "Blueprints",
+        body = "Forge > Blueprints: make things happen by joining nodes with wires. Start with something "
+            .. "that happens (an item used, arriving at a place, staying, an emote there), check things (in "
+            .. "character? have an effect or an item? health below?), use If, And, Or and Not, and do things "
+            .. "(add an effect, heal, give an item, a line in your RP chat).\n\n"
+            .. "Drag nodes by their title, drag from a dot on the right to a dot on the left to join them. "
+            .. "An item with a blueprint can be used, even if it does nothing itself.\n\n"
+            .. "Blueprints only do what RP Forge offers, only to your own character.",
+        action = function() return "Open Blueprints", function() UI.OpenWindow("blueprints") end end },
     { id = "vendors", version = "0.7.8", title = "Stands and shops",
         body = "Sell your RP Forge items for RP coins. My stand (in your bag, or /rpf stand): name it, "
             .. "right-click items in your bag to put them up, click one to set its price, and open it. Others "
@@ -499,7 +524,7 @@ end
 
 -- Lines: the versions grouped by their first two numbers (0.3.38 is on the 0.3 line), each a milestone.
 local LINE_NAMES = { ["0.1"] = "Foundation", ["0.2"] = "Profile & Persona", ["0.3"] = "Chat", ["0.4"] = "Journal",
-    ["0.5"] = "Character", ["0.6"] = "Places & Triggers", ["0.7"] = "Items & Coins" }
+    ["0.5"] = "Character", ["0.6"] = "Places & Triggers", ["0.7"] = "Items & Coins", ["0.8"] = "Blueprints" }
 local function Line(version) return tostring(version):match("^(%d+%.%d+)") or tostring(version) end
 WhatsNew.Line = Line
 
