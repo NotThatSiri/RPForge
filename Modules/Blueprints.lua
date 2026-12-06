@@ -198,10 +198,10 @@ end
 Blueprints.Answer = Answer
 
 -- Do an action node (as a rule's Then would).
-local function Act(node)
+local function Act(bp, node)
     local t, p = node.type, node.p
     local thens = {}
-    if t == "addEffect" and p.effect then thens[1] = { kind = "add", effect = p.effect }
+    if t == "addEffect" and p.effect then thens[1] = { kind = "add", effect = p.effect, spec = bp.effects and bp.effects[p.effect] }
     elseif t == "removeEffect" and p.effect then thens[1] = { kind = "remove", effect = p.effect }
     elseif t == "heal" then thens[1] = { kind = "heal", n = p.n or 0 }
     elseif t == "damage" then thens[1] = { kind = "damage", n = p.n or 0 }
@@ -230,7 +230,7 @@ local function Follow(bp, nodeId, port, budget)
                     end
                     Follow(bp, node.id, yes and "yes" or "no", budget)
                 elseif byKey[node.type] and byKey[node.type].kind == "action" then
-                    Act(node)
+                    Act(bp, node)
                     Follow(bp, node.id, "next", budget)
                 end
             end
@@ -343,4 +343,113 @@ function Blueprints.ValueText(control, value)
         return RPF.Rules and RPF.Rules.Label(RPF.Rules.EMOTES, value) or tostring(value)
     end
     return tostring(value)
+end
+
+-- Blueprints that travel with an item -----------------------------------------------------------------------------
+-- A blueprint that starts with "Item used" for an item is part of that item: giving, trading or selling the item
+-- sends it along (Giving.Pack), and the one who gets the item gets it too, switched on, for their copy. Only the
+-- item's own starts travel (places are yours); other items it uses go by their uid, with their designs; effects
+-- you made go with their details. A received blueprint can only do what these nodes do, to their own character.
+
+local ITEM_PARAMS = { item = true }
+
+-- The blueprints that start when this item is used.
+function Blueprints.ForItem(itemId)
+    local list = {}
+    for _, bp in ipairs(Blueprints.All()) do
+        for _, node in pairs(bp.nodes) do
+            if node.type == "itemUsed" and node.p.item == itemId then list[#list + 1] = bp break end
+        end
+    end
+    return list
+end
+
+-- Copies of them, ready to send: { blueprints = { ... }, items = { designs }, effects = { name = spec } } or nil.
+function Blueprints.PackForItem(item)
+    local list = Blueprints.ForItem(item.id)
+    if #list == 0 then return nil end
+    local out, items, effects, seen = {}, {}, {}, {}
+    for _, bp in ipairs(list) do
+        local nodes, keep = {}, {}
+        for id, node in pairs(bp.nodes) do
+            local t = byKey[node.type]
+            local isStart = t and t.kind == "start"
+            if t and (not isStart or (node.type == "itemUsed" and node.p.item == item.id)) then
+                local p = {}
+                for k, v in pairs(node.p) do
+                    if ITEM_PARAMS[k] then
+                        local other = RPF.Items and RPF.Items.Get(v)
+                        if other then
+                            p.itemUid = other.uid
+                            if other.id ~= item.id and not seen[other.uid] then
+                                seen[other.uid] = true
+                                items[#items + 1] = RPF.Giving.Pack(other)
+                            end
+                        end
+                    else
+                        p[k] = v
+                    end
+                end
+                if node.p.effect and RPF.Rules then
+                    local spec = RPF.Rules.EffectSpec(node.p.effect)
+                    if spec and (spec.abilities or spec.skills or spec.maxHp or spec.hpPerMinute or spec.minutes or spec.icon) then
+                        effects[node.p.effect] = spec
+                    end
+                end
+                nodes[#nodes + 1] = { id = id, type = node.type, x = node.x, y = node.y, p = p }
+                keep[id] = true
+            end
+        end
+        local links = {}
+        for _, l in ipairs(bp.links) do
+            if keep[l.from] and keep[l.to] then links[#links + 1] = { from = l.from, out = l.out, to = l.to, inp = l.inp } end
+        end
+        out[#out + 1] = { name = bp.name, nodes = nodes, links = links }
+    end
+    return { blueprints = out, items = items, effects = effects }
+end
+
+-- Install what came with an item from someone: their blueprints for it (replacing what they sent before).
+function Blueprints.Install(item, packed, from)
+    if type(packed) ~= "table" or type(packed.blueprints) ~= "table" then return 0 end
+    -- The other items first, so their uids mean something here.
+    local byUid = { [item.uid] = item.id }
+    for _, design in ipairs(type(packed.items) == "table" and packed.items or {}) do
+        local other = RPF.Giving.Receive(design, from)
+        if other then byUid[other.uid] = other.id end
+    end
+    for _, other in ipairs(RPF.Items.All()) do if other.uid then byUid[other.uid] = byUid[other.uid] or other.id end end
+    -- What they sent for this item before goes.
+    local all = Blueprints.All()
+    for i = #all, 1, -1 do
+        if all[i].forItem == item.id and all[i].from == from then table.remove(all, i) end
+    end
+    local installed = 0
+    for _, sent in ipairs(packed.blueprints) do
+        if type(sent) == "table" and type(sent.nodes) == "table" then
+            local bp = Blueprints.New(type(sent.name) == "string" and sent.name:sub(1, 50) or item.name)
+            bp.from, bp.forItem = from, item.id
+            bp.effects = type(packed.effects) == "table" and packed.effects or nil
+            local maxId = 0
+            for _, n in ipairs(sent.nodes) do
+                if type(n) == "table" and byKey[n.type] and type(n.id) == "number" then
+                    local p = {}
+                    for k, v in pairs(type(n.p) == "table" and n.p or {}) do
+                        if k == "itemUid" then p.item = byUid[v] elseif type(v) ~= "table" then p[k] = v end
+                    end
+                    bp.nodes[n.id] = { id = n.id, type = n.type, x = tonumber(n.x) or 0, y = tonumber(n.y) or 0, p = p }
+                    maxId = math.max(maxId, n.id)
+                end
+            end
+            bp.nextNode = maxId + 1
+            for _, l in ipairs(type(sent.links) == "table" and sent.links or {}) do
+                if type(l) == "table" and bp.nodes[l.from] and bp.nodes[l.to] then
+                    bp.links[#bp.links + 1] = { from = l.from, out = tostring(l.out), to = l.to, inp = tostring(l.inp) }
+                end
+            end
+            installed = installed + 1
+        end
+    end
+    Changed()
+    return installed
 end

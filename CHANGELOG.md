@@ -2,6 +2,16 @@
 
 All notable changes to RP Forge are listed here. Versions follow [Semantic Versioning](https://semver.org).
 
+## [0.8.1] - 2026-12-06
+
+### Added
+- **An item's blueprint travels with it.** A blueprint that starts with "Item used" for an item is part of
+  that item now: giving, trading or selling the item sends it along, and the one who gets it gets the
+  blueprint too, switched on, for their copy. Using it does what it did for you: other items it gives come
+  with it, and effects you made keep what they do. Its other starts (places) stay with you.
+- Tooltips say **"Use: does something special (a blueprint)"** for such items, also in offers, trades and
+  shops. Received blueprints show in Forge > Blueprints with who they came from.
+
 ## [0.8.0] - 2026-12-06
 
 Blueprints part 1: the editor and the engine.

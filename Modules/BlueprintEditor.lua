@@ -534,7 +534,8 @@ local function RenderPage()
         row:SetShown(bpRow ~= nil)
         if bpRow then
             row.id = bpRow.id
-            row.name:SetText(bpRow.name .. (bpRow.on and "" or ("  " .. UI.ColorCode("muted") .. "(off)|r")))
+            row.name:SetText(bpRow.name .. (bpRow.on and "" or ("  " .. UI.ColorCode("muted") .. "(off)|r"))
+                .. (bpRow.from and ("  " .. UI.ColorCode("muted") .. "(from " .. bpRow.from .. ")|r") or ""))
             local count, starts = Editor.Summary(bpRow)
             row.sub:SetText(count .. " nodes" .. (#starts > 0 and ("  -  " .. starts[1]) or ""))
             UI.Backdrop(row, bpRow.id == selected and "selected" or "panel", bpRow.id == selected and "accent" or "border")

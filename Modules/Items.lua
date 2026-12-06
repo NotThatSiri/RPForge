@@ -195,6 +195,10 @@ function Items.ShowTooltip(owner, item, count, stack)
     end
     local use = Items.UseText(item)
     if use then GameTooltip:AddLine("Use: " .. use, 0.12, 1, 0, true) end
+    -- A blueprint starts when it's used (yours, one that came with it, or one an offer says it has).
+    if item.hasBlueprint or (item.id and RPF.Blueprints and RPF.Blueprints.StartsWithItem(item.id)) then
+        GameTooltip:AddLine("Use: does something special (a blueprint)", 0.12, 1, 0, true)
+    end
     if item.text and item.text ~= "" then GameTooltip:AddLine("\"" .. item.text .. "\"", 1, 0.82, 0, true) end
     -- Like a crafted item's: who made it (items you were given).
     local maker = item.madeBy or item.from
