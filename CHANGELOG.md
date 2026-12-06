@@ -2,14 +2,18 @@
 
 All notable changes to RP Forge are listed here. Versions follow [Semantic Versioning](https://semver.org).
 
+## [0.7.11] - 2026-12-06
+
+### Fixed
+- Giving only RP coins (no item) gave an error for the giver when the other player accepted, and the coins
+  didn't go. They do now.
+
 ## [0.7.10] - 2026-12-06
 
 ### Fixed
 - An effect someone took off stayed on their target frame and profile for you. Their effects now follow
   what they have right now; a new one shows by name at once, and its icon and what it does follow
   shortly after.
-- Giving only RP coins (no item) gave an error for the giver when the other player accepted, and the coins
-  didn't go. They do now.
 
 ## [0.7.9] - 2026-12-06
 
