@@ -2,6 +2,31 @@
 
 All notable changes to RP Forge are listed here. Versions follow [Semantic Versioning](https://semver.org).
 
+## [0.7.9] - 2026-12-06
+
+### Fixed
+- The stand window's "Open my stand" ran past its edge, and the stand and shop windows were always as
+  tall as twelve items: they now fit what's on them.
+
+## [0.7.8] - 2026-12-06
+
+Items & Coins part 5: stands and shops.
+
+### Added
+- **Your stand** (My stand in your bag, or /rpf stand): give it a name, right-click items in your bag to
+  put them up (up to twelve, at their RP price), click one to set its price, right-click to take it off,
+  and tick **Open my stand**. While it's open and you're online, others can **Browse their stand** from
+  your frame and buy with RP coins, straight from your bag; you get the RP coins. Their coins are set
+  aside when they buy and come back if the sale doesn't go through (sold out, the price changed, closed).
+- **Shops at your places** (the **Shop** button on a place): put any of your items in it with a price. While
+  you're at that place, a **Shop** button shows on your screen; buy with your RP coins.
+- One shop window for both, with each item's tooltip, price and what's left.
+- Roleplay only: the shop and stand windows say that no game gold or items change hands.
+
+### Fixed
+- The bag window's buttons overlapped its title, and its help lines ran into each other: the buttons now
+  have their own row (Trade, My gear, My stand, Make items) and the lines have room.
+
 ## [0.7.7] - 2026-12-06
 
 ### Added

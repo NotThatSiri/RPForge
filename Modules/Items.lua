@@ -397,7 +397,8 @@ local function SlotMenu(button)
 end
 
 -- Slot button s of the bag window (made when the bag first has that many slots).
-local GRID_TOP = -90 -- under the title and the row of bag slots
+local GRID_TOP = -120 -- under the title, the row of buttons and the row of bag slots
+local FOOTER = 104    -- RP coins, the hint and the roleplay-only line under the slots
 local function SlotButton(s)
     if bag.slots[s] then return bag.slots[s] end
     local b = CreateFrame("Button", nil, bag, UI.BACKDROP_TEMPLATE)
@@ -420,6 +421,10 @@ local function SlotButton(s)
             if item and RPF.Trade and RPF.Trade.Active() and not IsShiftKeyDown() then
                 -- Trading: it goes in the trade.
                 local ok, problem = RPF.Trade.AddFromBag(self.index)
+                if not ok then RPF.Print(problem) end
+            elseif item and RPF.Vendors and RPF.Vendors.Editing() and not IsShiftKeyDown() then
+                -- Your stand (or a place's shop) is open: it goes up for sale.
+                local ok, problem = RPF.Vendors.AddFromBag(self.index)
                 if not ok then RPF.Print(problem) end
             elseif item and item.container and RPF.Containers and not IsShiftKeyDown() then
                 local button = self
@@ -456,7 +461,7 @@ end
 local function BuildBag()
     bag = CreateFrame("Frame", "RPForgeBag", UIParent, UI.BACKDROP_TEMPLATE)
     local width = 16 * 2 + COLS * (SLOT + SLOT_GAP) - SLOT_GAP
-    bag:SetSize(width, -GRID_TOP + 4 * (SLOT + SLOT_GAP) + 78)
+    bag:SetSize(width, -GRID_TOP + 4 * (SLOT + SLOT_GAP) + FOOTER)
     bag:SetPoint("CENTER", 260, 0)
     bag:SetFrameStrata("DIALOG")
     bag:SetToplevel(true)
@@ -471,13 +476,18 @@ local function BuildBag()
     tinsert(UISpecialFrames, "RPForgeBag")
     bag.title = UI.Text(bag, "MY BAG", 13, "accent")
     bag.title:SetPoint("TOPLEFT", 16, -14)
-    bag.make = UI.Button(bag, "Make items", 90, 24)
-    bag.make:SetPoint("TOPRIGHT", -42, -10)
-    bag.gear = UI.Button(bag, "My gear", 70, 24)
-    bag.gear:SetPoint("RIGHT", bag.make, "LEFT", -6, 0)
+    -- A row of buttons under the title.
+    bag.trade = UI.Button(bag, "Trade", 62, 24)
+    bag.trade:SetPoint("TOPLEFT", 16, -42)
+    bag.gear = UI.Button(bag, "My gear", 72, 24)
+    bag.gear:SetPoint("LEFT", bag.trade, "RIGHT", 6, 0)
     bag.gear:SetScript("OnClick", function() if RPF.Gear then RPF.Gear.Toggle() end end)
-    bag.trade = UI.Button(bag, "Trade", 60, 24)
-    bag.trade:SetPoint("RIGHT", bag.gear, "LEFT", -6, 0)
+    bag.stand = UI.Button(bag, "My stand", 76, 24)
+    bag.stand:SetPoint("LEFT", bag.gear, "RIGHT", 6, 0)
+    bag.stand:SetScript("OnClick", function() if RPF.Vendors then RPF.Vendors.EditStand(nil) end end)
+    UI.Tooltip(bag.stand, "My stand", "Sell RP Forge items to other players for RP coins while you're online. Roleplay only.")
+    bag.make = UI.Button(bag, "Make items", 86, 24)
+    bag.make:SetPoint("LEFT", bag.stand, "RIGHT", 6, 0)
     bag.trade:SetScript("OnClick", function() if RPF.Trade then RPF.Trade.WithTarget() end end)
     UI.Tooltip(bag.trade, "Trade", "Trade RP Forge items and RP coins with the player you target. Roleplay only: no game gold or items change hands.")
     bag.make:SetScript("OnClick", function() Items.OpenMaker() end)
@@ -486,10 +496,10 @@ local function BuildBag()
     bag.close:SetScript("OnClick", function() bag:Hide() end)
     bag.slots = {}
     -- The row of bag slots (Containers.lua): bags put here make the bag bigger.
-    if RPF.Containers then RPF.Containers.BuildBagRow(bag, -48) end
+    if RPF.Containers then RPF.Containers.BuildBagRow(bag, -76) end
     -- RP coins: click to set them or give some.
     bag.coins = CreateFrame("Button", nil, bag)
-    bag.coins:SetPoint("BOTTOMLEFT", 16, 52)
+    bag.coins:SetPoint("BOTTOMLEFT", 16, 80)
     bag.coins:SetPoint("RIGHT", -16, 0)
     bag.coins:SetHeight(16)
     bag.coins.text = UI.Text(bag.coins, "", 12, "text")
@@ -503,7 +513,7 @@ local function BuildBag()
     end)
     bag.coins:SetScript("OnLeave", function() GameTooltip:Hide() end)
     bag.hint = UI.Text(bag, "Right-click to use or wear. Click to pick up and put down. Shift-click for more, or to link it while typing.", 10, "muted")
-    bag.hint:SetPoint("BOTTOMLEFT", 16, 30)
+    bag.hint:SetPoint("BOTTOMLEFT", 16, 42)
     bag.hint:SetPoint("RIGHT", -16, 0)
     bag.hint:SetJustifyH("LEFT")
     bag.rpOnly = UI.Text(bag, "Roleplay only: RP Forge items are not game items and have no gold value.", 10, "muted")
@@ -519,7 +529,7 @@ RenderBag = function()
     local capacity = Items.Capacity()
     for s = 1, capacity do SlotButton(s):Show() end
     for s = capacity + 1, #bag.slots do bag.slots[s]:Hide() end
-    bag:SetHeight(-GRID_TOP + math.ceil(capacity / COLS) * (SLOT + SLOT_GAP) + 78)
+    bag:SetHeight(-GRID_TOP + math.ceil(capacity / COLS) * (SLOT + SLOT_GAP) + FOOTER)
     if RPF.Giving then bag.coins.text:SetText("RP coins:  " .. RPF.Giving.CoinText(RPF.Giving.Coins())) end
     if RPF.Containers then RPF.Containers.RenderBagRow(bag) end
     for s = 1, capacity do
