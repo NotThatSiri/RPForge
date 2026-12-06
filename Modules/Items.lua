@@ -720,7 +720,7 @@ local function BuildEditor(frame)
     e.stack:SetPoint("TOPLEFT", 270, -70)
 
     -- Two tabs: words and what using it does, or what it gives when worn.
-    e.tab = UI.Segmented(e, { { "use", "Words and use" }, { "worn", "When worn" }, { "box", "Container" } }, 130, function(key)
+    e.tab = UI.Segmented(e, { { "use", "Words and use" }, { "worn", "When worn" }, { "box", "Container" }, { "flow", "Workflow" } }, 104, function(key)
         editorTab = key
         Render()
     end)
@@ -961,6 +961,43 @@ local function BuildEditor(frame)
     e.wornText:SetJustifyH("LEFT")
 
     -- As a container (Containers.lua): a bag that makes your bag bigger, or a container you open.
+    -- Its workflow: the blueprints that start when it's used (Blueprints.lua). They're part of the item: they
+    -- travel with it when you give, trade or sell it.
+    local ft = CreateFrame("Frame", nil, e)
+    ft:SetPoint("TOPLEFT", 0, -136)
+    ft:SetPoint("RIGHT", e, "RIGHT", 0, 0)
+    ft:SetHeight(220)
+    e.flowTab = ft
+    e.flowText = UI.Text(ft, "", 11, "text")
+    e.flowText:SetPoint("TOPLEFT", 0, 0)
+    e.flowText:SetPoint("RIGHT", ft, "RIGHT", 0, 0)
+    e.flowText:SetJustifyH("LEFT")
+    e.flowText:SetSpacing(3)
+    e.flowRows = {}
+    for i = 1, 4 do
+        local row = UI.Button(ft, "", 300, 24)
+        row:SetPoint("TOPLEFT", 0, -64 - (i - 1) * 30)
+        row.label:SetWidth(280)
+        row:SetScript("OnClick", function(self) if self.id and RPF.BlueprintEditor then RPF.BlueprintEditor.Open(self.id) end end)
+        e.flowRows[i] = row
+    end
+    e.newFlow = UI.Button(ft, "+ New workflow", 140, 24, "primary")
+    e.newFlow:SetPoint("TOPLEFT", 0, -64 - 4 * 30 - 6)
+    e.newFlow:SetScript("OnClick", function()
+        local item = Selected()
+        if not item or not RPF.Blueprints then return end
+        -- The first one takes what using it does now (so nothing happens twice); more start empty.
+        local bp
+        if #RPF.Blueprints.ForItem(item.id) == 0 then
+            bp = RPF.Blueprints.FromItem(item)
+        else
+            bp = RPF.Blueprints.New(item.name)
+            local start = RPF.Blueprints.AddNode(bp, "itemUsed", 20, 40)
+            start.p.item = item.id
+        end
+        if RPF.BlueprintEditor then RPF.BlueprintEditor.Open(bp.id) end
+    end)
+
     local ct = CreateFrame("Frame", nil, e)
     ct:SetPoint("TOPLEFT", 0, -136)
     ct:SetPoint("RIGHT", e, "RIGHT", 0, 0)
@@ -1115,6 +1152,23 @@ Render = function()
     e.useTab:SetShown(editorTab == "use")
     e.wornTab:SetShown(editorTab == "worn")
     e.boxTab:SetShown(editorTab == "box")
+    e.flowTab:SetShown(editorTab == "flow")
+    -- Its workflow.
+    local flows = RPF.Blueprints and RPF.Blueprints.ForItem(item.id) or {}
+    e.flowText:SetText(#flows == 0
+        and "Nothing yet. A workflow is a blueprint that starts when this item is used: checks, chances, dice, "
+            .. "effects, items, words. It's part of the item: it goes with it when you give, trade or sell it."
+        or "What happens when it's used. These go with the item when you give, trade or sell it.")
+    for i, row in ipairs(e.flowRows) do
+        local bp = flows[i]
+        row:SetShown(bp ~= nil)
+        if bp then
+            row.id = bp.id
+            local n = 0
+            for _ in pairs(bp.nodes) do n = n + 1 end
+            row.label:SetText("Open: " .. bp.name .. "  (" .. n .. " nodes" .. (bp.on and "" or ", off") .. ")")
+        end
+    end
     -- As a container.
     local box = item.container
     e.boxKind.label:SetText(box and (box.kind == "bag" and "A bag: makes your bag bigger" or "A container you open")

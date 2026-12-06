@@ -478,6 +478,19 @@ function Blueprints.ForItem(itemId)
     return list
 end
 
+-- The item a blueprint belongs to: every start in it is "Item used" for that one item. Nil for a free-standing one.
+function Blueprints.OwnerItem(bp)
+    local owner
+    for _, node in pairs(bp.nodes) do
+        local t = byKey[node.type]
+        if t and t.kind == "start" then
+            if node.type ~= "itemUsed" or not node.p.item or (owner and owner ~= node.p.item) then return nil end
+            owner = node.p.item
+        end
+    end
+    return owner
+end
+
 -- Copies of them, ready to send: { blueprints = { ... }, items = { designs }, effects = { name = spec } } or nil.
 function Blueprints.PackForItem(item)
     local list = Blueprints.ForItem(item.id)

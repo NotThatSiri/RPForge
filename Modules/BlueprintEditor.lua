@@ -609,9 +609,16 @@ function Editor.Summary(blueprint)
     return count, starts
 end
 
+local view = "free" -- the list: "free" (places, emotes...) or "items" (item workflows)
+
 local function RenderPage()
     if not page then return end
-    local all = B().All()
+    local all = {}
+    for _, bpRow in ipairs(B().All()) do
+        local owned = B().OwnerItem(bpRow) ~= nil
+        if (view == "items") == owned then all[#all + 1] = bpRow end
+    end
+    page.view:SetValue(view)
     for i, row in ipairs(page.rows) do
         local bpRow = all[i]
         row:SetShown(bpRow ~= nil)
@@ -620,11 +627,16 @@ local function RenderPage()
             row.name:SetText(bpRow.name .. (bpRow.on and "" or ("  " .. UI.ColorCode("muted") .. "(off)|r"))
                 .. (bpRow.from and ("  " .. UI.ColorCode("muted") .. "(from " .. bpRow.from .. ")|r") or ""))
             local count, starts = Editor.Summary(bpRow)
-            row.sub:SetText(count .. " nodes" .. (#starts > 0 and ("  -  " .. starts[1]) or ""))
+            local owner = B().OwnerItem(bpRow)
+            local item = owner and RPF.Items and RPF.Items.Get(owner)
+            row.sub:SetText(item and ("Workflow of " .. item.name .. "  -  " .. count .. " nodes")
+                or (count .. " nodes" .. (#starts > 0 and ("  -  " .. starts[1]) or "")))
             UI.Backdrop(row, bpRow.id == selected and "selected" or "panel", bpRow.id == selected and "accent" or "border")
         end
     end
     page.empty:SetShown(#all == 0)
+    page.empty:SetText(view == "items" and "No item workflows yet.\n\nOpen an item in Forge > Items and use its Workflow "
+        .. "tab: a blueprint that starts when the item is used, and goes with the item." or page.emptyText)
     local blueprint = Selected()
     local e = page.editor
     e:SetShown(blueprint ~= nil)
@@ -654,8 +666,12 @@ UI.RegisterPage({
             RenderPage()
             Editor.Open(blueprint.id)
         end)
-        local hint = UI.Text(frame, "Nodes joined by wires: when something happens, check things, then do things.", 11, "muted")
-        hint:SetPoint("TOPLEFT", 28, -56)
+        -- Free-standing blueprints, or the workflows of your items.
+        page.view = UI.Segmented(frame, { { "free", "Free-standing" }, { "items", "Item workflows" } }, 130, function(key)
+            view = key
+            RenderPage()
+        end)
+        page.view:SetPoint("TOPLEFT", 28, -54)
         page.rows = {}
         for i = 1, ROWS do
             local row = CreateFrame("Button", nil, frame, UI.BACKDROP_TEMPLATE)
@@ -677,6 +693,7 @@ UI.RegisterPage({
         page.empty = UI.Text(frame, "No blueprints yet.\n\nClick + New: a canvas opens where you put nodes and join them "
             .. "with wires. For example: Item used (a Healing Potion), then an If with Health below 10, then Heal 8 on Yes "
             .. "and a line in your RP chat on No.\n\nBlueprints only do what RP Forge offers, and only to your own character.", 11, "muted")
+        page.emptyText = page.empty:GetText()
         page.empty:SetPoint("TOPLEFT", 28, -86)
         page.empty:SetWidth(272)
 
@@ -724,6 +741,8 @@ UI.RegisterPage({
             local first = B().All()[1]
             selected = first and first.id
         end
+        local sel = Selected()
+        if sel then view = B().OwnerItem(sel) and "items" or "free" end
         RenderPage()
     end,
 })
