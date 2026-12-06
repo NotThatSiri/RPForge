@@ -151,6 +151,16 @@ harm, never touches real items or gold, and never speaks for you in the game's c
 The simple Rules form stays as the easy way in, with "Open as blueprint" for more; items' "when used"
 becomes a small blueprint. Numbers on wires (a roll's result as the amount healed) can come later.
 
+| Order | Part | Contents |
+|---|---|---|
+| 1 | Editor and engine (0.8.0) | The canvas, wires, starts, checks, If/And/Or/Not, actions; Forge > Blueprints |
+| 2 | More nodes (0.8.1-0.8.2) | Chance, once, every Nth, wait, skill check, make an effect, message, sound; Open as blueprint from items and rules; an item's blueprint travels with it (giving, trading, selling) |
+| 3 | Blueprints that belong to things | A **Workflow** tab in the item maker that opens the item's own blueprint, like TRP3 Extended's workflows; item blueprints grouped under their item in Forge > Blueprints (the list keeps the free-standing ones: places, emotes); container nodes (Is it locked? Unlock it, Lock it, Open it) so a container's right-click can run its blueprint (a lock pick and a skill check instead of only a key); fold the node groups; copy and paste nodes; notes on the canvas; a check for mistakes (no start, a node joined to nothing, an If without a check, an item that's gone) |
+
+Blueprints that belong to a thing travel with it and are edited from it. Quests and adventures (0.9) use the
+same: a quest's steps and what happens at each are its own blueprints, part of the quest, shared with it.
+Effects on other players (with their consent) wait for Campaigns.
+
 ## Principles
 
 - **Players decide.** Content is made in game and shared in packs; the addon provides the tools.
