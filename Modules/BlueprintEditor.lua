@@ -385,9 +385,9 @@ local function Build()
         y = y - 14
         for _, t in ipairs(B().TYPES) do
             if t.kind == kind[1] then
-                local b = UI.Button(list, t.title, 170, 19)
+                local b = UI.Button(list, t.title, 160, 19)
                 b:SetPoint("TOPLEFT", 0, y)
-                b.label:SetWidth(160)
+                b.label:SetWidth(150)
                 local key = t.key
                 b:SetScript("OnClick", function() AddFromPalette(key) end)
                 if t.help then UI.Tooltip(b, t.title, t.help) end
@@ -398,13 +398,70 @@ local function Build()
         y = y - 6
     end
     list:SetHeight(-y)
-    w.paletteList, w.paletteOffset = list, 0
+    w.palette, w.paletteList, w.paletteOffset = palette, list, 0
+    -- A scroll bar on the right: a track, and a handle as tall as the part you see. Drag it, or click the track.
+    local track = CreateFrame("Button", nil, palette, UI.BACKDROP_TEMPLATE)
+    track:SetPoint("TOPRIGHT", 0, 0)
+    track:SetPoint("BOTTOMRIGHT", 0, 0)
+    track:SetWidth(6)
+    UI.Backdrop(track, "panelAlt", "panelAlt")
+    local thumb = CreateFrame("Button", nil, track, UI.BACKDROP_TEMPLATE)
+    thumb:SetWidth(6)
+    UI.Backdrop(thumb, "border", "border")
+    thumb:SetScript("OnEnter", function(self) UI.Backdrop(self, "accent", "accent") end)
+    thumb:SetScript("OnLeave", function(self) if not w.paletteDrag then UI.Backdrop(self, "border", "border") end end)
+    w.paletteTrack, w.paletteThumb = track, thumb
+    local function Most() return math.max(0, -y - (palette:GetHeight() or 0)) end
     local function PlacePalette()
-        local most = math.max(0, -y - (palette:GetHeight() or 0))
+        local most = Most()
         w.paletteOffset = math.max(0, math.min(most, w.paletteOffset))
         list:ClearAllPoints()
         list:SetPoint("TOPLEFT", palette, "TOPLEFT", 0, w.paletteOffset)
+        -- The bar only when there's more than fits.
+        local view = palette:GetHeight() or 0
+        track:SetShown(most > 0)
+        if most > 0 and view > 0 then
+            local h = math.max(24, view * view / -y)
+            thumb:SetHeight(h)
+            thumb:ClearAllPoints()
+            thumb:SetPoint("TOP", track, "TOP", 0, -(view - h) * (w.paletteOffset / most))
+            w.paletteThumbSpan = view - h
+        end
     end
+    w.PlacePalette = PlacePalette
+    thumb:SetScript("OnMouseDown", function()
+        local _, cy = GetCursorPosition()
+        w.paletteDrag = { y = cy / thumb:GetEffectiveScale(), offset = w.paletteOffset }
+    end)
+    thumb:SetScript("OnMouseUp", function()
+        w.paletteDrag = nil
+        UI.Backdrop(thumb, "border", "border")
+    end)
+    track:SetScript("OnClick", function(self)
+        -- Jump: the handle's middle to where you clicked.
+        local _, cy = GetCursorPosition()
+        cy = cy / self:GetEffectiveScale()
+        local top = self:GetTop() or 0
+        local span = w.paletteThumbSpan or 1
+        local at = (top - cy - (thumb:GetHeight() or 0) / 2) / math.max(1, span)
+        w.paletteOffset = at * Most()
+        PlacePalette()
+    end)
+    -- Dragging the handle, as the cursor moves.
+    track:SetScript("OnUpdate", function()
+        local d = w.paletteDrag
+        if not d then return end
+        if not IsMouseButtonDown("LeftButton") then
+            w.paletteDrag = nil
+            UI.Backdrop(thumb, "border", "border")
+            return
+        end
+        local _, cy = GetCursorPosition()
+        cy = cy / thumb:GetEffectiveScale()
+        local span = math.max(1, w.paletteThumbSpan or 1)
+        w.paletteOffset = d.offset + (d.y - cy) / span * Most()
+        PlacePalette()
+    end)
     palette:SetScript("OnMouseWheel", function(_, delta)
         w.paletteOffset = w.paletteOffset - delta * 40
         PlacePalette()

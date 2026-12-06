@@ -22,7 +22,8 @@ Blueprints part 2: more nodes, and Open as blueprint.
   And; "don't have" with Not), its Thens happen on Yes. The rule is switched off.
 
 ### Fixed
-- The blueprint editor's list of nodes ran past the bottom of the window: it scrolls with the mouse wheel.
+- The blueprint editor's list of nodes ran past the bottom of the window: it scrolls now, with a scroll bar
+  (drag it, or click along it) and the mouse wheel.
 
 ## [0.8.1] - 2026-12-06
 
