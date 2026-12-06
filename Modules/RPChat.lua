@@ -289,6 +289,8 @@ local function Body(msg, view)
         text = '"' .. text .. '"'
     end
     text = Decorate(text, msg.kind, ooc)
+    -- "[RP item: ...]" as a link (Links.lua).
+    if RPF.Links then text = RPF.Links.Render(text, msg.sender) end
     -- Names in their colour; yours (not in your own messages or whispers) in the accent colour.
     local mentioned = false
     if Mentions.HighlightOn() then
@@ -432,11 +434,14 @@ local function NewRow(view, msg, grouped)
     -- pointing at an item shows its tooltip.
     if row.SetHyperlinksEnabled then row:SetHyperlinksEnabled(true) end
     row:SetScript("OnHyperlinkClick", function(self, link, text, button)
+        if type(link) == "string" and link:match("^rpfitem:") then return end -- RP Forge items: hover to see
         if SetItemRef then SetItemRef(link, text, button, self) end
     end)
     row:SetScript("OnHyperlinkEnter", function(self, link)
         local kind = type(link) == "string" and link:match("^(%a+):")
-        if kind == "item" or kind == "spell" or kind == "enchant" or kind == "quest" or kind == "achievement" then
+        if kind == "rpfitem" and RPF.Links then
+            RPF.Links.ShowTooltip(self, link)
+        elseif kind == "item" or kind == "spell" or kind == "enchant" or kind == "quest" or kind == "achievement" then
             GameTooltip:SetOwner(self, "ANCHOR_CURSOR")
             if pcall(GameTooltip.SetHyperlink, GameTooltip, link) then GameTooltip:Show() else GameTooltip:Hide() end
         end
@@ -1426,6 +1431,7 @@ local function Build()
     box:SetPoint("BOTTOMRIGHT", -8, 6)
     box:SetMaxLetters(4000)
     window.box = box
+    Chat.InputBox = function() return window and window.box end
     local placeholder = UI.Text(boxFrame, "", 11, "muted")
     placeholder:SetPoint("TOPLEFT", box, "TOPLEFT", 1, -1)
     placeholder:SetPoint("RIGHT", boxFrame, "RIGHT", -8, 0)

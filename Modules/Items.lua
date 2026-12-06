@@ -417,7 +417,11 @@ local function SlotButton(s)
         if button == "RightButton" then
             held = nil
             local item = slot and Items.Get(slot.id)
-            if item and item.container and RPF.Containers and not IsShiftKeyDown() then
+            if item and RPF.Trade and RPF.Trade.Active() and not IsShiftKeyDown() then
+                -- Trading: it goes in the trade.
+                local ok, problem = RPF.Trade.AddFromBag(self.index)
+                if not ok then RPF.Print(problem) end
+            elseif item and item.container and RPF.Containers and not IsShiftKeyDown() then
                 local button = self
                 RPF.Containers.RightClick(self.index, function() SlotMenu(button) end)
             elseif item and item.slot and RPF.Gear and not IsShiftKeyDown() then
@@ -430,7 +434,8 @@ local function SlotButton(s)
             end
         elseif IsShiftKeyDown() and slot then
             held = nil
-            SlotMenu(self)
+            -- Typing in a chat box: a link to it goes in (Links.lua); otherwise the menu.
+            if not (RPF.Links and RPF.Links.Insert(Items.Get(slot.id))) then SlotMenu(self) end
         elseif held then
             Items.Move(held, self.index)
             held = nil
@@ -471,6 +476,10 @@ local function BuildBag()
     bag.gear = UI.Button(bag, "My gear", 70, 24)
     bag.gear:SetPoint("RIGHT", bag.make, "LEFT", -6, 0)
     bag.gear:SetScript("OnClick", function() if RPF.Gear then RPF.Gear.Toggle() end end)
+    bag.trade = UI.Button(bag, "Trade", 60, 24)
+    bag.trade:SetPoint("RIGHT", bag.gear, "LEFT", -6, 0)
+    bag.trade:SetScript("OnClick", function() if RPF.Trade then RPF.Trade.WithTarget() end end)
+    UI.Tooltip(bag.trade, "Trade", "Trade RP Forge items and RP coins with the player you target. Roleplay only: no game gold or items change hands.")
     bag.make:SetScript("OnClick", function() Items.OpenMaker() end)
     bag.close = UI.Button(bag, "X", 26, 24)
     bag.close:SetPoint("TOPRIGHT", -10, -10)
@@ -493,7 +502,7 @@ local function BuildBag()
         GameTooltip:Show()
     end)
     bag.coins:SetScript("OnLeave", function() GameTooltip:Hide() end)
-    bag.hint = UI.Text(bag, "Right-click to use or wear. Click to pick up, click a slot to put it there. Shift-click for more.", 10, "muted")
+    bag.hint = UI.Text(bag, "Right-click to use or wear. Click to pick up and put down. Shift-click for more, or to link it while typing.", 10, "muted")
     bag.hint:SetPoint("BOTTOMLEFT", 16, 30)
     bag.hint:SetPoint("RIGHT", -16, 0)
     bag.hint:SetJustifyH("LEFT")
