@@ -89,6 +89,28 @@ Blueprints.TYPES = {
         params = { { "text", "text", "Words" } }, help = "Big words in the middle of your screen (only you see them)." },
     { key = "sound", kind = "action", title = "Play a sound", ins = { FLOW_IN }, outs = { NEXT },
         params = { { "sound", "sound", "Sound", "bell" } } },
+    -- Quests (0.9): a quest's steps are built from these.
+    { key = "questStarted", kind = "start", title = "Quest started", outs = { NEXT }, group = "quest",
+        params = { { "quest", "quest", "Quest" } }, help = "When the quest is started (taken on, or started over)." },
+    { key = "stepReached", kind = "start", title = "Step reached", outs = { NEXT }, group = "quest",
+        params = { { "quest", "quest", "Quest" }, { "step", "number", "Step", 1 } },
+        help = "When the quest gets to this step (step 1 comes right as it starts)." },
+    { key = "questDone", kind = "start", title = "Quest completed", outs = { NEXT }, group = "quest",
+        params = { { "quest", "quest", "Quest" } }, help = "When the quest is completed: a good place for its reward." },
+    { key = "onStep", kind = "check", title = "On the step?", outs = { OUT }, group = "quest",
+        params = { { "quest", "quest", "Quest" }, { "step", "number", "Step (0: any)", 1 } },
+        help = "Yes when you're on this quest, at this step. Join an If to it, after Arrive at a place for example." },
+    { key = "startQuest", kind = "action", title = "Start a quest", ins = { FLOW_IN }, outs = { NEXT }, group = "quest",
+        params = { { "quest", "quest", "Quest" } }, help = "Takes the quest on (or starts it over), from step 1." },
+    { key = "completeStep", kind = "action", title = "Complete this step", ins = { FLOW_IN }, outs = { NEXT }, group = "quest",
+        params = { { "quest", "quest", "Quest" } }, help = "On to the next step; after the last one, the quest is completed." },
+    { key = "completeQuest", kind = "action", title = "Complete the quest", ins = { FLOW_IN }, outs = { NEXT }, group = "quest",
+        params = { { "quest", "quest", "Quest" } } },
+    { key = "failQuest", kind = "action", title = "Fail the quest", ins = { FLOW_IN }, outs = { NEXT }, group = "quest",
+        params = { { "quest", "quest", "Quest" } }, help = "It ends, failed. It can be started over from the quest log." },
+    { key = "reward", kind = "action", title = "Give a reward", ins = { FLOW_IN }, outs = { NEXT }, group = "quest",
+        params = { { "gold", "number", "Gold", 0 }, { "silver", "number", "Silver", 5 }, { "copper", "number", "Copper", 0 } },
+        help = "RP coins into your bag (roleplay only, never real gold). For an item, use Give me an item." },
 }
 Blueprints.KINDS = { { "start", "Starts" }, { "check", "Checks" }, { "logic", "Logic" }, { "action", "Actions" }, { "note", "Notes" } }
 table.insert(Blueprints.TYPES, { key = "note", kind = "note", title = "Note", params = { { "text", "text", "Words" } },
@@ -156,6 +178,10 @@ function Blueprints.AddNode(bp, typeKey, x, y)
         elseif default == nil and param[2] == "effect" then
             local names = RPF.Rules and RPF.Rules.EffectNames() or {}
             default = names[1]
+        elseif default == nil and param[2] == "quest" then
+            -- A quest's own blueprint: its quest. Otherwise the first one you have.
+            local first = RPF.Quests and RPF.Quests.All()[1]
+            default = bp.quest or (first and first.id)
         end
         node.p[param[1]] = default
     end
@@ -198,6 +224,7 @@ function Blueprints.Problems(bp)
                 local v = node.p[param[1]]
                 if param[2] == "item" and (not v or not (RPF.Items and RPF.Items.Get(v))) then Add(t.title .. " has no item (or it's gone)") end
                 if param[2] == "place" and type(v) == "number" and not (RPF.Places and RPF.Places.Get(v)) then Add(t.title .. " has a place that's gone") end
+                if param[2] == "quest" and (not v or not (RPF.Quests and RPF.Quests.Get(v))) then Add(t.title .. " has no quest (or it's gone)") end
             end
         end
     end
@@ -269,6 +296,8 @@ local function Answer(bp, node, depth, ctx)
     elseif t == "hpBelow" then cond = { kind = "hpBelow", n = p.n }
     elseif t == "timeOfDay" then cond = { kind = "part", part = p.part }
     elseif t == "chance" then return math.random(1, 100) <= (p.percent or 0)
+    elseif t == "onStep" then
+        return RPF.Quests and RPF.Quests.OnStep(p.quest, p.step or 0) or false
     elseif t == "isLocked" then
         local stack = ctx and ctx.stack
         local item = stack and RPF.Items and RPF.Items.Get(stack.id)
@@ -319,6 +348,18 @@ local function Act(bp, node, ctx)
     elseif t == "open" and ctx and ctx.stack and RPF.Containers then
         local s = SlotOf(ctx.stack)
         if s then RPF.Containers.Open(s, true) end
+    elseif RPF.Quests and (t == "startQuest" or t == "completeStep" or t == "completeQuest" or t == "failQuest") then
+        local id = p.quest or bp.quest
+        if t == "startQuest" then RPF.Quests.Start(id)
+        elseif t == "completeStep" then RPF.Quests.CompleteStep(id)
+        elseif t == "completeQuest" then RPF.Quests.Complete(id)
+        else RPF.Quests.Fail(id) end
+    elseif t == "reward" and RPF.Giving then
+        local copper = RPF.Giving.ToCopper(p.gold, p.silver, p.copper)
+        if copper > 0 then
+            RPF.Giving.AddCoins(copper)
+            RPF.Print("you got " .. RPF.Giving.CoinText(copper) .. " (RP coins).")
+        end
     end
     if #thens > 0 and RPF.Rules then RPF.Rules.Run({ thens = thens }) end
 end
@@ -409,17 +450,29 @@ end
 
 -- Something happened: run every blueprint (switched on) with a start node that matches.
 --   itemUsed { item }, arrive / leave { place }, emote { place, emote }, stay (from the ticker) { place, node }
+local QUEST_STARTS = { questStarted = true, stepReached = true, questDone = true }
+
+-- A quest's blueprints listen only while you're on the quest (its own starts come from the quest itself).
+local function Listening(bp, startType)
+    if not bp.on then return false end
+    if not bp.quest or QUEST_STARTS[startType] then return true end
+    return RPF.Quests and RPF.Quests.Active(bp.quest) or false
+end
+Blueprints.Listening = Listening
+
 function Blueprints.Fire(startType, event)
     local ran = false
     for _, bp in ipairs(Blueprints.All()) do
-        if bp.on then
+        if Listening(bp, startType) then
             for _, node in pairs(bp.nodes) do
                 if node.type == startType then
                     local p, match = node.p, false
                     if startType == "itemUsed" then match = p.item == event.item
+                    elseif QUEST_STARTS[startType] then
+                        match = p.quest == event.quest and (startType ~= "stepReached" or (p.step or 1) == event.step)
                     elseif startType == "emote" then match = PlaceMatches(p.place, event.place) and p.emote == event.emote
                     else match = PlaceMatches(p.place, event.place) end
-                    if match and Waited(node) then
+                    if match and (QUEST_STARTS[startType] or Waited(node)) then
                         Blueprints.RunFrom(bp, node, event)
                         ran = true
                     end
@@ -433,7 +486,7 @@ end
 -- Does a blueprint start when this item is used? (Then the item can be used.)
 function Blueprints.StartsWithItem(itemId)
     for _, bp in ipairs(Blueprints.All()) do
-        if bp.on then
+        if Listening(bp, "itemUsed") then
             for _, node in pairs(bp.nodes) do
                 if node.type == "itemUsed" and node.p.item == itemId then return true end
             end
@@ -461,7 +514,7 @@ function Blueprints.CheckStays()
         local done = Blueprints.stayed[h.place.id] or {}
         Blueprints.stayed[h.place.id] = done
         for _, bp in ipairs(Blueprints.All()) do
-            if bp.on then
+            if Listening(bp, "stay") then
                 for _, node in pairs(bp.nodes) do
                     local key = bp.id .. ":" .. node.id
                     if node.type == "stay" and not done[key] and PlaceMatches(node.p.place, h.place)
@@ -498,6 +551,9 @@ function Blueprints.ValueText(control, value)
         return skill and skill[2] or (RPF.Sheet and RPF.Sheet.AbilityName(value)) or tostring(value)
     elseif control == "sound" then
         for _, s in ipairs(RPF.Mentions and RPF.Mentions.SOUNDS or {}) do if s.key == value then return s.label end end
+    elseif control == "quest" then
+        local quest = RPF.Quests and RPF.Quests.Get(value)
+        return quest and quest.name or "a quest that's gone"
     end
     return tostring(value)
 end
@@ -547,7 +603,10 @@ function Blueprints.PackForItem(item)
             if t and (not isStart or (node.type == "itemUsed" and node.p.item == item.id)) then
                 local p = {}
                 for k, v in pairs(node.p) do
-                    if ITEM_PARAMS[k] then
+                    if k == "quest" then
+                        local quest = RPF.Quests and RPF.Quests.Get(v)
+                        p.questUid = quest and quest.uid
+                    elseif ITEM_PARAMS[k] then
                         local other = RPF.Items and RPF.Items.Get(v)
                         if other then
                             p.itemUid = other.uid
@@ -605,7 +664,9 @@ function Blueprints.Install(item, packed, from)
                 if type(n) == "table" and byKey[n.type] and type(n.id) == "number" then
                     local p = {}
                     for k, v in pairs(type(n.p) == "table" and n.p or {}) do
-                        if k == "itemUid" then p.item = byUid[v] elseif type(v) ~= "table" then p[k] = v end
+                        if k == "itemUid" then p.item = byUid[v]
+                        elseif k == "questUid" then p.quest = RPF.Quests and RPF.Quests.IdOf(v)
+                        elseif type(v) ~= "table" then p[k] = v end
                     end
                     bp.nodes[n.id] = { id = n.id, type = n.type, x = tonumber(n.x) or 0, y = tonumber(n.y) or 0, p = p }
                     maxId = math.max(maxId, n.id)
@@ -622,6 +683,80 @@ function Blueprints.Install(item, packed, from)
     end
     Changed()
     return installed
+end
+
+-- A blueprint as plain data, to send (a quest's, or a pack's): items and quests by uid. o.place(value) says what a
+-- place becomes (nil: it can't come along; any "kind:" stays); o.items collects the designs of items it uses (once
+-- each, by o.seen); o.effects collects the details of effects you made.
+function Blueprints.Serialize(bp, o)
+    o = o or {}
+    local nodes = {}
+    for id, node in pairs(bp.nodes) do
+        local p = {}
+        for k, v in pairs(node.p) do
+            if k == "item" then
+                local item = RPF.Items and RPF.Items.Get(v)
+                p.itemUid = item and item.uid
+                if item and o.items then
+                    o.seen = o.seen or {}
+                    if not o.seen[item.uid] then
+                        o.seen[item.uid] = true
+                        o.items[#o.items + 1] = RPF.Giving.Pack(item, true)
+                    end
+                end
+            elseif k == "quest" then
+                local quest = RPF.Quests and RPF.Quests.Get(v)
+                p.questUid = quest and quest.uid
+            elseif k == "place" then
+                if type(v) == "string" and v:match("^kind:") then p.place = v
+                elseif o.place then p.place = o.place(v) end
+            else
+                p[k] = v
+            end
+        end
+        if o.effects and node.p.effect and RPF.Rules then
+            local spec = RPF.Rules.EffectSpec(node.p.effect)
+            if spec and (spec.abilities or spec.skills or spec.maxHp or spec.hpPerMinute or spec.minutes or spec.icon) then
+                o.effects[node.p.effect] = spec
+            end
+        end
+        nodes[#nodes + 1] = { id = id, type = node.type, x = node.x, y = node.y, p = p }
+    end
+    local links = {}
+    for _, l in ipairs(bp.links) do links[#links + 1] = { from = l.from, out = l.out, to = l.to, inp = l.inp } end
+    return { name = bp.name, nodes = nodes, links = links }
+end
+
+-- Make a blueprint from what Serialize gave (from someone else: checked as it's read). o.item(uid) and o.place(value)
+-- say what they become here. Returns the new blueprint, or nil.
+function Blueprints.Deserialize(sent, o)
+    if type(sent) ~= "table" or type(sent.nodes) ~= "table" then return nil end
+    o = o or {}
+    local bp = Blueprints.New(tostring(sent.name or "A blueprint"):sub(1, 50))
+    local maxId = 0
+    for _, n in ipairs(sent.nodes) do
+        if type(n) == "table" and byKey[n.type] and type(n.id) == "number" then
+            local p = {}
+            for k, v in pairs(type(n.p) == "table" and n.p or {}) do
+                if k == "itemUid" then p.item = o.item and o.item(v)
+                elseif k == "questUid" then p.quest = RPF.Quests and RPF.Quests.IdOf(v)
+                elseif k == "place" then
+                    if type(v) == "string" and v:match("^kind:") then p.place = v
+                    elseif o.place then p.place = o.place(v) end
+                elseif type(v) ~= "table" then p[k] = v end
+            end
+            bp.nodes[n.id] = { id = n.id, type = n.type, x = tonumber(n.x) or 0, y = tonumber(n.y) or 0, p = p }
+            maxId = math.max(maxId, n.id)
+        end
+    end
+    bp.nextNode = maxId + 1
+    for _, l in ipairs(type(sent.links) == "table" and sent.links or {}) do
+        if type(l) == "table" and bp.nodes[l.from] and bp.nodes[l.to] then
+            bp.links[#bp.links + 1] = { from = l.from, out = tostring(l.out), to = l.to, inp = tostring(l.inp) }
+        end
+    end
+    Changed()
+    return bp
 end
 
 -- Open as blueprint ------------------------------------------------------------------------------------------------

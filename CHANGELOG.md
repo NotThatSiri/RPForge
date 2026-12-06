@@ -2,6 +2,27 @@
 
 All notable changes to RP Forge are listed here. Versions follow [Semantic Versioning](https://semver.org).
 
+## [0.9.1] - 2026-12-07
+
+Packs & Quests part 2: quests.
+
+### Added
+- **Quests** (Forge > Quests): a name, a few words about it, and up to six steps. What happens is built from
+  **blueprints that belong to the quest** (+ A blueprint: when it starts, at a step, or when it's completed).
+- New nodes: **Quest started**, **Step reached** and **Quest completed** (starts), **On the step?** (a check),
+  **Start a quest**, **Complete this step**, **Complete the quest**, **Fail the quest** and **Give a reward**
+  (RP coins). A quest's blueprints only listen while you're on it: Arrive at a place does nothing before.
+- Any blueprint can start a quest: a letter that starts one when it's read, for example.
+- **Give a quest** to the player you target: they see what it is and take it on or not. They get their own
+  copy, with the items and effects its blueprints use, and keep it. Your places stay yours ("any Tavern" goes).
+- **Quest log** (Character > Quests, /rpf quests): the quests you're on with the step you're at, the ones you
+  completed, failed or gave up. Start them over, give them up, or give them on. Quests go on your road.
+- **Packs** can hold quests, with the places their blueprints use.
+
+### Changed
+- What's New: the four newest versions keep their tabs; older ones (0.1 to 0.5) are in an **Older**
+  drop-down, so the row of tabs isn't crowded.
+
 ## [0.9.0] - 2026-12-07
 
 Packs & Quests part 1: packs.
@@ -18,10 +39,6 @@ Packs & Quests part 1: packs.
   blueprints and shops stop) or **remove** it (what it added goes; items you carry stay). A newer version
   from the same maker replaces the old one. A pack's effects work without taking your saved effect slots.
 - Packs only hold RP Forge things, which only do what RP Forge offers: roleplay only, no game items or gold.
-
-### Changed
-- What's New: the four newest versions keep their tabs; older ones (0.1 to 0.5) are in an **Older**
-  drop-down, so the row of tabs isn't crowded.
 
 ## [0.8.3] - 2026-12-06
 

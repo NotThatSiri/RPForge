@@ -22,6 +22,14 @@ local function Chat() return RPF.GetModule("RPChat") end
 -- Newest first. id: stays the same forever (it remembers that you read it). action(): returns the button's
 -- label and what it does, or nil for no button.
 WhatsNew.NOTES = {
+    { id = "quests", version = "0.9.1", title = "Quests",
+        body = "Make quests in Forge > Quests: a name, what it's about, and up to six steps. What happens is "
+            .. "built from blueprints that belong to the quest, with new nodes: Quest started, Step reached, "
+            .. "Quest completed, On the step?, Start a quest, Complete this step, Complete the quest, Fail the "
+            .. "quest and Give a reward (RP coins). A quest's blueprints only listen while you're on it.\n\n"
+            .. "Give a quest to the player you target: they get their own copy to keep, with the items it uses. "
+            .. "Quests go in packs too. Your quest log is Character > Quests, and quests go on your road.",
+        action = function() return "Open the quest log", function() UI.OpenWindow("quests") end end },
     { id = "packs", version = "0.9.0", title = "Packs",
         body = "Share what you made: Forge > Packs. Make a pack, name it, and pick what goes in: items (with "
             .. "their workflows), effects, places (with their shops), rules and blueprints. Copy its code to "

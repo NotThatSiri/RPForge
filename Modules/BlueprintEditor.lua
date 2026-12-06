@@ -135,6 +135,8 @@ local function Choices(control)
         for _, a in ipairs(RPF.Sheet and RPF.Sheet.ABILITIES or {}) do list[#list + 1] = { a[1], a[2] .. " (ability)" } end
     elseif control == "sound" then
         for _, s in ipairs(RPF.Mentions and RPF.Mentions.SOUNDS or {}) do list[#list + 1] = { s.key, s.label } end
+    elseif control == "quest" then
+        for _, q in ipairs(RPF.Quests and RPF.Quests.All() or {}) do list[#list + 1] = { q.id, q.name } end
     end
     return list
 end
@@ -184,7 +186,10 @@ local function ParamControl(f, param, y)
                 local value = choice[1]
                 items[#items + 1] = { choice[2], function() node.p[key] = value; B().Changed() end, checked = node.p[key] == value }
             end
-            if #items == 0 then items[1] = { control == "item" and "Make items in Forge > Items first" or "Nothing to pick", nil, disabled = true } end
+            if #items == 0 then
+                items[1] = { control == "item" and "Make items in Forge > Items first" or control == "quest" and "Make quests in Forge > Quests first"
+                    or "Nothing to pick", nil, disabled = true }
+            end
             UI.ShowMenu(self, items)
         end)
         function c:Show_(value) self.label:SetText(B().ValueText(control, value)) end
@@ -659,8 +664,9 @@ local function RenderPage()
     if not page then return end
     local all = {}
     for _, bpRow in ipairs(B().All()) do
+        -- A quest's blueprints are in Forge > Quests.
         local owned = B().OwnerItem(bpRow) ~= nil
-        if (view == "items") == owned then all[#all + 1] = bpRow end
+        if not bpRow.quest and (view == "items") == owned then all[#all + 1] = bpRow end
     end
     page.view:SetValue(view)
     for i, row in ipairs(page.rows) do
@@ -783,9 +789,9 @@ UI.RegisterPage({
         e:Hide()
     end,
     onShow = function()
-        if not Selected() then
-            local first = B().All()[1]
-            selected = first and first.id
+        if not Selected() or Selected().quest then
+            selected = nil
+            for _, b in ipairs(B().All()) do if not b.quest then selected = b.id break end end
         end
         local sel = Selected()
         if sel then view = B().OwnerItem(sel) and "items" or "free" end
