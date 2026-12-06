@@ -192,7 +192,8 @@ local function AddHealth(v, name)
     if not hp then return end
     local state, colour = RPF.Health.State(hp.cur, hp.max)
     local effects = ""
-    local details = hp.effects and RPF.Effects and RPF.Effects.DetailsOf(name)
+    -- What they have now (their latest health says), with icons where they told us.
+    local details = hp.effects and RPF.Effects and RPF.Effects.Current(name, hp.effects)
     if details and #details > 0 then
         local parts = {}
         for _, e in ipairs(details) do
@@ -218,10 +219,6 @@ local function AddHealth(v, name)
         end
         v.effectsHover.list = details
         v.effectsHover:Show()
-    elseif hp.effects then
-        effects = "   " .. UI.ColorCode("muted") .. hp.effects .. "|r"
-        -- Ask them what their effects do (shown as soon as they answer).
-        if RPF.Effects and name ~= Sharing.MergedName("player") then RPF.Effects.Ask(name) end
     end
     v.sub:SetText(v.sub:GetText() .. "   " .. UI.ColorCode(colour) .. "Health " .. hp.cur .. " / " .. hp.max .. ", " .. state .. "|r"
         .. effects)

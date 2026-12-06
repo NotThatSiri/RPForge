@@ -267,8 +267,11 @@ RPF.Comm.On("GR", function(payload, sender)
     -- Still here? The stack table may have moved in the bag; find it.
     local slots = Items().Slots() or {}
     local at
-    for s = 1, Items().Capacity() do if slots[s] == offer.stack then at = s end end
-    local item = at and Items().Get(slots[at].id)
+    -- (Only coins: no stack to find; an empty slot isn't it.)
+    if offer.stack then
+        for s = 1, Items().Capacity() do if slots[s] == offer.stack then at = s end end
+    end
+    local item = at and slots[at] and Items().Get(slots[at].id)
     local ok = true
     if offer.count > 0 and (not item or item.uid ~= offer.uid or slots[at].n < offer.count) then ok = false end
     if offer.coins > Giving.Coins() then ok = false end
