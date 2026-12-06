@@ -285,14 +285,8 @@ function StatusFrames.RenderTarget()
         theirs:Hide()
         return
     end
-    local effects = {}
-    local details = RPF.Effects.DetailsOf(name)
-    if details then
-        for _, e in ipairs(details) do effects[#effects + 1] = { name = e.name, icon = e.icon, what = e.what } end
-    elseif hp.effects then
-        for effectName in hp.effects:gmatch("[^,]+") do effects[#effects + 1] = { name = strtrim(effectName) } end
-        RPF.Effects.Ask(name)
-    end
+    -- What they have now (their latest health says), with icons where they told us.
+    local effects = RPF.Effects.Current(name, hp.effects)
     local fields = RPF.Sharing.GetProfile(name) or {}
     Fill(theirs, name, RPF.Relationships and RPF.Relationships.Shown(name) or name, fields.FC, hp.cur, hp.max, effects, fields.PE)
     theirs:Show()

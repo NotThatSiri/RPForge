@@ -281,10 +281,11 @@ RPF.Comm.On("EF", function(payload, sender)
     RPF.Send("EFFECTS_HEARD", sender)
 end)
 
--- Ask someone for their effects in detail (at most once a minute each).
-function Effects.Ask(name)
+-- Ask someone for their effects in detail (at most once a minute each; soon: after ten seconds, for an
+-- effect we don't know yet).
+function Effects.Ask(name, soon)
     local bare = Bare(name)
-    if bare == "" or (askedAt[bare] and GetTime() - askedAt[bare] < 60) then return end
+    if bare == "" or (askedAt[bare] and GetTime() - askedAt[bare] < (soon and 10 or 60)) then return end
     askedAt[bare] = GetTime()
     RPF.Comm.Send("EQ", "1", "WHISPER", name)
 end
@@ -300,6 +301,31 @@ function Effects.DetailsOf(name)
     local d = details[Bare(name)]
     if d and time() - d.at < 30 * 60 then return d.list end
     return nil
+end
+
+-- Someone's effects now: the names from their latest health ("Bleeding, Tipsy": what they have now, so one
+-- they took off is gone), with the icon and what it does where they told us. One we don't know yet shows by
+-- name, and we ask them about it. Yours: your own.
+function Effects.Current(name, names)
+    local me = RPF.Sharing and RPF.Sharing.MergedName("player")
+    if me and Bare(name) == Bare(me) then return Effects.DetailsOf(name) or {} end
+    local known = {}
+    for _, e in ipairs(Effects.DetailsOf(name) or {}) do known[strlower(e.name)] = e end
+    local list, missing = {}, false
+    for part in tostring(names or ""):gmatch("[^,]+") do
+        local effectName = strtrim(part)
+        if effectName ~= "" then
+            local e = known[strlower(effectName)]
+            if e then
+                list[#list + 1] = { name = e.name, icon = e.icon, what = e.what }
+            else
+                list[#list + 1] = { name = effectName }
+                missing = true
+            end
+        end
+    end
+    if missing then Effects.Ask(name, true) end
+    return list
 end
 
 -- The window -------------------------------------------------------------------------------------------------
