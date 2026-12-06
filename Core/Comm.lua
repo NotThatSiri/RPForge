@@ -182,6 +182,27 @@ function Comm.Send(kind, payload, channel, target)
     return true
 end
 
+-- A message longer than one: sent in parts ("ML": id, part, of, kind, piece) and put back together on the
+-- other side, then handled as kind. Whispers only (one person: an item, a long answer).
+local longSerial = 0
+local PIECE = 190
+function Comm.SendLong(kind, payload, channel, target)
+    payload = tostring(payload or "")
+    local count = math.max(1, math.ceil(#payload / PIECE))
+    if count > 40 then
+        RPF.LogError("comm", "message too long even in parts (" .. #payload .. "): " .. kind)
+        return false
+    end
+    longSerial = longSerial + 1
+    local id = tostring(time() % 100000) .. longSerial
+    local sep = "\030"
+    for i = 1, count do
+        local piece = payload:sub((i - 1) * PIECE + 1, i * PIECE)
+        if not Comm.Send("ML", id .. sep .. i .. sep .. count .. sep .. kind .. sep .. piece, channel, target) then return false end
+    end
+    return true
+end
+
 -- The group channel that fits right now, or nil when not grouped.
 -- (Classic has no instance groups, so only raid and party.)
 function Comm.GroupChannel()
@@ -215,6 +236,28 @@ RPF.OnEvent("CHAT_MSG_ADDON", function(prefix, text, channel, sender)
     if handler then
         handler(payload, sender, channel, protocol)
     end
+end)
+
+-- Parts of long messages, by sender and id, until all have come (or a minute has gone by).
+local parts = {}
+Comm.On("ML", function(payload, sender, channel, protocol)
+    local id, i, count, kind, piece = tostring(payload):match("^([^\030]+)\030(%d+)\030(%d+)\030([^\030]+)\030(.*)$")
+    if not id then return end
+    i, count = tonumber(i), tonumber(count)
+    if count < 1 or count > 40 or i < 1 or i > count then return end
+    local now = GetTime()
+    for key, entry in pairs(parts) do if now - entry.at > 60 then parts[key] = nil end end
+    local key = tostring(sender) .. "#" .. id
+    local entry = parts[key] or { at = now, got = 0, pieces = {} }
+    parts[key] = entry
+    if not entry.pieces[i] then
+        entry.pieces[i] = piece
+        entry.got = entry.got + 1
+    end
+    if entry.got < count then return end
+    parts[key] = nil
+    local handler = handlers[kind]
+    if handler and kind ~= "ML" then handler(table.concat(entry.pieces), sender, channel, protocol) end
 end)
 
 RPF.Listen("DATA_READY", function()

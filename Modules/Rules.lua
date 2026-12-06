@@ -212,7 +212,7 @@ function Rules.Run(rule)
         if t.kind == "add" and t.effect then
             local existing = HasEffect(t.effect)
             if existing then RPF.Effects.Remove(existing.id) end -- added again: starts over
-            RPF.Effects.Add(Rules.EffectSpec(t.effect))
+            RPF.Effects.Add(t.spec or Rules.EffectSpec(t.effect))
         elseif t.kind == "remove" and t.effect then
             local existing = HasEffect(t.effect)
             if existing then RPF.Effects.Remove(existing.id) end

@@ -2,6 +2,33 @@
 
 All notable changes to RP Forge are listed here. Versions follow [Semantic Versioning](https://semver.org).
 
+## [0.7.5] - 2026-12-06
+
+Items & Coins part 4: giving and RP coins.
+
+### Added
+- **Give items** to another RP Forge user: target them, shift-click the item in your bag and pick
+  **Give to ...** (the whole stack, or one). They see what it is, with its tooltip, and **accept or
+  decline**; only then does it leave your bag and go into theirs. An offer that isn't answered goes away
+  after two minutes. Containers are given empty.
+- What you give **looks and works the same** for them: its icon, words, stats and what using it does
+  (the effect it gives comes along), with **<Made by you>** in its tooltip, like a crafted item. Giving the
+  same item again doesn't make a second copy of it.
+- **RP coins**: gold, silver and copper at the bottom of your bag. Click them to **set your RP coins**
+  (they're yours to decide) or to **give some** to the player you target, the same way as items.
+- Items can have an **RP price** (Words and use tab), shown in the tooltip, for the shops to come.
+- **Roleplay only**: no game gold or items ever change hands. The offer window, the coins and the coins
+  window all say so.
+
+### Changed
+- A locked container **stays unlocked** once you unlock it with its key (right-click it, or shift-click:
+  Unlock it with ...), and you can **lock it again** with the key. Only the item set as its key in the maker
+  works. A new or received container starts locked.
+
+### Fixed
+- A locked container could only be thrown away by shift-clicking; right-clicking it now shows its menu
+  (unlock, or throw it away) too.
+
 ## [0.7.4] - 2026-12-05
 
 Items & Coins part 3: bags and containers.

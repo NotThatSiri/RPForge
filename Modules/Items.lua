@@ -113,6 +113,7 @@ function Items.New(fields)
         consume = fields.consume and true or false,
         slot = fields.slot,       -- worn as (Gear.TYPES), or nil
         gearType = fields.gearType, -- armor or weapon type (Gear.TypesFor), or nil
+        price = fields.price,       -- in RP coins (copper), or nil
         worn = fields.worn or {}, -- what it gives while worn (Gear.lua)
     }
     table.insert(Items.All(), item)
@@ -195,6 +196,12 @@ function Items.ShowTooltip(owner, item, count, stack)
     local use = Items.UseText(item)
     if use then GameTooltip:AddLine("Use: " .. use, 0.12, 1, 0, true) end
     if item.text and item.text ~= "" then GameTooltip:AddLine("\"" .. item.text .. "\"", 1, 0.82, 0, true) end
+    -- Like a crafted item's: who made it (items you were given).
+    local maker = item.madeBy or item.from
+    if maker then GameTooltip:AddLine("<Made by " .. maker .. ">", 0.12, 1, 0) end
+    if (item.price or 0) > 0 and RPF.Giving then
+        GameTooltip:AddLine("RP price: " .. RPF.Giving.CoinText(item.price), 1, 1, 1)
+    end
     if count and count > 1 then GameTooltip:AddLine(count .. " in this stack (at most " .. item.stack .. ")", 0.7, 0.7, 0.7) end
     GameTooltip:Show()
 end
@@ -323,7 +330,7 @@ function Items.Use(s)
     local item = slot and Items.Get(slot.id)
     if not item or not Items.UseText(item) then return false end
     local use, thens = item.use or {}, {}
-    if use.effect and use.effect ~= "" then thens[#thens + 1] = { kind = "add", effect = use.effect } end
+    if use.effect and use.effect ~= "" then thens[#thens + 1] = { kind = "add", effect = use.effect, spec = item.useSpec } end
     if (use.heal or 0) > 0 then thens[#thens + 1] = { kind = "heal", n = use.heal } end
     if use.chat and use.chat ~= "" then thens[#thens + 1] = { kind = "chat", text = use.chat } end
     if use.road and use.road ~= "" then thens[#thens + 1] = { kind = "road", text = use.road } end
@@ -376,6 +383,9 @@ local function SlotMenu(button)
         items[#items + 1] = { "Split the stack in half", function() Items.Split(s, math.floor(slot.n / 2)) end }
         items[#items + 1] = { "Take one off the stack", function() Items.Split(s, 1) end }
     end
+    if RPF.Giving then
+        for _, entry in ipairs(RPF.Giving.MenuItems(s)) do items[#items + 1] = entry end
+    end
     items[#items + 1] = { "Change this item", function() Items.OpenMaker(item.id) end }
     items[#items + 1] = "-"
     items[#items + 1] = { slot.n > 1 and ("Throw away all " .. slot.n) or "Throw it away", function()
@@ -408,7 +418,8 @@ local function SlotButton(s)
             held = nil
             local item = slot and Items.Get(slot.id)
             if item and item.container and RPF.Containers and not IsShiftKeyDown() then
-                RPF.Containers.RightClick(self.index)
+                local button = self
+                RPF.Containers.RightClick(self.index, function() SlotMenu(button) end)
             elseif item and item.slot and RPF.Gear and not IsShiftKeyDown() then
                 local ok, problem = RPF.Gear.Equip(self.index)
                 if not ok then RPF.Print(problem) end
@@ -440,7 +451,7 @@ end
 local function BuildBag()
     bag = CreateFrame("Frame", "RPForgeBag", UIParent, UI.BACKDROP_TEMPLATE)
     local width = 16 * 2 + COLS * (SLOT + SLOT_GAP) - SLOT_GAP
-    bag:SetSize(width, -GRID_TOP + 4 * (SLOT + SLOT_GAP) + 58)
+    bag:SetSize(width, -GRID_TOP + 4 * (SLOT + SLOT_GAP) + 78)
     bag:SetPoint("CENTER", 260, 0)
     bag:SetFrameStrata("DIALOG")
     bag:SetToplevel(true)
@@ -467,6 +478,21 @@ local function BuildBag()
     bag.slots = {}
     -- The row of bag slots (Containers.lua): bags put here make the bag bigger.
     if RPF.Containers then RPF.Containers.BuildBagRow(bag, -48) end
+    -- RP coins: click to set them or give some.
+    bag.coins = CreateFrame("Button", nil, bag)
+    bag.coins:SetPoint("BOTTOMLEFT", 16, 52)
+    bag.coins:SetPoint("RIGHT", -16, 0)
+    bag.coins:SetHeight(16)
+    bag.coins.text = UI.Text(bag.coins, "", 12, "text")
+    bag.coins.text:SetPoint("LEFT")
+    bag.coins:SetScript("OnClick", function(self) if RPF.Giving then RPF.Giving.CoinMenu(self) end end)
+    bag.coins:SetScript("OnEnter", function(self)
+        GameTooltip:SetOwner(self, "ANCHOR_RIGHT")
+        GameTooltip:AddLine("RP coins", 1, 1, 1)
+        GameTooltip:AddLine("Roleplay only: they have nothing to do with your gold. Click to set yours, or to give some to the player you target.", 0.8, 0.8, 0.8, true)
+        GameTooltip:Show()
+    end)
+    bag.coins:SetScript("OnLeave", function() GameTooltip:Hide() end)
     bag.hint = UI.Text(bag, "Right-click to use or wear. Click to pick up, click a slot to put it there. Shift-click for more.", 10, "muted")
     bag.hint:SetPoint("BOTTOMLEFT", 16, 30)
     bag.hint:SetPoint("RIGHT", -16, 0)
@@ -484,7 +510,8 @@ RenderBag = function()
     local capacity = Items.Capacity()
     for s = 1, capacity do SlotButton(s):Show() end
     for s = capacity + 1, #bag.slots do bag.slots[s]:Hide() end
-    bag:SetHeight(-GRID_TOP + math.ceil(capacity / COLS) * (SLOT + SLOT_GAP) + 58)
+    bag:SetHeight(-GRID_TOP + math.ceil(capacity / COLS) * (SLOT + SLOT_GAP) + 78)
+    if RPF.Giving then bag.coins.text:SetText("RP coins:  " .. RPF.Giving.CoinText(RPF.Giving.Coins())) end
     if RPF.Containers then RPF.Containers.RenderBagRow(bag) end
     for s = 1, capacity do
         local b = bag.slots[s]
@@ -518,6 +545,7 @@ function Items.ToggleBag()
 end
 
 RPF.Listen("BAG_CHANGED", function() if bag and bag:IsShown() then RenderBag() end end)
+RPF.Listen("COINS_CHANGED", function() if bag and bag:IsShown() then RenderBag() end end)
 RPF.Listen("ITEMS_CHANGED", function() if bag and bag:IsShown() then RenderBag() end end)
 
 -- The Items page: make and change your items ---------------------------------------------------------------
@@ -719,6 +747,24 @@ local function BuildEditor(frame)
     end)
     e.road:SetPoint("TOPLEFT", u, "TOP", 6, -118)
     e.road:SetPoint("RIGHT", u, "RIGHT", 0, 0)
+    -- Its price in RP coins (for shops).
+    local priceLabel = UI.Text(u, "RP PRICE (GOLD, SILVER, COPPER)", 10, "muted")
+    priceLabel:SetPoint("TOPLEFT", 0, -192)
+    e.price = {}
+    for i = 1, 3 do
+        local box = UI.EditBox(u, 56, 24)
+        box:SetPoint("TOPLEFT", (i - 1) * 62, -208)
+        box:SetNumeric(true)
+        box:SetMaxLetters(i == 1 and 5 or 2)
+        box:SetScript("OnTextChanged", function(self, userInput)
+            local item = Selected()
+            if not (userInput and item and RPF.Giving) then return end
+            local copper = RPF.Giving.ToCopper(e.price[1]:GetText(), e.price[2]:GetText(), e.price[3]:GetText())
+            item.price = copper > 0 and copper or nil
+            Changed()
+        end)
+        e.price[i] = box
+    end
     e.useText = UI.Text(u, "", 11, "good")
     e.useText:SetPoint("TOPLEFT", 0, -170)
     e.useText:SetPoint("RIGHT", u, "RIGHT", 0, 0)
@@ -1040,8 +1086,8 @@ Render = function()
     e.boxKey:SetShown(isBox)
     if isBox then
         e.boxHolds.label:SetText(box.holds and ("Only " .. box.holds:lower()) or "Anything")
-        local key = box.key and Items.Get(box.key)
-        e.boxKey.label:SetText(key and key.name or (UI.ColorCode("muted") .. "No lock|r"))
+        local hasLock = box.key or box.keyUid
+        e.boxKey.label:SetText(hasLock and RPF.Containers.KeyName(item) or (UI.ColorCode("muted") .. "No lock|r"))
     end
     local boxLines = {}
     for _, line in ipairs(RPF.Containers and RPF.Containers.TooltipLines(item) or {}) do boxLines[#boxLines + 1] = line[1] end
@@ -1071,6 +1117,13 @@ Render = function()
     e.heal:Show_()
     e.consume:Refresh()
     if not e.chat.box:HasFocus() then e.chat:SetValue(use.chat or "") end
+    local price, typing = item.price or 0, false
+    for _, box in ipairs(e.price) do if box:HasFocus() then typing = true end end
+    if not typing then
+        e.price[1]:SetText(tostring(math.floor(price / 10000)))
+        e.price[2]:SetText(tostring(math.floor(price / 100) % 100))
+        e.price[3]:SetText(tostring(price % 100))
+    end
     if not e.road.box:HasFocus() then e.road:SetValue(use.road or "") end
     local useText = Items.UseText(item)
     e.useText:SetText(useText and ("Use: " .. useText) or (UI.ColorCode("muted") .. "Using it does nothing yet: it's for show and for rules.|r"))
