@@ -152,6 +152,8 @@ function Rules.EffectSpec(name)
     local E = RPF.Effects
     for _, p in ipairs(E.PRESETS) do if strlower(p.name) == strlower(name or "") then return p end end
     for _, s in ipairs(E.Saved()) do if strlower(s.name) == strlower(name or "") then return s end end
+    local fromPack = RPF.Packs and RPF.Packs.EffectSpec(name)
+    if fromPack then return fromPack end
     return { name = name }
 end
 
@@ -161,6 +163,9 @@ function Rules.EffectNames()
     for _, p in ipairs(RPF.Effects.PRESETS) do list[#list + 1] = p.name; seen[strlower(p.name)] = true end
     for _, s in ipairs(RPF.Effects.Saved()) do
         if not seen[strlower(s.name)] then list[#list + 1] = s.name; seen[strlower(s.name)] = true end
+    end
+    for _, name in ipairs(RPF.Packs and RPF.Packs.EffectNames() or {}) do
+        if not seen[strlower(name)] then list[#list + 1] = name; seen[strlower(name)] = true end
     end
     return list
 end

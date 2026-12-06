@@ -22,6 +22,14 @@ local function Chat() return RPF.GetModule("RPChat") end
 -- Newest first. id: stays the same forever (it remembers that you read it). action(): returns the button's
 -- label and what it does, or nil for no button.
 WhatsNew.NOTES = {
+    { id = "packs", version = "0.9.0", title = "Packs",
+        body = "Share what you made: Forge > Packs. Make a pack, name it, and pick what goes in: items (with "
+            .. "their workflows), effects, places (with their shops), rules and blueprints. Copy its code to "
+            .. "paste anywhere, or send it to the player you target.\n\n"
+            .. "Add someone's pack with Paste a code (or when they send it): you see what's inside and who made "
+            .. "it first. Added packs can be switched off or removed, and a newer one replaces the old.\n\n"
+            .. "Packs only hold RP Forge things: roleplay only, no game items or gold.",
+        action = function() return "Open Packs", function() UI.OpenWindow("packs") end end },
     { id = "workflows", version = "0.8.3", title = "Item workflows",
         body = "Items have a Workflow tab (Forge > Items): the blueprints that start when the item is used. "
             .. "They're part of the item and go with it when you give, trade or sell it. Forge > Blueprints "
@@ -524,7 +532,7 @@ end
 
 -- Lines: the versions grouped by their first two numbers (0.3.38 is on the 0.3 line), each a milestone.
 local LINE_NAMES = { ["0.1"] = "Foundation", ["0.2"] = "Profile & Persona", ["0.3"] = "Chat", ["0.4"] = "Journal",
-    ["0.5"] = "Character", ["0.6"] = "Places & Triggers", ["0.7"] = "Items & Coins", ["0.8"] = "Blueprints" }
+    ["0.5"] = "Character", ["0.6"] = "Places & Triggers", ["0.7"] = "Items & Coins", ["0.8"] = "Blueprints", ["0.9"] = "Packs & Quests" }
 local function Line(version) return tostring(version):match("^(%d+%.%d+)") or tostring(version) end
 WhatsNew.Line = Line
 
