@@ -2,6 +2,24 @@
 
 All notable changes to RP Forge are listed here. Versions follow [Semantic Versioning](https://semver.org).
 
+## [0.8.3] - 2026-12-06
+
+Blueprints part 3: blueprints that belong to things.
+
+### Added
+- **Item workflows**: a **Workflow** tab in the item maker lists the blueprints that start when the item is
+  used, opens them, and makes new ones (the first takes what using it does). They're part of the item and
+  go with it when you give, trade or sell it, like TRP3 Extended's workflows.
+- Forge > Blueprints shows **Free-standing** blueprints (places, emotes...) and **Item workflows** apart.
+- **Container nodes**: **Is it locked?** (a check), **Unlock it**, **Lock it** and **Open it** act on the
+  container that was used. With a workflow, right-clicking a container runs it instead of the key: a lock
+  pick and a skill check, a riddle, anything. Shift-click still gives its menu (to throw it away).
+- **Fold** a group in the node list by clicking its name.
+- **Duplicate** a node (right-click its title): a copy with the same settings.
+- **Notes**: words on the canvas, to explain your blueprint.
+- **What to check**: the editor and the Blueprints page say what may be wrong: no start, a start joined to
+  nothing, a node never reached, an If without a check, an item or place that's gone.
+
 ## [0.8.2] - 2026-12-06
 
 Blueprints part 2: more nodes, and Open as blueprint.

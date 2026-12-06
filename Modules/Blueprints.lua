@@ -90,7 +90,9 @@ Blueprints.TYPES = {
     { key = "sound", kind = "action", title = "Play a sound", ins = { FLOW_IN }, outs = { NEXT },
         params = { { "sound", "sound", "Sound", "bell" } } },
 }
-Blueprints.KINDS = { { "start", "Starts" }, { "check", "Checks" }, { "logic", "Logic" }, { "action", "Actions" } }
+Blueprints.KINDS = { { "start", "Starts" }, { "check", "Checks" }, { "logic", "Logic" }, { "action", "Actions" }, { "note", "Notes" } }
+table.insert(Blueprints.TYPES, { key = "note", kind = "note", title = "Note", params = { { "text", "text", "Words" } },
+    help = "Words on the canvas, to explain your blueprint. It does nothing." })
 
 local byKey = {}
 for _, t in ipairs(Blueprints.TYPES) do byKey[t.key] = t end
@@ -160,6 +162,47 @@ function Blueprints.AddNode(bp, typeKey, x, y)
     bp.nodes[node.id] = node
     Changed(bp)
     return node
+end
+
+-- A copy of a node, with its settings, a little to the side (not its wires).
+function Blueprints.Duplicate(bp, nodeId)
+    local node = bp.nodes[nodeId]
+    if not node then return nil end
+    local copy = Blueprints.AddNode(bp, node.type, node.x + 30, node.y + 30)
+    for k, v in pairs(node.p) do copy.p[k] = v end
+    Changed(bp)
+    return copy
+end
+
+-- What may be wrong with a blueprint, in words (empty when nothing).
+function Blueprints.Problems(bp)
+    local list, starts, reached = {}, 0, {}
+    for _, l in ipairs(bp.links) do reached[l.to .. ":" .. l.inp] = true end
+    local leaving = {}
+    for _, l in ipairs(bp.links) do leaving[l.from] = true end
+    local names = {}
+    local function Add(text) if not names[text] then names[text] = true; list[#list + 1] = text end end
+    for id, node in pairs(bp.nodes) do
+        local t = byKey[node.type]
+        if t then
+            if t.kind == "start" then
+                starts = starts + 1
+                if not leaving[id] then Add(t.title .. " isn't joined to anything") end
+            elseif t.kind ~= "note" then
+                for _, port in ipairs(t.ins or {}) do
+                    if port[1] == "in" and not reached[id .. ":in"] then Add(t.title .. " is never reached") end
+                end
+                if node.type == "if" and not reached[id .. ":cond"] then Add("an If has no check joined to it") end
+            end
+            for _, param in ipairs(t.params or {}) do
+                local v = node.p[param[1]]
+                if param[2] == "item" and (not v or not (RPF.Items and RPF.Items.Get(v))) then Add(t.title .. " has no item (or it's gone)") end
+                if param[2] == "place" and type(v) == "number" and not (RPF.Places and RPF.Places.Get(v)) then Add(t.title .. " has a place that's gone") end
+            end
+        end
+    end
+    if next(bp.nodes) and starts == 0 then table.insert(list, 1, "no Start: nothing begins it") end
+    return list
 end
 
 function Blueprints.RemoveNode(bp, nodeId)

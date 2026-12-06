@@ -16,6 +16,7 @@ local NODE_W, HEADER, PORT_ROW, PARAM_ROW = 190, 22, 18, 40
 local ROUND = "Interface\\CHARACTERFRAME\\TempPortraitAlphaMask"
 local KIND_COLOURS = {
     start = { 0.26, 0.58, 0.32 }, check = { 0.26, 0.46, 0.76 }, logic = { 0.56, 0.36, 0.72 }, action = { 0.78, 0.46, 0.2 },
+    note = { 0.72, 0.64, 0.24 },
 }
 local WIRE_COLOURS = { flow = { 0.92, 0.92, 0.92 }, bool = { 1, 0.78, 0.25 } }
 
@@ -269,7 +270,12 @@ local function BuildNode(typeKey)
     f.header:SetScript("OnMouseUp", function(self, button)
         if button == "RightButton" then
             local id = f.nodeId
-            UI.ShowMenu(self, { { "Delete this node", function() B().RemoveNode(bp, id) end }, { "Keep it", nil } })
+            UI.ShowMenu(self, {
+                { "Duplicate it", function() B().Duplicate(bp, id) end },
+                "-",
+                { "Delete this node", function() B().RemoveNode(bp, id) end },
+                { "Keep it", nil },
+            })
         end
     end)
     f.header:SetScript("OnEnter", function(self)
@@ -318,6 +324,8 @@ Render = function()
     if not window.name.box:HasFocus() then window.name:SetValue(bp.name) end
     window.on:Refresh()
     window.empty:SetShown(next(bp.nodes) == nil)
+    local problems = B().Problems(bp)
+    window.problems:SetText(#problems > 0 and ("To check: " .. table.concat(problems, "; ") .. ".") or "")
     DrawWires()
 end
 Editor.Render = function() Render() end
@@ -378,26 +386,58 @@ local function Build()
     local list = CreateFrame("Frame", nil, palette)
     list:SetWidth(170)
     local y = 0
-    w.paletteButtons = {}
+    w.paletteButtons, w.paletteHeaders = {}, {}
+    local folded = {}
+    local Layout -- below: places the headers and buttons (a folded group shows only its header)
     for _, kind in ipairs(B().KINDS) do
-        local label = UI.Text(list, string.upper(kind[2]), 10, "muted")
-        label:SetPoint("TOPLEFT", 0, y)
-        y = y - 14
+        local header = CreateFrame("Button", nil, list)
+        header:SetSize(160, 14)
+        header.label = UI.Text(header, "", 10, "muted")
+        header.label:SetPoint("LEFT")
+        header.kind, header.title = kind[1], string.upper(kind[2])
+        header:SetScript("OnClick", function(self)
+            folded[self.kind] = not folded[self.kind] or nil
+            Layout()
+        end)
+        UI.Tooltip(header, kind[2], "Click to fold or unfold this group.")
+        w.paletteHeaders[#w.paletteHeaders + 1] = header
         for _, t in ipairs(B().TYPES) do
             if t.kind == kind[1] then
                 local b = UI.Button(list, t.title, 160, 19)
-                b:SetPoint("TOPLEFT", 0, y)
                 b.label:SetWidth(150)
+                b.kind = t.kind
                 local key = t.key
                 b:SetScript("OnClick", function() AddFromPalette(key) end)
                 if t.help then UI.Tooltip(b, t.title, t.help) end
                 w.paletteButtons[key] = b
-                y = y - 20
+                w.paletteButtons[#w.paletteButtons + 1] = b
             end
         end
-        y = y - 6
     end
-    list:SetHeight(-y)
+    Layout = function()
+        y = 0
+        for _, header in ipairs(w.paletteHeaders) do
+            header:ClearAllPoints()
+            header:SetPoint("TOPLEFT", 0, y)
+            header.label:SetText((folded[header.kind] and "+ " or "- ") .. header.title)
+            y = y - 16
+            for _, b in ipairs(w.paletteButtons) do
+                if b.kind == header.kind then
+                    b:SetShown(not folded[header.kind])
+                    if not folded[header.kind] then
+                        b:ClearAllPoints()
+                        b:SetPoint("TOPLEFT", 0, y)
+                        y = y - 20
+                    end
+                end
+            end
+            y = y - 6
+        end
+        list:SetHeight(math.max(1, -y))
+        if w.PlacePalette then w.PlacePalette() end
+    end
+    w.FoldGroup = function(kind, fold) folded[kind] = fold or nil; Layout() end
+    Layout()
     w.palette, w.paletteList, w.paletteOffset = palette, list, 0
     -- A scroll bar on the right: a track, and a handle as tall as the part you see. Drag it, or click the track.
     local track = CreateFrame("Button", nil, palette, UI.BACKDROP_TEMPLATE)
@@ -503,6 +543,10 @@ local function Build()
     w.empty:SetWidth(420)
     w.hint = UI.Text(w, "Drag a node by its title. Drag from a dot on the right to a dot on the left to join them; right-click a dot "
         .. "to unjoin, a title to delete. Drag the background to look around; mouse wheel to zoom.", 10, "muted")
+    w.problems = UI.Text(w, "", 11, "bad", "RIGHT")
+    w.problems:SetPoint("TOPRIGHT", -46, -16)
+    w.problems:SetPoint("LEFT", w, "LEFT", 470, 0)
+    w.problems:SetWordWrap(false)
     w.hint:SetPoint("BOTTOMLEFT", 16, 10)
     w.hint:SetPoint("RIGHT", -16, 0)
     w.hint:SetJustifyH("LEFT")
@@ -644,8 +688,10 @@ local function RenderPage()
     if not e.name.box:HasFocus() then e.name:SetValue(blueprint.name) end
     e.on:Refresh()
     local count, starts = Editor.Summary(blueprint)
+    local problems = B().Problems(blueprint)
     e.summary:SetText(count == 0 and (UI.ColorCode("muted") .. "Empty: open the editor to add nodes.|r")
-        or ("Starts when: " .. (#starts > 0 and table.concat(starts, "; ") or (UI.ColorCode("bad") .. "nothing (add a Start)|r"))))
+        or ("Starts when: " .. (#starts > 0 and table.concat(starts, "; ") or (UI.ColorCode("bad") .. "nothing (add a Start)|r"))
+            .. (#problems > 0 and ("\n\n" .. UI.ColorCode("bad") .. "To check: " .. table.concat(problems, "; ") .. ".|r") or "")))
 end
 
 UI.RegisterPage({

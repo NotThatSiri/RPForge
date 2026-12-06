@@ -22,6 +22,15 @@ local function Chat() return RPF.GetModule("RPChat") end
 -- Newest first. id: stays the same forever (it remembers that you read it). action(): returns the button's
 -- label and what it does, or nil for no button.
 WhatsNew.NOTES = {
+    { id = "workflows", version = "0.8.3", title = "Item workflows",
+        body = "Items have a Workflow tab (Forge > Items): the blueprints that start when the item is used. "
+            .. "They're part of the item and go with it when you give, trade or sell it. Forge > Blueprints "
+            .. "shows free-standing blueprints and item workflows apart.\n\n"
+            .. "Containers too: with a workflow, right-clicking a container runs it, and the new nodes Is it "
+            .. "locked?, Unlock it, Lock it and Open it act on that box. A lock pick and a skill check, a riddle...\n\n"
+            .. "And: fold the groups of nodes, Duplicate a node, Notes on the canvas, and a line that says what "
+            .. "to check (no start, a node never reached, an If without a check).",
+        action = function() return "Open Blueprints", function() UI.OpenWindow("blueprints") end end },
     { id = "blueprints2", version = "0.8.2", title = "More for blueprints",
         body = "New nodes: Random chance, Only once, Every Nth time, Wait, Skill check (rolls d20 + your "
             .. "bonus in the dice roller, then Pass or Fail), Make an effect (right on the node), a Message on "
