@@ -67,6 +67,7 @@ local function OptionsMenu(owner)
     local items = {}
     if owner.isTarget then
         items[#items + 1] = { "Open their profile", function() if owner.who then UI.ViewProfile(owner.who) end end }
+        items[#items + 1] = { "See their gear", function() if owner.who and RPF.Gear then RPF.Gear.Ask(owner.who) end end }
         items[#items + 1] = "-"
         items[#items + 1] = { "Hide my target's frame", function() StatusFrames.SetTargetOn(false) end }
     else

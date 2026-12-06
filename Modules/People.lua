@@ -464,8 +464,13 @@ UI.RegisterPage({
         viewer.relation:SetScript("OnClick", function() if viewing then RPF.Relationships.OpenFor(viewing) end end)
         UI.Tooltip(viewer.relation, "Relationship", "What your characters are to each other, the opinions they show and "
             .. "really hold, and its story. Opens on the Relationships page.")
+        -- What they wear (Gear.lua): asks them, and opens the gear window when they answer.
+        viewer.gear = UI.Button(frame, "Gear", 60, 26)
+        viewer.gear:SetPoint("RIGHT", viewer.relation, "LEFT", -6, 0)
+        viewer.gear:SetScript("OnClick", function() if viewing and RPF.Gear then RPF.Gear.Ask(viewing) end end)
+        UI.Tooltip(viewer.gear, "Their gear", "What their character wears, if they use RP Forge and share it. Roleplay only.")
         -- The "last seen" line stops before the buttons.
-        viewer.seen:SetPoint("TOPRIGHT", frame, "TOPRIGHT", -414, -92)
+        viewer.seen:SetPoint("TOPRIGHT", frame, "TOPRIGHT", -480, -92)
         viewer.seen:SetWordWrap(false)
         BuildJournalPane(frame)
         viewer.together = RPF.Together.BuildPane(frame)

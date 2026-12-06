@@ -276,6 +276,13 @@ end)
 local SLOT, GAP = 38, 6
 local window
 local Render
+local viewing -- someone else's gear shown in the window: { name, armor, worn = { position = item } }, or nil
+
+-- What's worn at a position in the window: yours, or theirs.
+local function Shown(position)
+    if viewing then return viewing.worn[position] end
+    return Gear.At(position)
+end
 
 local function Slot(parent, position)
     local b = CreateFrame("Button", nil, parent, UI.BACKDROP_TEMPLATE)
@@ -288,6 +295,7 @@ local function Slot(parent, position)
     b.icon:SetPoint("BOTTOMRIGHT", -2, 2)
     b:RegisterForClicks("LeftButtonUp", "RightButtonUp")
     b:SetScript("OnClick", function(self, button)
+        if viewing then return end -- someone else's: look only
         local held = RPF.Items.Held()
         if button == "RightButton" then
             if Gear.At(self.position) then
@@ -310,10 +318,14 @@ local function Slot(parent, position)
         Render()
     end)
     b:SetScript("OnEnter", function(self)
-        local item = Gear.At(self.position)
+        local item = Shown(self.position)
         if item then
             RPF.Items.ShowTooltip(self, item)
-            GameTooltip:AddLine("Right-click to take it off.", 0.6, 0.6, 0.6)
+            if not viewing then GameTooltip:AddLine("Right-click to take it off.", 0.6, 0.6, 0.6) end
+            GameTooltip:Show()
+        elseif viewing then
+            GameTooltip:SetOwner(self, "ANCHOR_RIGHT")
+            GameTooltip:AddLine(Gear.PositionLabel(self.position) .. ": nothing", 1, 1, 1)
             GameTooltip:Show()
         else
             GameTooltip:SetOwner(self, "ANCHOR_RIGHT")
@@ -329,7 +341,7 @@ end
 local function Build()
     window = CreateFrame("Frame", "RPForgeGear", UIParent, UI.BACKDROP_TEMPLATE)
     local width = 380
-    window:SetSize(width, 46 + 8 * (SLOT + GAP) + SLOT + 70)
+    window:SetSize(width, 46 + 8 * (SLOT + GAP) + SLOT + 92)
     window:SetPoint("CENTER", -200, 0)
     window:SetFrameStrata("DIALOG")
     window:SetToplevel(true)
@@ -378,6 +390,11 @@ local function Build()
         a:SetScript("OnClick", function(self) Gear.Attack(self.position) end)
         w.attacks[i] = a
     end
+    -- Others can see your gear (they ask when they look; on to start).
+    w.share = UI.Toggle(w, "Others can see my gear", nil, function() return Gear.SharingOn() end,
+        function(on) RPF.db.settings.shareGear = on and true or false end)
+    w.share:SetPoint("BOTTOMLEFT", 16, 30)
+    w.share:SetWidth(200)
     w.rpOnly = UI.Text(w, "Roleplay only: RP gear has nothing to do with your real equipment.", 10, "muted", "CENTER")
     w.rpOnly:SetPoint("BOTTOM", 0, 12)
     w.rpOnly:SetWidth(width - 32)
@@ -387,9 +404,13 @@ end
 Render = function()
     if not window or not window:IsShown() then return end
     local w = window
+    w.title:SetText(viewing and (viewing.name:upper() .. "'S GEAR") or "MY GEAR")
+    w.bag:SetShown(not viewing)
+    w.share:SetShown(not viewing)
+    if not viewing then w.share:Refresh() end
     for _, p in ipairs(Gear.POSITIONS) do
         local b = w.slots[p[1]]
-        local item = Gear.At(p[1])
+        local item = Shown(p[1])
         if item then
             UI.SetIcon(b.icon, item.icon or RPF.Items.DEFAULT_ICON)
             b.icon:SetTexCoord(0.07, 0.93, 0.07, 0.93)
@@ -407,23 +428,32 @@ Render = function()
             UI.Backdrop(b, "panelAlt", "border")
         end
     end
-    w.armor:SetText(tostring(Gear.Armor()))
+    w.armor:SetText(tostring(viewing and (viewing.armor or "?") or Gear.Armor()))
     -- What the gear adds, all together.
+    local function Sum(fn)
+        local total = 0
+        for _, p in ipairs(Gear.POSITIONS) do
+            local item = Shown(p[1])
+            if item and item.worn then total = total + (fn(item.worn) or 0) end
+        end
+        return total
+    end
     local parts = {}
     for _, a in ipairs(RPF.Sheet.ABILITIES) do
-        local v = Gear.AbilityBonus(a[1])
+        local v = Sum(function(wn) return wn.abilities and wn.abilities[a[1]] end)
         if v ~= 0 then parts[#parts + 1] = RPF.Sheet.Signed(v) .. " " .. a[2] end
     end
     for _, s in ipairs(RPF.Sheet.SKILLS) do
-        local v = Gear.SkillBonus(s[1])
+        local v = Sum(function(wn) return wn.skill == s[1] and wn.skillBonus or 0 end)
         if v ~= 0 then parts[#parts + 1] = RPF.Sheet.Signed(v) .. " " .. s[2] end
     end
-    local hp = Gear.MaxHpBonus()
+    local hp = Sum(function(wn) return wn.maxHp end)
     if hp ~= 0 then parts[#parts + 1] = RPF.Sheet.Signed(hp) .. " max health" end
-    w.stats:SetText(#parts > 0 and table.concat(parts, "\n") or (UI.ColorCode("muted") .. "Your gear adds nothing yet.|r"))
-    -- Attacks with what's in your hands.
+    w.stats:SetText(#parts > 0 and table.concat(parts, "\n")
+        or (UI.ColorCode("muted") .. (viewing and "Their gear adds nothing." or "Your gear adds nothing yet.") .. "|r"))
+    -- Attacks with what's in your hands (yours only).
     local n = 0
-    for _, position in ipairs({ "mainhand", "offhand" }) do
+    for _, position in ipairs(viewing and {} or { "mainhand", "offhand" }) do
         local attack = Gear.AttackOf(Gear.At(position))
         if attack then
             n = n + 1
@@ -438,6 +468,7 @@ end
 Gear.Render = function() Render() end
 
 function Gear.Open()
+    viewing = nil
     if not window then Build() end
     window:Show()
     window:Raise()
@@ -446,8 +477,75 @@ function Gear.Open()
 end
 
 function Gear.Toggle()
-    if window and window:IsShown() then window:Hide() else Gear.Open() end
+    if window and window:IsShown() and not viewing then window:Hide() else Gear.Open() end
 end
+
+-- Others seeing your gear ----------------------------------------------------------------------------------------
+-- "WQ" asks for someone's gear; "WE" answers (long): armor, then position=item for each worn item; "WN" says no.
+
+local ITEM_SEP = "\030"
+
+function Gear.SharingOn() return RPF.db.settings.shareGear ~= false end
+
+-- Show someone's gear (what they told us) in the window.
+function Gear.ShowFor(name, armor, worn)
+    viewing = { name = name, armor = armor, worn = worn or {} }
+    if not window then Build() end
+    window:Show()
+    window:Raise()
+    Render()
+    return window
+end
+
+-- Ask someone what they wear; the window opens when they answer.
+local asking = {}
+function Gear.Ask(name)
+    if not name then return end
+    asking[name] = GetTime()
+    RPF.Comm.Send("WQ", "1", "WHISPER", name)
+    RPF.Print("asking " .. name .. " what they wear...")
+end
+
+RPF.Comm.On("WQ", function(_, sender)
+    if not Gear.SharingOn() then
+        RPF.Comm.Send("WN", "1", "WHISPER", sender)
+        return
+    end
+    local parts = { tostring(Gear.Armor()) }
+    for _, p in ipairs(Gear.POSITIONS) do
+        local item = Gear.At(p[1])
+        if item then parts[#parts + 1] = p[1] .. "=" .. RPF.Giving.Encode(RPF.Giving.Pack(item)) end
+    end
+    local send = RPF.Comm.SendLong or RPF.Comm.Send
+    send("WE", table.concat(parts, ITEM_SEP), "WHISPER", sender)
+end)
+
+RPF.Comm.On("WE", function(payload, sender)
+    if not asking[sender] then return end
+    asking[sender] = nil
+    local armor, worn = nil, {}
+    for i, part in ipairs({ strsplit(ITEM_SEP, tostring(payload)) }) do
+        if i == 1 then
+            armor = tonumber(part)
+        else
+            local position, design = part:match("^(%w+)=(.*)$")
+            local decoded = design and RPF.Giving.Decode(design)
+            if position and type(decoded) == "table" and decoded.name then
+                local item = {}
+                RPF.Giving.Apply(item, decoded, true)
+                item.from = sender
+                worn[position] = item
+            end
+        end
+    end
+    Gear.ShowFor(sender, armor, worn)
+end)
+
+RPF.Comm.On("WN", function(_, sender)
+    if not asking[sender] then return end
+    asking[sender] = nil
+    RPF.Print(sender .. " doesn't share their gear.")
+end)
 
 RPF.Listen("GEAR_CHANGED", function() Render() end)
 RPF.Listen("ITEMS_CHANGED", function() Render() end)

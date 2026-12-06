@@ -2,6 +2,20 @@
 
 All notable changes to RP Forge are listed here. Versions follow [Semantic Versioning](https://semver.org).
 
+## [0.7.6] - 2026-12-06
+
+Items & Coins part 4b: item links and seeing gear.
+
+### Added
+- **Item links**: while typing in the RP chat or the game's chat box, shift-click an item in your bag to
+  put **[RP item: Mug of Ale]** in what you write. Everyone can read it; in the RP chat, RP Forge users see
+  it as a link in the item's quality colour, and hovering it shows the item (the first time, RP Forge asks
+  the person who linked it).
+- **See what someone wears**: the **Gear** button on their profile, or **See their gear** in your target's
+  frame menu, asks them and opens the gear window with their gear and Armor (look only).
+- **Others can see my gear** in your gear window (on to start): turn it off and others are told you don't
+  share it.
+
 ## [0.7.5] - 2026-12-06
 
 Items & Coins part 4: giving and RP coins.

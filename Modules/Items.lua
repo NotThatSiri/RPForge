@@ -430,7 +430,8 @@ local function SlotButton(s)
             end
         elseif IsShiftKeyDown() and slot then
             held = nil
-            SlotMenu(self)
+            -- Typing in a chat box: a link to it goes in (Links.lua); otherwise the menu.
+            if not (RPF.Links and RPF.Links.Insert(Items.Get(slot.id))) then SlotMenu(self) end
         elseif held then
             Items.Move(held, self.index)
             held = nil
@@ -493,7 +494,7 @@ local function BuildBag()
         GameTooltip:Show()
     end)
     bag.coins:SetScript("OnLeave", function() GameTooltip:Hide() end)
-    bag.hint = UI.Text(bag, "Right-click to use or wear. Click to pick up, click a slot to put it there. Shift-click for more.", 10, "muted")
+    bag.hint = UI.Text(bag, "Right-click to use or wear. Click to pick up and put down. Shift-click for more, or to link it while typing.", 10, "muted")
     bag.hint:SetPoint("BOTTOMLEFT", 16, 30)
     bag.hint:SetPoint("RIGHT", -16, 0)
     bag.hint:SetJustifyH("LEFT")

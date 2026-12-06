@@ -22,6 +22,13 @@ local function Chat() return RPF.GetModule("RPChat") end
 -- Newest first. id: stays the same forever (it remembers that you read it). action(): returns the button's
 -- label and what it does, or nil for no button.
 WhatsNew.NOTES = {
+    { id = "links", version = "0.7.6", title = "Item links and seeing gear",
+        body = "Link your RP Forge items in chat: while typing (in the RP chat or the game's chat box), "
+            .. "shift-click an item in your bag. Everyone reads [RP item: Mug of Ale]; in the RP chat, RP Forge "
+            .. "users see a link in its colour and can hover it to see the item.\n\n"
+            .. "See what someone wears: the Gear button on their profile, or See their gear on your target's "
+            .. "frame. Your own gear window has Others can see my gear, on to start.",
+        action = function() return "Open my bag", function() RPF.Items.OpenBag() end end },
     { id = "giving", version = "0.7.5", title = "Giving and RP coins",
         body = "Give RP Forge items and RP coins to other RP Forge users: target them, then shift-click an "
             .. "item in your bag and pick Give, or click your RP coins at the bottom of your bag. They see what "
