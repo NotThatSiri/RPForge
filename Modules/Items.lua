@@ -322,19 +322,25 @@ function Items.Destroy(s)
     if slots and slots[s] then slots[s] = nil; BagChanged() end
 end
 
--- Use the item in a slot: what it does, as a rule's Then would (an effect starts over if you have it). Used
--- up: one fewer. False when it does nothing.
+-- Can it be used? It does something itself, or a blueprint starts when it's used.
+function Items.Usable(item)
+    return item and (Items.UseText(item) ~= nil or (RPF.Blueprints and RPF.Blueprints.StartsWithItem(item.id))) or false
+end
+
+-- Use the item in a slot: what it does, as a rule's Then would (an effect starts over if you have it), and
+-- the blueprints that start with it. Used up: one fewer. False when it does nothing.
 function Items.Use(s)
     local slots = Items.Slots()
     local slot = slots and slots[s]
     local item = slot and Items.Get(slot.id)
-    if not item or not Items.UseText(item) then return false end
+    if not item or not Items.Usable(item) then return false end
     local use, thens = item.use or {}, {}
     if use.effect and use.effect ~= "" then thens[#thens + 1] = { kind = "add", effect = use.effect, spec = item.useSpec } end
     if (use.heal or 0) > 0 then thens[#thens + 1] = { kind = "heal", n = use.heal } end
     if use.chat and use.chat ~= "" then thens[#thens + 1] = { kind = "chat", text = use.chat } end
     if use.road and use.road ~= "" then thens[#thens + 1] = { kind = "road", text = use.road } end
-    if RPF.Rules then RPF.Rules.Run({ thens = thens }) end
+    if RPF.Rules and #thens > 0 then RPF.Rules.Run({ thens = thens }) end
+    if RPF.Blueprints then RPF.Blueprints.Fire("itemUsed", { item = item.id }) end
     if item.consume then
         slot.n = slot.n - 1
         if slot.n <= 0 then slots[s] = nil end
@@ -375,7 +381,7 @@ local function SlotMenu(button)
     if RPF.Gear and item.slot then
         items[#items + 1] = { "Wear it", function() local ok, p = RPF.Gear.Equip(s); if not ok then RPF.Print(p) end end }
     end
-    if Items.UseText(item) then items[#items + 1] = { "Use", function() Items.Use(s) end } end
+    if Items.Usable(item) then items[#items + 1] = { "Use", function() Items.Use(s) end } end
     if RPF.Containers and item.container then
         for _, entry in ipairs(RPF.Containers.MenuItems(s)) do items[#items + 1] = entry end
     end
@@ -432,7 +438,7 @@ local function SlotButton(s)
             elseif item and item.slot and RPF.Gear and not IsShiftKeyDown() then
                 local ok, problem = RPF.Gear.Equip(self.index)
                 if not ok then RPF.Print(problem) end
-            elseif item and Items.UseText(item) and not IsShiftKeyDown() then
+            elseif item and Items.Usable(item) and not IsShiftKeyDown() then
                 Items.Use(self.index)
             else
                 SlotMenu(self)

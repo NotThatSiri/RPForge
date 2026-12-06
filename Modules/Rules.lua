@@ -281,6 +281,7 @@ end
 -- Emotes: yours, from the game's chat box or the RP chat.
 function Rules.OnEmote(token)
     token = strupper(tostring(token or ""))
+    RPF.Send("EMOTE_DONE", token) -- blueprints start from emotes too
     for _, h in ipairs(RPF.Places and RPF.Places.Here() or {}) do Rules.Fire("emote", h.place, token) end
 end
 

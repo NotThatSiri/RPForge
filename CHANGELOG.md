@@ -2,6 +2,27 @@
 
 All notable changes to RP Forge are listed here. Versions follow [Semantic Versioning](https://semver.org).
 
+## [0.8.0] - 2026-12-06
+
+Blueprints part 1: the editor and the engine.
+
+### Added
+- **Blueprints** (Forge > Blueprints): a canvas where you put **nodes** and join them with **wires**. White
+  wires say what happens next; gold wires carry a yes or no. Drag a node by its title; drag from a dot on
+  the right of one node to a dot on the left of another to join them; right-click a dot to unjoin it, a
+  title to delete the node. Drag the background to look around, and use the mouse wheel to zoom.
+- **Starts**: an item is used, arriving at a place, leaving it, staying there a number of minutes, an
+  emote there. Place starts can wait a while before they happen again; staying happens once a visit.
+- **Checks** (yes or no): in character, has an effect, has an item, health below, time of day.
+- **Logic**: If (goes on by Yes or No), And, Or, Not.
+- **Actions**: add or remove an effect, heal, take damage, give or take an item (how many), a line in your
+  RP chat, a line on your road. Each setting is right on the node.
+- An item a blueprint starts from **can be used** (right-click it in your bag), even if it does nothing
+  itself; used-up items still go down by one.
+- Blueprints can be switched off. A loop of wires stops after a while instead of running forever.
+- Blueprints only do what RP Forge offers (no typed code), only to your own character, and never with your
+  real items, gold or the game's chat.
+
 ## [0.7.12] - 2026-12-06
 
 ### Fixed
