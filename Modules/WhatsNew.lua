@@ -533,6 +533,7 @@ end
 -- Lines: the versions grouped by their first two numbers (0.3.38 is on the 0.3 line), each a milestone.
 local LINE_NAMES = { ["0.1"] = "Foundation", ["0.2"] = "Profile & Persona", ["0.3"] = "Chat", ["0.4"] = "Journal",
     ["0.5"] = "Character", ["0.6"] = "Places & Triggers", ["0.7"] = "Items & Coins", ["0.8"] = "Blueprints", ["0.9"] = "Packs & Quests" }
+local TAB_LINES = 4 -- this many of the newest lines get their own tab; the rest are under "Older"
 local function Line(version) return tostring(version):match("^(%d+%.%d+)") or tostring(version) end
 WhatsNew.Line = Line
 
@@ -778,13 +779,22 @@ local function FirstUnread()
 end
 
 local function PaintTabs()
+    local olderPicked
+    for _, line in ipairs(panel.older or {}) do if line == view.tab then olderPicked = line end end
     for _, tab in ipairs(panel.tabs) do
-        tab.style = tab.key == view.tab and "primary" or nil
+        local isOlder = tab.key == "older"
+        tab.style = (tab.key == view.tab or (isOlder and olderPicked)) and "primary" or nil
         tab:Refresh()
-        -- A dot on a line with items you haven't read.
+        if isOlder then tab.label:SetText(olderPicked or "Older") end
+        -- A dot on a line with items you haven't read (on Older: any of its lines).
         local unread, read = false, Read()
         for _, note in ipairs(WhatsNew.NOTES) do
-            if note.isNew and not read[note.id] and (tab.key == "all" or tab.key == "new" or Line(note.version) == tab.key) then unread = true end
+            local line = Line(note.version)
+            local onTab = tab.key == "all" or tab.key == "new" or line == tab.key
+            if isOlder then
+                for _, l in ipairs(panel.older or {}) do if l == line then onTab = true end end
+            end
+            if note.isNew and not read[note.id] and onTab then unread = true end
         end
         tab.dot:SetShown(unread and tab.key ~= "all")
     end
@@ -814,9 +824,17 @@ local function BuildTabs(withNew)
     local keys = {}
     if withNew then keys[#keys + 1] = "new" end
     keys[#keys + 1] = "all"
-    for _, line in ipairs(Lines()) do keys[#keys + 1] = line end
+    -- The newest lines get a tab each; older ones go in one "Older" drop-down.
+    panel.older = {}
+    for i, line in ipairs(Lines()) do
+        if i <= TAB_LINES then keys[#keys + 1] = line else panel.older[#panel.older + 1] = line end
+    end
+    if #panel.older > 0 then keys[#keys + 1] = "older" end
     local gap = 4
-    local width = math.floor((250 - gap * (#keys - 1)) / #keys)
+    local olderWidth = #panel.older > 0 and 64 or 0
+    local plain = #keys - (olderWidth > 0 and 1 or 0)
+    local width = math.floor((250 - olderWidth - gap * (#keys - 1)) / plain)
+    local x = 0
     for i, key in ipairs(keys) do
         local tab = panel.tabs[i]
         if not tab then
@@ -827,7 +845,19 @@ local function BuildTabs(withNew)
             tab.dot:SetPoint("TOPRIGHT", -4, -4)
             local a = UI.Color("accent")
             tab.dot:SetVertexColor(a[1], a[2], a[3], 1)
-            tab:SetScript("OnClick", function(self) ShowTab(self.key) end)
+            tab:SetScript("OnClick", function(self)
+                if self.key ~= "older" then return ShowTab(self.key) end
+                local items, read = {}, Read()
+                for _, line in ipairs(panel.older) do
+                    local unread = false
+                    for _, note in ipairs(WhatsNew.NOTES) do
+                        if note.isNew and not read[note.id] and Line(note.version) == line then unread = true end
+                    end
+                    items[#items + 1] = { line .. (LINE_NAMES[line] and ("  " .. LINE_NAMES[line]) or "") .. (unread and "  (new)" or ""),
+                        function() ShowTab(line) end, checked = view.tab == line }
+                end
+                UI.ShowMenu(self, items)
+            end)
             tab:HookScript("OnEnter", function(self)
                 if not self.tip then return end
                 GameTooltip:SetOwner(self, "ANCHOR_TOP")
@@ -838,10 +868,15 @@ local function BuildTabs(withNew)
             panel.tabs[i] = tab
         end
         tab.key = key
-        tab:SetWidth(width)
+        local w = key == "older" and olderWidth or width
+        tab:SetWidth(w)
         tab:ClearAllPoints()
-        tab:SetPoint("LEFT", panel.tabArea, "LEFT", (i - 1) * (width + gap), 0)
-        if key == "new" then
+        tab:SetPoint("LEFT", panel.tabArea, "LEFT", x, 0)
+        x = x + w + gap
+        if key == "older" then
+            tab.label:SetText("Older")
+            tab.tip = "Earlier versions: " .. table.concat(panel.older, ", ") .. "."
+        elseif key == "new" then
             tab.label:SetText("New")
             tab.tip = "What came since you last played."
         elseif key == "all" then

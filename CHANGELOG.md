@@ -19,6 +19,10 @@ Packs & Quests part 1: packs.
   from the same maker replaces the old one. A pack's effects work without taking your saved effect slots.
 - Packs only hold RP Forge things, which only do what RP Forge offers: roleplay only, no game items or gold.
 
+### Changed
+- What's New: the four newest versions keep their tabs; older ones (0.1 to 0.5) are in an **Older**
+  drop-down, so the row of tabs isn't crowded.
+
 ## [0.8.3] - 2026-12-06
 
 Blueprints part 3: blueprints that belong to things.
