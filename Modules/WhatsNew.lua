@@ -22,6 +22,14 @@ local function Chat() return RPF.GetModule("RPChat") end
 -- Newest first. id: stays the same forever (it remembers that you read it). action(): returns the button's
 -- label and what it does, or nil for no button.
 WhatsNew.NOTES = {
+    { id = "vendors", version = "0.7.8", title = "Stands and shops",
+        body = "Sell your RP Forge items for RP coins. My stand (in your bag, or /rpf stand): name it, "
+            .. "right-click items in your bag to put them up, click one to set its price, and open it. Others "
+            .. "buy from your bag while you're online: Browse their stand on your frame.\n\n"
+            .. "A place can have a shop too (the Shop button on a place): while you're there, a Shop button "
+            .. "shows and you buy with your RP coins.\n\n"
+            .. "Roleplay only: no game gold or items change hands.",
+        action = function() return "Open my stand", function() if RPF.Vendors then RPF.Vendors.EditStand(nil) end end end },
     { id = "trade", version = "0.7.7", title = "Trading",
         body = "Trade RP Forge items and RP coins with another RP Forge user, like the game's trade window: "
             .. "target them and click Trade in your bag (or Trade on their frame, or /rpf trade). Right-click "

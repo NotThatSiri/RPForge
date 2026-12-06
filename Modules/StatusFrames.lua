@@ -68,6 +68,9 @@ local function OptionsMenu(owner)
     if owner.isTarget then
         items[#items + 1] = { "Open their profile", function() if owner.who then UI.ViewProfile(owner.who) end end }
         items[#items + 1] = { "See their gear", function() if owner.who and RPF.Gear then RPF.Gear.Ask(owner.who) end end }
+        items[#items + 1] = { "Browse their stand", function()
+            if owner.who and RPF.Vendors then RPF.Vendors.Browse(owner.who) end
+        end }
         items[#items + 1] = { "Trade (RP items)", function()
             if owner.who and RPF.Trade then
                 local ok, why = RPF.Trade.Ask(owner.who)

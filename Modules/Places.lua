@@ -270,6 +270,11 @@ local function BuildEditor(frame)
     end)
     e.problem = UI.Text(e, "", 11, "bad")
     e.problem:SetPoint("TOPLEFT", 0, -158)
+    -- A shop here (Vendors.lua): your items for sale while you're at this place.
+    e.shop = UI.Button(e, "Shop", 70, 24)
+    e.shop:SetPoint("LEFT", e.movePick, "RIGHT", 8, 0)
+    e.shop:SetScript("OnClick", function() local place = Selected(); if place and RPF.Vendors then RPF.Vendors.EditStand(place) end end)
+    UI.Tooltip(e.shop, "A shop here", "Sell your RP Forge items here for RP coins: while you're at this place, a Shop button shows.")
 
     -- The place on the map.
     e.snap = RPF.RoadMap.New(e)
