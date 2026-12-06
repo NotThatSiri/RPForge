@@ -368,31 +368,49 @@ local function Build()
     w.close:SetPoint("TOPRIGHT", -10, -10)
     w.close:SetScript("OnClick", function() w:Hide() end)
 
-    -- The palette.
+    -- The palette: every kind of node, in a list that scrolls with the mouse wheel when it's taller than the window.
     local palette = CreateFrame("Frame", nil, w)
     palette:SetPoint("TOPLEFT", 12, -44)
     palette:SetPoint("BOTTOMLEFT", 12, 30)
     palette:SetWidth(170)
+    palette:SetClipsChildren(true)
+    palette:EnableMouseWheel(true)
+    local list = CreateFrame("Frame", nil, palette)
+    list:SetWidth(170)
     local y = 0
     w.paletteButtons = {}
     for _, kind in ipairs(B().KINDS) do
-        local label = UI.Text(palette, string.upper(kind[2]), 10, "muted")
+        local label = UI.Text(list, string.upper(kind[2]), 10, "muted")
         label:SetPoint("TOPLEFT", 0, y)
         y = y - 14
         for _, t in ipairs(B().TYPES) do
             if t.kind == kind[1] then
-                local b = UI.Button(palette, t.title, 170, 20)
+                local b = UI.Button(list, t.title, 170, 19)
                 b:SetPoint("TOPLEFT", 0, y)
                 b.label:SetWidth(160)
                 local key = t.key
                 b:SetScript("OnClick", function() AddFromPalette(key) end)
                 if t.help then UI.Tooltip(b, t.title, t.help) end
                 w.paletteButtons[key] = b
-                y = y - 21
+                y = y - 20
             end
         end
         y = y - 6
     end
+    list:SetHeight(-y)
+    w.paletteList, w.paletteOffset = list, 0
+    local function PlacePalette()
+        local most = math.max(0, -y - (palette:GetHeight() or 0))
+        w.paletteOffset = math.max(0, math.min(most, w.paletteOffset))
+        list:ClearAllPoints()
+        list:SetPoint("TOPLEFT", palette, "TOPLEFT", 0, w.paletteOffset)
+    end
+    palette:SetScript("OnMouseWheel", function(_, delta)
+        w.paletteOffset = w.paletteOffset - delta * 40
+        PlacePalette()
+    end)
+    palette:SetScript("OnSizeChanged", PlacePalette)
+    PlacePalette()
 
     -- The canvas.
     w.canvas = CreateFrame("Frame", nil, w, UI.BACKDROP_TEMPLATE)

@@ -21,6 +21,9 @@ Blueprints part 2: more nodes, and Open as blueprint.
 - **Open as blueprint** on a rule: its When becomes a start, its Ifs checks into an If (two joined with
   And; "don't have" with Not), its Thens happen on Yes. The rule is switched off.
 
+### Fixed
+- The blueprint editor's list of nodes ran past the bottom of the window: it scrolls with the mouse wheel.
+
 ## [0.8.1] - 2026-12-06
 
 ### Added
