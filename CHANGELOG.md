@@ -2,6 +2,23 @@
 
 All notable changes to RP Forge are listed here. Versions follow [Semantic Versioning](https://semver.org).
 
+## [0.9.0] - 2026-12-07
+
+Packs & Quests part 1: packs.
+
+### Added
+- **Packs** (Forge > Packs, /rpf packs): bundle what you made to share it. Name a pack, write a few words
+  about it, and pick what goes in: **items** (with their workflows), **effects**, **places** (with their
+  shops: places can be shared at last), **rules** and **blueprints**. Rules and blueprints that use a place
+  in the pack point at it on the other side too.
+- Share a pack as a **code** (Copy its code: one line to paste anywhere) or **send it** to the player you
+  target.
+- **Add a pack** with Paste a code, or when someone sends you one: you see what's inside and who made it
+  before anything is added. Added packs are listed with who made them; switch one **off** (its rules,
+  blueprints and shops stop) or **remove** it (what it added goes; items you carry stay). A newer version
+  from the same maker replaces the old one. A pack's effects work without taking your saved effect slots.
+- Packs only hold RP Forge things, which only do what RP Forge offers: roleplay only, no game items or gold.
+
 ## [0.8.3] - 2026-12-06
 
 Blueprints part 3: blueprints that belong to things.
