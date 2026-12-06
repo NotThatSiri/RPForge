@@ -2,6 +2,95 @@
 
 All notable changes to RP Forge are listed here. Versions follow [Semantic Versioning](https://semver.org).
 
+## [0.7.4] - 2026-12-05
+
+Items & Coins part 3: bags and containers.
+
+### Added
+- **Bags**: an item can be a bag (Forge > Items, the new **Container** tab, up to 20 slots). Your bag
+  window has four **bag slots** at the top: right-click a bag in your bag (or pick it up and click a bag
+  slot) and its slots are added to your bag. Click it in its bag slot to take it out again, once it's
+  empty. Tooltips say "8 Slot Bag", like the game's.
+- **Containers you open**: a lockbox, a letter case, a quiver (up to 16 slots). It stays one item in your
+  bag and holds its own things: right-click it to open it, click to take something out, pick something up
+  in your bag and click the container to put it in. It can hold **only one group** of kinds (only writing,
+  only goods...) and it can be **locked** with a key item: it only opens while you carry the key (one
+  inside it doesn't count). No containers inside containers; containers don't stack and aren't worn.
+- Things inside containers count as carried for rules ("if I have the item"); rules only take items
+  that aren't inside a container.
+
+### Changed
+- **Effects** has a side menu entry under **Forge** (it opens the effects window), and **Rules** moved
+  from World to Forge.
+
+## [0.7.3] - 2026-12-05
+
+### Changed
+- **My bag** and **My gear** in the side menu under Character: each opens its window beside the RP Forge
+  window (click again to close it).
+- **Items** moved to a new **Forge** section, for making things.
+- More max health from gear or an effect **adds to your health too**, like Stamina in the game: put on
+  a +5 Health helm and 20 / 20 becomes 25 / 25. Less max health only keeps your health within the new
+  max (take it off: 25 / 25 becomes 20 / 20, but 18 / 25 stays 18 / 20).
+
+## [0.7.2] - 2026-12-05
+
+### Added
+- Gear has a **type**: Cloth, Leather, Mail or Plate for armor; Sword, Axe, Mace, Dagger, Fist Weapon,
+  Wand, Thrown, Staff, Polearm, Bow, Crossbow or Gun for weapons; Book, Orb, Lantern, Torch or Instrument
+  held in the off hand. Only the types that go where it's worn can be picked (a dagger is one-hand, a staff
+  two-hand), and picking one makes the item an Armor or Weapon.
+
+### Changed
+- Item tooltips read like the game's: the name, **RP Forge Item** where the game says Soulbound, where
+  it's worn and its type ("Head   Plate"), damage ("1d8 Slashing Damage"), "2 Armor", "+1 Strength",
+  "+5 Health", green "Equip: +2 Perception." and "Use:" lines, then its words in gold.
+
+## [0.7.1] - 2026-12-05
+
+Items & Coins part 2: RP gear.
+
+### Added
+- **RP gear** (/rpf gear, or My gear on your sheet and bag): an equipment window laid out like the
+  character pane: head, neck, shoulders, back, chest, shirt, tabard, wrists, hands, waist, legs, feet,
+  two rings, two trinkets, main hand and off hand. Right-click an item in your bag to wear it (or pick it
+  up and click a slot); right-click it in your gear to take it off. Rings and trinkets fill either of their
+  two slots; a two-hand weapon takes both hands.
+- Items get a **When worn** tab: what it's worn as (head to feet, ring, one-hand, two-hand, shield...)
+  and what it gives while worn: **armor**, ability bonuses, a skill bonus, max health, and for weapons
+  **damage** (like 1d8 slashing) with Strength or Dexterity. Tooltips show it, like the game's.
+- Worn gear adds to your **sheet** (abilities, skills), your **max health**, and a new **Armor** on the
+  sheet: 10 + your Dexterity modifier + your gear's armor.
+- **Attack** buttons in the equipment window for the weapons in your hands: rolls to hit (1d20 + ability
+  + proficiency), then the damage (its dice + ability), in the dice roller.
+- RP gear is roleplay only: it has nothing to do with your real equipment, and the window says so.
+
+## [0.7.0] - 2026-12-05
+
+Items & Coins part 1: items and your bag.
+
+### Added
+- **Items** (Character > Items, /rpf items): make your own items for roleplay. Each has a name, an icon
+  from the game's icons, a quality colour (poor to legendary), a kind (food and drink, gear, writing,
+  goods, keepsakes: 27 kinds from herb to wanted poster, or **your own kind**, typed in), words shown
+  in its tooltip, and how many fit in a stack. Say what **using it**
+  does: an effect (a ready-made or saved one), healing, a line in your RP chat, a line on your road,
+  and whether it's used up. Your items are for all your characters.
+- **Your bag** (/rpf bag, or My bag on the Items page): 32 slots for each character. Put items in from
+  the Items page. Right-click to use; click to pick up and click a slot to put it down (onto the same
+  item's stack, or swap); shift-click to split a stack or throw it away. Tooltips look like the game's.
+- **Rules and items**: "If I have / don't have the item", and "Then give me / take the item". For
+  example: stay at any Market for 5 minutes and get Fresh Bread.
+- **Roleplay only**: RP Forge items are made up for your stories. They are not game items, have no gold
+  value, and are never traded for gold; RP Forge never touches your real items, the trade window, mail,
+  the auction house or your money. Every item's tooltip, the bag and the Items page say so.
+- **/rpf mentions** says which names the RP chat pings you for, and why it last did (which word, in
+  which message), to help track down a ping that shouldn't have happened.
+
+### Changed
+- In the RP chat, a roleplay name without a colour of its own now shows in the person's **class colour**
+  instead of white. Names with their own colour keep it.
+
 ## [0.6.10] - 2026-12-05
 
 ### Added

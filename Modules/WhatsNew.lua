@@ -22,8 +22,35 @@ local function Chat() return RPF.GetModule("RPChat") end
 -- Newest first. id: stays the same forever (it remembers that you read it). action(): returns the button's
 -- label and what it does, or nil for no button.
 WhatsNew.NOTES = {
+    { id = "containers", version = "0.7.4", title = "Bags and containers",
+        body = "Items can be containers now (Forge > Items, the Container tab).\n\n"
+            .. "A bag goes in one of the four bag slots at the top of your bag and adds its slots: right-click "
+            .. "it in your bag. Take it out again when it's empty.\n\n"
+            .. "A container you open, like a lockbox, a letter case or a quiver, stays one item in your bag "
+            .. "and holds its own things: right-click to open it. It can hold only one group of kinds "
+            .. "(only writing), and it can be locked with a key item you have to carry.",
+        action = function() return "Open my bag", function() RPF.Items.OpenBag() end end },
+    { id = "gear", version = "0.7.1", title = "RP gear",
+        body = "Your character can wear RP Forge items: /rpf gear, or My gear on your sheet or bag. Head to "
+            .. "feet, neck, two rings, two trinkets, main and off hand, shirt and tabard, like the character "
+            .. "pane.\n\n"
+            .. "On an item's When worn tab, say where it's worn and what it gives: armor, abilities, a skill, "
+            .. "max health, or weapon damage like 1d8. Worn gear adds to your sheet, and your sheet shows "
+            .. "Armor. Weapons get an Attack button: to hit, then damage, in the dice roller.\n\n"
+            .. "Right-click an item in your bag to wear it, right-click it in your gear to take it off. "
+            .. "RP gear is roleplay only: it has nothing to do with your real equipment.",
+        action = function() return "Open my gear", function() if RPF.Gear then RPF.Gear.Open() end end end },
+    { id = "items", version = "0.7.0", title = "Items and your bag",
+        body = "Make your own items for roleplay: Forge > Items. Give one a name, an icon, a quality colour, "
+            .. "a kind (from weapon to love letter, or your own) and some words, and say what using it does: an effect (ale makes you Tipsy), healing, a line in "
+            .. "your RP chat or on your road, and whether it's used up.\n\n"
+            .. "Put some in your bag (/rpf bag): right-click to use, click to move, shift-click to split or "
+            .. "throw away. Rules can give you items or check that you have one.\n\n"
+            .. "RP Forge items are roleplay only: they are not game items, have no gold value and are never "
+            .. "traded for gold. RP Forge never touches your real items or money.",
+        action = function() return "Open Items", function() UI.OpenWindow("items") end end },
     { id = "rules", version = "0.6.7", title = "Rules",
-        body = "Rules for your places: World > Rules. When you arrive at a place, leave it, stay a while, or do "
+        body = "Rules for your places: Forge > Rules. When you arrive at a place, leave it, stay a while, or do "
             .. "an emote there (/sit, /pray, /drink...), if you're in character, have an effect or not, are hurt, "
             .. "or it's evening, then add or remove an effect, heal, take damage, or write a line in your RP chat "
             .. "or on your road.\n\n"
@@ -441,7 +468,7 @@ end
 
 -- Lines: the versions grouped by their first two numbers (0.3.38 is on the 0.3 line), each a milestone.
 local LINE_NAMES = { ["0.1"] = "Foundation", ["0.2"] = "Profile & Persona", ["0.3"] = "Chat", ["0.4"] = "Journal",
-    ["0.5"] = "Character", ["0.6"] = "Places & Triggers" }
+    ["0.5"] = "Character", ["0.6"] = "Places & Triggers", ["0.7"] = "Items & Coins" }
 local function Line(version) return tostring(version):match("^(%d+%.%d+)") or tostring(version) end
 WhatsNew.Line = Line
 

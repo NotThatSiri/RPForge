@@ -542,3 +542,9 @@ RPF.Listen("EFFECTS_CHANGED", function()
 end)
 
 RPF.AddCommand("effects", "Your effects: open the list (/rpf effects)", function() Effects.Toggle() end)
+
+-- In the side menu under Forge: opens the effects window beside the RP Forge window.
+if UI.RegisterAction then
+    UI.RegisterAction({ key = "effects", title = "Effects", section = "Forge", sectionOrder = 5, order = 20,
+        action = function() Effects.Toggle() end })
+end

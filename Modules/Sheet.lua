@@ -41,11 +41,12 @@ end
 -- 5e: (score - 10) / 2, rounded down. 14 -> +2, 9 -> -1.
 function Sheet.Modifier(score) return math.floor(((tonumber(score) or 10) - 10) / 2) end
 
--- An ability's modifier with your effects (Effects.lua): Blessed makes Wisdom +2 more.
+-- An ability's modifier with your effects (Effects.lua: Blessed makes Wisdom +2 more) and worn gear (Gear.lua).
 function Sheet.AbilityMod(key)
     local sheet = Sheet.Data()
     if not sheet then return 0 end
     return Sheet.Modifier(sheet.abilities[key]) + (RPF.Effects and RPF.Effects.AbilityBonus(key) or 0)
+        + (RPF.Gear and RPF.Gear.AbilityBonus(key) or 0)
 end
 
 -- "+2", "0", "-1".
@@ -68,7 +69,7 @@ function Sheet.SkillBonus(key)
     local sheet, skill = Sheet.Data(), Sheet.Skill(key)
     if not sheet or not skill then return 0 end
     return Sheet.AbilityMod(skill[3]) + (sheet.skills[key] and sheet.proficiency or 0)
-        + (RPF.Effects and RPF.Effects.SkillBonus(key) or 0)
+        + (RPF.Effects and RPF.Effects.SkillBonus(key) or 0) + (RPF.Gear and RPF.Gear.SkillBonus(key) or 0)
 end
 
 function Sheet.SetScore(key, score)
@@ -141,6 +142,7 @@ local function Render()
         UI.SetTextColor(box.mod, mod > base and "good" or (mod < base and "bad" or "accent"))
     end
     page.prof:SetText(Sheet.Signed(sheet.proficiency))
+    if page.armor and RPF.Gear then page.armor:SetText(tostring(RPF.Gear.Armor())) end
     for _, row in ipairs(page.skills) do
         local trained = sheet.skills[row.key] == true
         row.box:SetShown(true)
@@ -311,6 +313,18 @@ UI.RegisterPage({
         profPlus:SetPoint("LEFT", page.prof, "RIGHT", 6, 0)
         profPlus:SetScript("OnClick", function() Sheet.SetProficiency(Sheet.Data().proficiency + 1) end)
         UI.Tooltip(profPlus, "Proficiency bonus", "Added to the skills your character is trained in. +2 at the start; 5e raises it with level.")
+
+        -- Armor (Gear.lua): 10 + Dexterity + what your RP gear gives.
+        if RPF.Gear then
+            local armorLabel = UI.Text(frame, "ARMOR", 10, "muted")
+            armorLabel:SetPoint("TOPLEFT", 190, -436)
+            page.armor = UI.Text(frame, "10", 16, "accent")
+            page.armor:SetPoint("TOPLEFT", 190, -454)
+            local gear = UI.Button(frame, "My gear", 80, 22)
+            gear:SetPoint("LEFT", page.armor, "RIGHT", 14, 0)
+            gear:SetScript("OnClick", function() RPF.Gear.Toggle() end)
+            UI.Tooltip(gear, "Armor", "10 + your Dexterity modifier + the armor your RP gear gives. Open your gear to wear items.")
+        end
 
         -- Health (Health.lua), at the top.
         if RPF.Health then

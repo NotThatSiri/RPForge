@@ -135,6 +135,14 @@ local function ShortName(name)
     return Ambiguate and Ambiguate(name or "", "none") or (name or "")
 end
 
+-- A roleplay name without a colour of its own is shown in the class colour (when the game knows it).
+local function ClassColoured(name, guid)
+    if name:find("|c%x%x%x%x%x%x%x%x") then return name end
+    local class = ClassOf(guid)
+    local c = class and RAID_CLASS_COLORS and RAID_CLASS_COLORS[class]
+    return c and (Hex(Readable(c.r, c.g, c.b)) .. name .. "|r") or name
+end
+
 -- The speaker's roleplay name (with title and colour) or their character name in class colour.
 local function SpeakerName(msg)
     local fields
@@ -150,7 +158,7 @@ local function SpeakerName(msg)
             local colour, rest = name:match("^(|c%x%x%x%x%x%x%x%x)(.*)$")
             name = colour and (colour .. fields.PX .. " " .. rest) or (fields.PX .. " " .. name)
         end
-        return name, fields
+        return ClassColoured(name, msg.guid), fields
     end
     local class = ClassOf(msg.guid)
     local c = class and RAID_CLASS_COLORS and RAID_CLASS_COLORS[class]
@@ -162,7 +170,7 @@ end
 local function TargetName(msg)
     if not msg.target then return nil end
     local fields = Sharing.GetProfile(msg.target) or Sharing.GetProfile(ShortName(msg.target))
-    if fields and fields.NA and fields.NA ~= "" then return fields.NA end
+    if fields and fields.NA and fields.NA ~= "" then return ClassColoured(fields.NA, msg.targetGuid) end
     local class = ClassOf(msg.targetGuid)
     local c = class and RAID_CLASS_COLORS and RAID_CLASS_COLORS[class]
     local plain = ShortName(msg.target)
@@ -1787,6 +1795,8 @@ local function OnChat(event, text, sender, language, _, _, _, _, _, _, _, _, gui
     end
     -- Mentioned you: a sound, and a dot on the RP button while the RP chat is closed.
     if guid ~= UnitGUID("player") and Mentions.MentionsMe(text) then
+        -- Kept for /rpf mentions: why the last ping happened.
+        Chat.lastPing = { at = time(), sender = sender, text = text, why = Mentions.Why(text) }
         Mentions.PlaySound()
         if not (window and window:IsShown()) then
             Chat.mentionsUnread = (Chat.mentionsUnread or 0) + 1
@@ -1877,6 +1887,20 @@ RPF.Listen("THEME_CHANGED", function()
 end)
 
 RPF.AddCommand("chat", "Open or close the RP chat window", function() Chat.Toggle() end)
+RPF.AddCommand("mentions", "The names the RP chat pings you for, and why it last did", function()
+    local names = {}
+    for word in pairs(Mentions.MyNames()) do names[#names + 1] = word end
+    table.sort(names)
+    RPF.Print("you're pinged for: " .. (#names > 0 and table.concat(names, ", ") or "nothing")
+        .. (Mentions.IsAutomatic() and " (worked out from your profile)" or " (your own list)") .. ".")
+    local p = Chat.lastPing
+    if p then
+        RPF.Print("last ping " .. date("%H:%M", p.at) .. ", from " .. ShortName(p.sender) .. ": \"" .. tostring(p.text):sub(1, 80)
+            .. "\" matched " .. tostring(p.why or "nothing (that's a bug: please tell us)") .. ".")
+    else
+        RPF.Print("no pings yet this session.")
+    end
+end)
 RPF.AddCommand("clearchat", "Clear the RP chat log", function()
     Chat.ClearLog()
     RPF.Print("RP chat log cleared.")

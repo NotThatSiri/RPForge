@@ -32,11 +32,16 @@ end
 
 function Health.SharingOn() return RPF.db.settings.shareHealth ~= false end
 
--- Your max health with your effects (Effects.lua): +5 max health from an effect counts here.
+-- What your effects (Effects.lua) and worn gear (Gear.lua) add to your max health.
+function Health.Bonus()
+    return (RPF.Effects and RPF.Effects.MaxHpBonus() or 0) + (RPF.Gear and RPF.Gear.MaxHpBonus() or 0)
+end
+
+-- Your max health with your effects and gear: +5 max health from a helm counts here.
 function Health.Max()
     local hp = Health.Data()
     if not hp then return 1 end
-    return math.max(1, hp.max + (RPF.Effects and RPF.Effects.MaxHpBonus() or 0))
+    return math.max(1, hp.max + Health.Bonus())
 end
 
 -- The state of cur out of max: label and colour key.
@@ -322,11 +327,20 @@ RPF.AddCommand("hp", "Your health: /rpf hp -3 (take), /rpf hp +4 (heal), /rpf hp
     RPF.Print("health: " .. Health.Text(hp.cur, Health.Max()) .. ".")
 end)
 
--- Effects changed your max: keep your health within it.
+-- Effects or gear changed your max. More max health adds to your health too (put on a +5 helm: 15 / 20
+-- becomes 20 / 25); less only keeps your health within the new max (take it off: 20 / 25 becomes 20 / 20).
 RPF.Listen("EFFECTS_CHANGED", function()
     local hp = Health.Data()
-    if hp and hp.cur > Health.Max() then
-        hp.cur = Health.Max()
+    if not hp then return end
+    local bonus = Health.Bonus()
+    local before = hp.bonus or bonus
+    hp.bonus = bonus
+    local cur = hp.cur
+    if bonus > before then cur = cur + (bonus - before) end
+    cur = math.max(0, math.min(Health.Max(), cur))
+    if cur ~= hp.cur then
+        hp.cur = cur
         RPF.Send("HEALTH_CHANGED")
+        Share()
     end
 end)

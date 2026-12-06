@@ -28,6 +28,14 @@ function UI.RegisterPage(page)
     if window then UI.RebuildNav() end
 end
 
+-- A side menu entry that does something instead of showing a page (opens a window beside this one):
+-- { key, title, section, sectionOrder, order, action = function() ... end }.
+function UI.RegisterAction(entry)
+    assert(entry.key and entry.title and entry.action, "RegisterAction needs key, title and action")
+    entry.build = function() end
+    UI.RegisterPage(entry)
+end
+
 local function SavePosition()
     local point, _, relativePoint, x, y = window:GetPoint(1)
     RPF.db.window = { point = point, relativePoint = relativePoint, x = x, y = y }
@@ -106,6 +114,12 @@ end
 function UI.ShowPage(key)
     local page = pages[key] or pageOrder[1]
     if not page then return end
+    -- An action entry: do it, and stay on the page you're on.
+    if page.action then
+        RPF.SafeCall("menu " .. page.key, page.action)
+        if not currentKey then UI.ShowPage("home") end
+        return
+    end
     for _, other in pairs(pages) do
         if other.frame then other.frame:Hide() end
     end
