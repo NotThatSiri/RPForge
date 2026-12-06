@@ -556,6 +556,18 @@ local function BuildEditor(frame)
     e.sentence:SetSpacing(3)
     e.try = UI.Button(e, "Try it now", 110, 26, "primary")
     e.try:SetPoint("BOTTOMRIGHT", 0, 0)
+    -- More than When / If / Then: the same rule as a blueprint (Blueprints.lua); the rule switches off.
+    e.toBlueprint = UI.Button(e, "Open as blueprint", 140, 26)
+    e.toBlueprint:SetPoint("RIGHT", e.try, "LEFT", -8, 0)
+    e.toBlueprint:SetScript("OnClick", function()
+        local r = Selected()
+        if not r or not RPF.Blueprints then return end
+        local bp = RPF.Blueprints.FromRule(r)
+        RPF.Print("\"" .. r.name .. "\" is a blueprint now, and the rule is switched off.")
+        if RPF.BlueprintEditor then RPF.BlueprintEditor.Open(bp.id) end
+    end)
+    UI.Tooltip(e.toBlueprint, "Open as blueprint", "The same rule as nodes and wires, to add chances, dice, waits and more. "
+        .. "The rule is switched off, so it doesn't happen twice.")
     e.try:SetScript("OnClick", function() local r = Selected(); if r then Rules.Run(r) end end)
     UI.Tooltip(e.try, "Try it now", "Does the Then part straight away, to see it work.")
     e:Hide()

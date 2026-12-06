@@ -44,12 +44,18 @@ Blueprints.TYPES = {
     { key = "hasItem", kind = "check", title = "Has the item?", outs = { OUT }, params = { { "item", "item", "Item" } } },
     { key = "hpBelow", kind = "check", title = "Health below?", outs = { OUT }, params = { { "n", "number", "Below", 10 } } },
     { key = "timeOfDay", kind = "check", title = "Time of day?", outs = { OUT }, params = { { "part", "part", "It's", "evening" } } },
+    { key = "chance", kind = "check", title = "Random chance", outs = { OUT }, params = { { "percent", "number", "Yes, % of the time", 50 } },
+        help = "Yes as often as you say: 30 is yes about three times in ten." },
     -- Logic.
     { key = "if", kind = "logic", title = "If", ins = { FLOW_IN, { "cond", "bool", "Check" } },
         outs = { { "yes", "flow", "Yes" }, { "no", "flow", "No" } }, help = "Goes on by Yes or No, by the check joined to it." },
     { key = "and", kind = "logic", title = "And", ins = { { "a", "bool", "" }, { "b", "bool", "" } }, outs = { OUT } },
     { key = "or", kind = "logic", title = "Or", ins = { { "a", "bool", "" }, { "b", "bool", "" } }, outs = { OUT } },
     { key = "not", kind = "logic", title = "Not", ins = { { "a", "bool", "" } }, outs = { OUT } },
+    { key = "once", kind = "logic", title = "Only once", ins = { FLOW_IN }, outs = { NEXT },
+        help = "Goes on the first time only. Change the blueprint to let it happen again." },
+    { key = "count", kind = "logic", title = "Every Nth time", ins = { FLOW_IN }, outs = { NEXT },
+        params = { { "n", "number", "Every", 3 } }, help = "Goes on every Nth time it's reached: the 3rd, 6th, 9th..." },
     -- Actions.
     { key = "addEffect", kind = "action", title = "Add an effect", ins = { FLOW_IN }, outs = { NEXT }, params = { { "effect", "effect", "Effect" } } },
     { key = "removeEffect", kind = "action", title = "Remove an effect", ins = { FLOW_IN }, outs = { NEXT }, params = { { "effect", "effect", "Effect" } } },
@@ -61,6 +67,20 @@ Blueprints.TYPES = {
         params = { { "item", "item", "Item" }, { "n", "number", "How many", 1 } } },
     { key = "chat", kind = "action", title = "Line in my RP chat", ins = { FLOW_IN }, outs = { NEXT }, params = { { "text", "text", "Words" } } },
     { key = "road", kind = "action", title = "Line on my road", ins = { FLOW_IN }, outs = { NEXT }, params = { { "text", "text", "Words" } } },
+    { key = "makeEffect", kind = "action", title = "Make an effect", ins = { FLOW_IN }, outs = { NEXT },
+        params = { { "name", "text", "Name", "A feeling" }, { "minutes", "number", "Minutes (0: until removed)", 10 },
+            { "ability", "ability", "Ability", "CON" }, { "amount", "signed", "By", 1 } },
+        help = "An effect of your own, made right here: a name, how long, and an ability it changes." },
+    { key = "wait", kind = "action", title = "Wait", ins = { FLOW_IN }, outs = { NEXT },
+        params = { { "seconds", "number", "Seconds", 5 } }, help = "Then goes on, after this many seconds." },
+    { key = "skillCheck", kind = "action", title = "Skill check", ins = { FLOW_IN },
+        outs = { { "pass", "flow", "Pass" }, { "fail", "flow", "Fail" } },
+        params = { { "skill", "skill", "Skill", "perception" }, { "dc", "number", "Against", 12 } },
+        help = "Rolls d20 + your bonus from your sheet (in the dice roller, for all to see), then goes on by Pass or Fail." },
+    { key = "message", kind = "action", title = "Message on screen", ins = { FLOW_IN }, outs = { NEXT },
+        params = { { "text", "text", "Words" } }, help = "Big words in the middle of your screen (only you see them)." },
+    { key = "sound", kind = "action", title = "Play a sound", ins = { FLOW_IN }, outs = { NEXT },
+        params = { { "sound", "sound", "Sound", "bell" } } },
 }
 Blueprints.KINDS = { { "start", "Starts" }, { "check", "Checks" }, { "logic", "Logic" }, { "action", "Actions" } }
 
@@ -79,7 +99,13 @@ end
 
 -- Data ---------------------------------------------------------------------------------------------------------------
 
-local function Changed() RPF.Send("BLUEPRINTS_CHANGED") end
+local function Changed(bp)
+    -- A change to a blueprint lets its "Only once" happen again, and its counts start over.
+    if type(bp) == "table" and bp.nodes then
+        for _, node in pairs(bp.nodes) do node.done, node.count = nil, nil end
+    end
+    RPF.Send("BLUEPRINTS_CHANGED")
+end
 Blueprints.Changed = Changed
 
 function Blueprints.All()
@@ -124,7 +150,7 @@ function Blueprints.AddNode(bp, typeKey, x, y)
         node.p[param[1]] = default
     end
     bp.nodes[node.id] = node
-    Changed()
+    Changed(bp)
     return node
 end
 
@@ -134,7 +160,7 @@ function Blueprints.RemoveNode(bp, nodeId)
         local l = bp.links[i]
         if l.from == nodeId or l.to == nodeId then table.remove(bp.links, i) end
     end
-    Changed()
+    Changed(bp)
 end
 
 -- Join an output to an input. Flow to flow, yes/no to a check input. A check input takes one wire (a new one
@@ -154,7 +180,7 @@ function Blueprints.Connect(bp, from, out, to, inp)
         if pIn[2] == "bool" and l.to == to and l.inp == inp then table.remove(bp.links, i) end
     end
     bp.links[#bp.links + 1] = { from = from, out = out, to = to, inp = inp }
-    Changed()
+    Changed(bp)
     return true
 end
 
@@ -191,6 +217,7 @@ local function Answer(bp, node, depth)
     elseif t == "hasItem" then cond = { kind = "hasItem", item = p.item }
     elseif t == "hpBelow" then cond = { kind = "hpBelow", n = p.n }
     elseif t == "timeOfDay" then cond = { kind = "part", part = p.part }
+    elseif t == "chance" then return math.random(1, 100) <= (p.percent or 0)
     end
     if not cond then return false end
     return RPF.Rules.IfsHold({ ifs = { cond } })
@@ -211,6 +238,18 @@ local function Act(bp, node)
         end
     elseif t == "chat" then thens[1] = { kind = "chat", text = p.text }
     elseif t == "road" then thens[1] = { kind = "road", text = p.text }
+    elseif t == "makeEffect" and p.name and p.name ~= "" then
+        local spec = { name = p.name, minutes = (p.minutes or 0) > 0 and p.minutes or nil }
+        if p.ability and (p.amount or 0) ~= 0 then spec.abilities = { [p.ability] = p.amount } end
+        thens[1] = { kind = "add", effect = p.name, spec = spec }
+    elseif t == "message" and p.text and p.text ~= "" then
+        if RaidNotice_AddMessage and RaidWarningFrame then
+            RaidNotice_AddMessage(RaidWarningFrame, p.text, { r = 1, g = 0.82, b = 0.45 })
+        elseif UIErrorsFrame then
+            UIErrorsFrame:AddMessage(p.text, 1, 0.82, 0.45)
+        end
+    elseif t == "sound" and RPF.Mentions then
+        RPF.Mentions.PlaySound(p.sound or "bell", true)
     end
     if #thens > 0 and RPF.Rules then RPF.Rules.Run({ thens = thens }) end
 end
@@ -229,6 +268,21 @@ local function Follow(bp, nodeId, port, budget)
                         if c.to == node.id and c.inp == "cond" and bp.nodes[c.from] then yes = Answer(bp, bp.nodes[c.from], 0) end
                     end
                     Follow(bp, node.id, yes and "yes" or "no", budget)
+                elseif node.type == "once" then
+                    if not node.done then
+                        node.done = true
+                        Follow(bp, node.id, "next", budget)
+                    end
+                elseif node.type == "count" then
+                    node.count = (node.count or 0) + 1
+                    if node.count % math.max(1, node.p.n or 1) == 0 then Follow(bp, node.id, "next", budget) end
+                elseif node.type == "wait" then
+                    local id = node.id
+                    C_Timer.After(math.max(0, math.min(3600, node.p.seconds or 0)), function()
+                        RPF.SafeCall("blueprint wait", Follow, bp, id, "next", budget)
+                    end)
+                elseif node.type == "skillCheck" then
+                    Blueprints.SkillCheck(bp, node, budget)
                 elseif byKey[node.type] and byKey[node.type].kind == "action" then
                     Act(bp, node)
                     Follow(bp, node.id, "next", budget)
@@ -237,6 +291,34 @@ local function Follow(bp, nodeId, port, budget)
         end
     end
 end
+
+-- A skill check: d20 + your bonus in the dice roller (everyone sees it), then Pass or Fail when it lands.
+local checks = {} -- reason -> { go }
+function Blueprints.SkillCheck(bp, node, budget)
+    local Sheet = RPF.Sheet
+    local key = node.p.skill or "perception"
+    local skill = Sheet and Sheet.Skill(key)
+    local bonus = Sheet and (skill and Sheet.SkillBonus(key) or Sheet.AbilityMod(key)) or 0
+    local name = skill and skill[2] or (Sheet and Sheet.AbilityName(key)) or key
+    local reason = name .. " check (" .. (node.p.dc or 10) .. ")"
+    local function Go(total)
+        RPF.SafeCall("blueprint check", Follow, bp, node.id, total >= (node.p.dc or 10) and "pass" or "fail", budget)
+    end
+    if RPF.Dice and Sheet then
+        checks[reason] = { go = Go }
+        local ok = RPF.Dice.Roll(Sheet.D20(bonus), reason)
+        if ok then return end
+        checks[reason] = nil
+    end
+    Go(math.random(1, 20) + bonus) -- no dice roller (or a roll already going): rolled here
+end
+
+RPF.Listen("DICE_ROLLED", function(entry)
+    local c = entry and checks[entry.reason]
+    if not c then return end
+    checks[entry.reason] = nil
+    c.go(entry.total or 0)
+end)
 
 -- Run a blueprint from one of its start nodes.
 function Blueprints.RunFrom(bp, startNode)
@@ -341,6 +423,11 @@ function Blueprints.ValueText(control, value)
         return RPF.Rules and RPF.Rules.PlaceText(value) or tostring(value)
     elseif control == "emote" then
         return RPF.Rules and RPF.Rules.Label(RPF.Rules.EMOTES, value) or tostring(value)
+    elseif control == "skill" or control == "ability" then
+        local skill = RPF.Sheet and RPF.Sheet.Skill(value)
+        return skill and skill[2] or (RPF.Sheet and RPF.Sheet.AbilityName(value)) or tostring(value)
+    elseif control == "sound" then
+        for _, s in ipairs(RPF.Mentions and RPF.Mentions.SOUNDS or {}) do if s.key == value then return s.label end end
     end
     return tostring(value)
 end
@@ -452,4 +539,96 @@ function Blueprints.Install(item, packed, from)
     end
     Changed()
     return installed
+end
+
+-- Open as blueprint ------------------------------------------------------------------------------------------------
+-- An item's "when used", or a rule, made into a blueprint to build on: the same things, as nodes and wires.
+
+-- Actions in a row from a node's output: { { type, params } }. Returns the last node.
+local function Chain(bp, fromNode, fromPort, actions, x, y)
+    local last, port = fromNode, fromPort
+    for _, a in ipairs(actions) do
+        local node = Blueprints.AddNode(bp, a[1], x, y)
+        for k, v in pairs(a[2] or {}) do node.p[k] = v end
+        Blueprints.Connect(bp, last.id, port, node.id, "in")
+        last, port = node, "next"
+        x = x + 220
+    end
+    return last
+end
+
+-- The item's own "when used" as a blueprint (the item's settings move into it, so nothing happens twice).
+function Blueprints.FromItem(item)
+    local existing = Blueprints.ForItem(item.id)
+    if #existing > 0 then return existing[1] end
+    local bp = Blueprints.New(item.name)
+    local start = Blueprints.AddNode(bp, "itemUsed", 20, 40)
+    start.p.item = item.id
+    local use, actions = item.use or {}, {}
+    if use.effect and use.effect ~= "" then actions[#actions + 1] = { "addEffect", { effect = use.effect } } end
+    if (use.heal or 0) > 0 then actions[#actions + 1] = { "heal", { n = use.heal } } end
+    if use.chat and use.chat ~= "" then actions[#actions + 1] = { "chat", { text = use.chat } } end
+    if use.road and use.road ~= "" then actions[#actions + 1] = { "road", { text = use.road } } end
+    Chain(bp, start, "next", actions, 260, 40)
+    item.use = {}
+    RPF.Send("ITEMS_CHANGED")
+    return bp
+end
+
+-- A rule as a blueprint: its When as a start, its Ifs as checks into an If, its Thens on Yes. The rule is switched
+-- off (the blueprint does it now).
+local RULE_STARTS = { enter = "arrive", leave = "leave", stay = "stay", emote = "emote" }
+local RULE_ACTIONS = { add = "addEffect", remove = "removeEffect", heal = "heal", damage = "damage", chat = "chat",
+    road = "road", giveItem = "giveItem", takeItem = "takeItem" }
+function Blueprints.FromRule(rule)
+    local w = rule.when or {}
+    local bp = Blueprints.New(rule.name or "A rule")
+    local start = Blueprints.AddNode(bp, RULE_STARTS[w.kind] or "arrive", 20, 40)
+    start.p.place = w.place
+    if w.kind == "stay" then start.p.minutes = w.minutes or 1 end
+    if w.kind == "emote" then start.p.emote = w.emote end
+    start.p.wait = rule.cooldown or 10
+    -- The checks.
+    local checks = {}
+    for i, c in ipairs(rule.ifs or {}) do
+        local y = 200 + (i - 1) * 140
+        local node, negate
+        if c.kind == "ic" then node = Blueprints.AddNode(bp, "ic", 20, y)
+        elseif c.kind == "has" or c.kind == "lacks" then
+            node = Blueprints.AddNode(bp, "hasEffect", 20, y); node.p.effect = c.effect; negate = c.kind == "lacks"
+        elseif c.kind == "hasItem" or c.kind == "lacksItem" then
+            node = Blueprints.AddNode(bp, "hasItem", 20, y); node.p.item = c.item; negate = c.kind == "lacksItem"
+        elseif c.kind == "hpBelow" then node = Blueprints.AddNode(bp, "hpBelow", 20, y); node.p.n = c.n
+        elseif c.kind == "part" then node = Blueprints.AddNode(bp, "timeOfDay", 20, y); node.p.part = c.part
+        end
+        if node and negate then
+            local notNode = Blueprints.AddNode(bp, "not", 240, y)
+            Blueprints.Connect(bp, node.id, "out", notNode.id, "a")
+            node = notNode
+        end
+        if node then checks[#checks + 1] = node end
+    end
+    local actions = {}
+    for _, t in ipairs(rule.thens or {}) do
+        local key = RULE_ACTIONS[t.kind]
+        if key then actions[#actions + 1] = { key, { effect = t.effect, n = t.n, text = t.text, item = t.item } } end
+    end
+    if #checks == 0 then
+        Chain(bp, start, "next", actions, 260, 40)
+    else
+        local cond = checks[1]
+        if #checks > 1 then
+            local andNode = Blueprints.AddNode(bp, "and", 460, 220)
+            Blueprints.Connect(bp, checks[1].id, "out", andNode.id, "a")
+            Blueprints.Connect(bp, checks[2].id, "out", andNode.id, "b")
+            cond = andNode
+        end
+        local ifNode = Blueprints.AddNode(bp, "if", 260, 40)
+        Blueprints.Connect(bp, start.id, "next", ifNode.id, "in")
+        Blueprints.Connect(bp, cond.id, "out", ifNode.id, "cond")
+        Chain(bp, ifNode, "yes", actions, 480, 40)
+    end
+    rule.on = false
+    RPF.Send("RULES_CHANGED")
+    return bp
 end

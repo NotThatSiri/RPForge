@@ -2,6 +2,25 @@
 
 All notable changes to RP Forge are listed here. Versions follow [Semantic Versioning](https://semver.org).
 
+## [0.8.2] - 2026-12-06
+
+Blueprints part 2: more nodes, and Open as blueprint.
+
+### Added
+- New nodes:
+  - **Random chance** (yes N% of the time).
+  - **Only once** (goes on the first time; changing the blueprint lets it happen again).
+  - **Every Nth time**.
+  - **Wait** (then goes on after a number of seconds).
+  - **Skill check**: rolls d20 + your bonus from your sheet in the dice roller, for all to see, then goes
+    on by **Pass** or **Fail** against the number you set.
+  - **Make an effect**, right on the node: a name, how many minutes, and an ability it raises or lowers.
+  - **Message on screen** (big words only you see) and **Play a sound**.
+- **Open as blueprint** on an item's Words and use tab: what using it does becomes nodes to build on (and
+  leaves the item's simple settings, so nothing happens twice). Then the button opens its blueprint.
+- **Open as blueprint** on a rule: its When becomes a start, its Ifs checks into an If (two joined with
+  And; "don't have" with Not), its Thens happen on Yes. The rule is switched off.
+
 ## [0.8.1] - 2026-12-06
 
 ### Added

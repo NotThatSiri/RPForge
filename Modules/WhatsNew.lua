@@ -22,6 +22,13 @@ local function Chat() return RPF.GetModule("RPChat") end
 -- Newest first. id: stays the same forever (it remembers that you read it). action(): returns the button's
 -- label and what it does, or nil for no button.
 WhatsNew.NOTES = {
+    { id = "blueprints2", version = "0.8.2", title = "More for blueprints",
+        body = "New nodes: Random chance, Only once, Every Nth time, Wait, Skill check (rolls d20 + your "
+            .. "bonus in the dice roller, then Pass or Fail), Make an effect (right on the node), a Message on "
+            .. "screen and a Sound.\n\n"
+            .. "Open as blueprint: on an item's Words and use tab, or on a rule, to build on what it does.\n\n"
+            .. "An item's blueprint now travels with it when you give, trade or sell it.",
+        action = function() return "Open Blueprints", function() UI.OpenWindow("blueprints") end end },
     { id = "blueprints", version = "0.8.0", title = "Blueprints",
         body = "Forge > Blueprints: make things happen by joining nodes with wires. Start with something "
             .. "that happens (an item used, arriving at a place, staying, an emote there), check things (in "

@@ -127,6 +127,13 @@ local function Choices(control)
         for _, name in ipairs(RPF.Rules and RPF.Rules.EffectNames() or {}) do list[#list + 1] = { name, name } end
     elseif control == "part" then
         list = RPF.Rules and RPF.Rules.PARTS or {}
+    elseif control == "ability" then
+        for _, a in ipairs(RPF.Sheet and RPF.Sheet.ABILITIES or {}) do list[#list + 1] = { a[1], a[2] } end
+    elseif control == "skill" then
+        for _, s in ipairs(RPF.Sheet and RPF.Sheet.SKILLS or {}) do list[#list + 1] = { s[1], s[2] } end
+        for _, a in ipairs(RPF.Sheet and RPF.Sheet.ABILITIES or {}) do list[#list + 1] = { a[1], a[2] .. " (ability)" } end
+    elseif control == "sound" then
+        for _, s in ipairs(RPF.Mentions and RPF.Mentions.SOUNDS or {}) do list[#list + 1] = { s.key, s.label } end
     end
     return list
 end
@@ -136,7 +143,8 @@ local function ParamControl(f, param, y)
     local text = UI.Text(f, string.upper(label), 9, "muted")
     text:SetPoint("TOPLEFT", 10, y)
     local c
-    if control == "number" then
+    if control == "number" or control == "signed" then
+        local low, high = control == "signed" and -20 or 0, control == "signed" and 20 or 999
         c = CreateFrame("Frame", nil, f)
         c:SetSize(90, 20)
         c.minus = UI.Button(c, "-", 20, 20)
@@ -149,7 +157,7 @@ local function ParamControl(f, param, y)
         local function Step(by)
             local node = bp.nodes[f.nodeId]
             if IsShiftKeyDown and IsShiftKeyDown() then by = by * 10 end
-            node.p[key] = math.max(0, math.min(999, (node.p[key] or 0) + by))
+            node.p[key] = math.max(low, math.min(high, (node.p[key] or 0) + by))
             c.value:SetText(tostring(node.p[key]))
             B().Changed()
         end

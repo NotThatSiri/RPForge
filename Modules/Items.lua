@@ -794,6 +794,17 @@ local function BuildEditor(frame)
         end)
         e.price[i] = box
     end
+    -- More than this: a blueprint (Blueprints.lua) that starts when it's used.
+    e.toBlueprint = UI.Button(u, "Open as blueprint", 140, 22)
+    e.toBlueprint:SetPoint("TOPRIGHT", u, "TOPRIGHT", 0, -58)
+    e.toBlueprint:SetScript("OnClick", function()
+        local item = Selected()
+        if not item or not RPF.Blueprints then return end
+        local bp = RPF.Blueprints.FromItem(item)
+        if RPF.BlueprintEditor then RPF.BlueprintEditor.Open(bp.id) end
+    end)
+    UI.Tooltip(e.toBlueprint, "Open as blueprint", "Turn what using it does into a blueprint, to add checks, chances, "
+        .. "dice and more. It travels with the item when you give, trade or sell it.")
     e.useText = UI.Text(u, "", 11, "good")
     e.useText:SetPoint("TOPLEFT", 0, -170)
     e.useText:SetPoint("RIGHT", u, "RIGHT", 0, 0)
@@ -1155,6 +1166,9 @@ Render = function()
     end
     if not e.road.box:HasFocus() then e.road:SetValue(use.road or "") end
     local useText = Items.UseText(item)
+    local hasBlueprint = RPF.Blueprints and #RPF.Blueprints.ForItem(item.id) > 0
+    e.toBlueprint.label:SetText(hasBlueprint and "Open its blueprint" or "Open as blueprint")
+    if not useText and hasBlueprint then useText = "does something special (its blueprint)." end
     e.useText:SetText(useText and ("Use: " .. useText .. "  " .. UI.ColorCode("muted") .. "(right-click it in your bag)|r") or (UI.ColorCode("muted") .. "Using it does nothing yet: it's for show and for rules.|r"))
     e.count:Show_()
     local count = Items.Count(item.id)
