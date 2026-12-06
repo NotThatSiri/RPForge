@@ -2,6 +2,25 @@
 
 All notable changes to RP Forge are listed here. Versions follow [Semantic Versioning](https://semver.org).
 
+## [0.6.10] - 2026-12-05
+
+### Added
+- Status frames show the **status** after the name: "Ashe Voss - In character" (Out of character,
+  Looking for RP, Storyteller), in its colour, for you and your target.
+- Status frames show **first impressions** as small icons under the health bar; hover one to read it.
+  Turn them off with "Show first impressions" (right-click a frame, or Frame on your sheet).
+- **Left-click** a status frame to open the profile: yours, or your target's. (Dragging still moves it.)
+- Tooltips show **which roleplay addons someone uses**, with versions: "TRP3 2.9 x RP Forge 0.6.10",
+  "Kinship 1.2", "RP Forge 0.6.10". A person's Journal page says it too.
+- When Total RP 3 (or another roleplay addon) sends your profile, RP Forge now **adds itself to the
+  addons your profile lists**, so others can see you use both, and RP Forge users nearby find each other
+  (dice, health, effects) even when Total RP 3 is the one sending.
+
+### Changed
+- Right-clicking **your target's frame** gives its own menu: open their profile, **hide my target's
+  frame**, first impressions, put them back. Your own frame's menu keeps your status choices. Turn the
+  target's frame back on from your frame's menu, Frame on your sheet, or /rpf status target.
+
 ## [0.6.9] - 2026-12-05
 
 Places & Triggers part 4: seeing your places.

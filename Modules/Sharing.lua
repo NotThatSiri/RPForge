@@ -30,6 +30,45 @@ local FC_TEXT = {
     ["4"] = { "Storyteller", "accent" },
 }
 
+-- A character status (FC) in words, and its colour key: "In character", "good". Nil when there's none.
+function Sharing.StatusText(fc)
+    local status = FC_TEXT[fc or ""]
+    if not status then return nil end
+    return status[1], status[2]
+end
+
+-- The roleplay addons someone uses, from their VA field ("TotalRP3/2.9;RPForge/0.6.10"):
+-- { { name = "Total RP 3", version = "2.9", key = "TotalRP3" }, ... } in the order they list them.
+-- Short names, as tooltips show them.
+local ADDON_SHORT = { RPForge = "RP Forge", TotalRP3 = "TRP3", KinshipRP = "Kinship", MyRolePlay = "MRP", XRP = "XRP" }
+local ADDON_NAMES = { RPForge = "RP Forge", TotalRP3 = "Total RP 3", KinshipRP = "Kinship", MyRolePlay = "MyRolePlay",
+    XRP = "XRP", GnomTEC_Badge = "GnomTEC Badge" }
+function Sharing.AddonsOf(va)
+    local list, seen = {}, {}
+    if type(va) ~= "string" then return list end
+    for part in va:gmatch("[^;]+") do
+        local key, version = strtrim(part):match("^([^/]+)/?(.*)$")
+        -- Libraries (MSP, LibMSP, Chomp...) aren't roleplay addons.
+        local library = key and (key == "MSP" or key == "Chomp" or key:match("^Lib")) or false
+        if key and key ~= "" and not seen[key] and not library then
+            seen[key] = true
+            list[#list + 1] = { key = key, name = ADDON_NAMES[key] or key, short = ADDON_SHORT[key] or ADDON_NAMES[key] or key,
+                version = version or "" }
+        end
+    end
+    return list
+end
+
+-- "TRP3 2.9 x RP Forge 0.6.10": short names with versions, for a line of text. Nil when there are none.
+function Sharing.AddonsText(va)
+    local names = {}
+    for _, a in ipairs(Sharing.AddonsOf(va)) do
+        names[#names + 1] = a.short .. (a.version ~= "" and (" " .. a.version) or "")
+    end
+    if #names == 0 then return nil end
+    return table.concat(names, " x ")
+end
+
 -- Our profile field -> MSP field.
 local FIELD_MAP = {
     title = "PX", fullTitle = "NT", nickname = "NI", house = "NH", pronouns = "PN",
@@ -232,6 +271,8 @@ local function AddLines(tooltip, unit)
     if field.CU and field.CU ~= "" then
         tooltip:AddLine("Currently: " .. field.CU, 0.9, 0.9, 0.9, true)
     end
+    local addons = Sharing.AddonsText(field.VA)
+    if addons then tooltip:AddLine(addons, 0.55, 0.55, 0.55) end
     tooltip:Show()
 end
 
@@ -267,6 +308,36 @@ local function OnReceived(name)
     if unit and MergedName(unit) == name then GameTooltip:SetUnit(unit) end
 end
 
+-- When another addon (Total RP 3...) sends your profile, add RP Forge to the addons it lists
+-- ("TotalRP3/2.9;RPForge/0.6.10"), so others can tell you use both. Its own name stays first. Only once it
+-- has set out the profile (VA there), and again after each of its updates in case it writes VA anew.
+local function AddUs()
+    if Sharing.mode ~= "other" or not msp or not RPF.db.settings.network then return false end
+    local va = msp.my.VA
+    if type(va) ~= "string" or va == "" or va:find("RPForge/", 1, true) then return false end
+    msp.my.VA = va .. ";RPForge/" .. RPF.VERSION
+    return true
+end
+
+local joined = false
+function Sharing.JoinVA()
+    if not msp then return end
+    if not joined then
+        joined = true
+        if hooksecurefunc and type(msp.Update) == "function" then
+            hooksecurefunc(msp, "Update", function()
+                if AddUs() then RPF.SafeCall("msp update", msp.Update, msp) end
+            end)
+        end
+    end
+    -- The other addon may set its profile out a little after logging in.
+    for _, delay in ipairs({ 0, 5, 30 }) do
+        C_Timer.After(delay, function()
+            if AddUs() then RPF.SafeCall("msp update", msp.Update, msp) end
+        end)
+    end
+end
+
 -- Start ------------------------------------------------------------------------------------
 
 function Sharing:OnLogin()
@@ -279,11 +350,13 @@ function Sharing:OnLogin()
     for _, other in ipairs(OTHER_ADDONS) do
         if IsLoaded(other.folder) then
             Sharing.mode, Sharing.otherAddon = "other", other.name
+            Sharing.JoinVA()
             return
         end
     end
     if msp_RPAddOn and msp_RPAddOn ~= "RP Forge" then
         Sharing.mode, Sharing.otherAddon = "other", tostring(msp_RPAddOn)
+        Sharing.JoinVA()
         return
     end
     if not RPF.db.settings.network then return end

@@ -269,6 +269,11 @@ UI.RegisterPage({
                     self.label:SetText(StatusLabel())
                 end, checked = RPF.StatusFrames.Mode() == mode }
             end
+            local SF = RPF.StatusFrames
+            items[#items + 1] = "-"
+            items[#items + 1] = { "Show my target's status", function() SF.SetTargetOn(not SF.TargetOn()) end, checked = SF.TargetOn() }
+            items[#items + 1] = { "Show first impressions", function() SF.SetImpressionsOn(not SF.ImpressionsOn()) end,
+                checked = SF.ImpressionsOn() }
             UI.ShowMenu(self, items)
         end)
         UI.Tooltip(status, "Your status frame", "A small frame on your screen with your health and effects. Show it In character, Out of character, Both, or None.")

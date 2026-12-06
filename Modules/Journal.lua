@@ -187,7 +187,6 @@ end
 
 -- Connections: what the game can tell about the two of you -------------------------------------------------
 
-local ADDONS = { RPForge = "RP Forge", TotalRP3 = "Total RP 3", MyRolePlay = "MyRolePlay", XRP = "XRP" }
 
 -- Without the realm: "Kiri Stormcrest".
 local function Bare(name)
@@ -258,10 +257,8 @@ function Journal.Connections(name)
     fields = fields or (heard and heard.fields)
     local va = fields and Plain(fields.VA)
     if type(va) == "string" and va ~= "" then
-        local addon, version = va:match("^([^/;]+)/?([^;]*)")
-        if addon then
-            Line("Uses " .. (ADDONS[addon] or addon) .. (version ~= "" and (" " .. version) or ""), "muted")
-        end
+        local addons = Sharing.AddonsText and Sharing.AddonsText(va)
+        if addons then Line("Uses " .. addons, "muted") end
     end
     local met = entry.met or entry.added
     if met then
