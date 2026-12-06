@@ -20,6 +20,8 @@ Items & Coins part 5: stands and shops.
 ### Fixed
 - The bag window's buttons overlapped its title, and its help lines ran into each other: the buttons now
   have their own row (Trade, My gear, My stand, Make items) and the lines have room.
+- The stand window's "Open my stand" ran past its edge, and the stand and shop windows were always as
+  tall as twelve items: they now fit what's on them.
 
 ## [0.7.7] - 2026-12-06
 

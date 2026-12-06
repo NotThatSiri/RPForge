@@ -330,6 +330,7 @@ function Vendors.RefreshShop()
         end
     end
     w.empty:SetShown(#shopSource.entries == 0)
+    w:SetHeight(72 + math.max(1, #shopSource.entries) * ROW + 40)
     w.coins:SetText("Your RP coins: " .. Coins().CoinText(Coins().Coins()))
 end
 
@@ -357,6 +358,8 @@ local function Entries()
     return Vendors.Stand().entries
 end
 
+local EDITOR_ROWS_TOP = 138 -- under the name, the hint (up to three lines) and a gap
+
 local function BuildEditor()
     editor = CreateFrame("Frame", "RPForgeStand", UIParent, UI.BACKDROP_TEMPLATE)
     local w = editor
@@ -377,20 +380,20 @@ local function BuildEditor()
     w.close = UI.Button(w, "X", 24, 22)
     w.close:SetPoint("TOPRIGHT", -10, -10)
     w.close:SetScript("OnClick", function() w:Hide() end)
-    w.name = UI.Field(w, "NAME OF YOUR STAND", 200, 40, function(text) Vendors.SetTitle(text) end)
+    w.name = UI.Field(w, "NAME OF YOUR STAND", 170, 40, function(text) Vendors.SetTitle(text) end)
     w.name:SetPoint("TOPLEFT", 16, -40)
     w.open = UI.Toggle(w, "Open my stand", nil, function() return Vendors.Stand().open end, function(on) Vendors.SetOpen(on) end)
-    w.open:SetPoint("TOPLEFT", 226, -58)
-    w.open:SetWidth(110)
+    w.open:SetPoint("TOPLEFT", 200, -60)
+    w.open:SetWidth(124)
     w.hint = UI.Text(w, "", 10, "muted")
-    w.hint:SetPoint("TOPLEFT", 16, -92)
+    w.hint:SetPoint("TOPLEFT", 16, -94)
     w.hint:SetPoint("RIGHT", -16, 0)
     w.hint:SetJustifyH("LEFT")
     w.rows = {}
     for i = 1, MAX_ENTRIES do
         local row = CreateFrame("Button", nil, w, UI.BACKDROP_TEMPLATE)
         row:SetSize(308, ROW - 4)
-        row:SetPoint("TOPLEFT", 16, -124 - (i - 1) * ROW)
+        row:SetPoint("TOPLEFT", 16, -EDITOR_ROWS_TOP - (i - 1) * ROW)
         UI.Backdrop(row, "panelAlt", "border")
         row.icon = row:CreateTexture(nil, "ARTWORK")
         row.icon:SetSize(22, 22)
@@ -429,6 +432,10 @@ local function BuildEditor()
         row:SetScript("OnLeave", function() GameTooltip:Hide() end)
         w.rows[i] = row
     end
+    w.empty = UI.Text(w, "", 11, "muted")
+    w.empty:SetPoint("TOPLEFT", 16, -EDITOR_ROWS_TOP - 4)
+    w.empty:SetPoint("RIGHT", -16, 0)
+    w.empty:SetJustifyH("LEFT")
     w.rpOnly = UI.Text(w, Vendors.RP_ONLY, 10, "muted")
     w.rpOnly:SetPoint("BOTTOMLEFT", 16, 12)
     w.rpOnly:SetPoint("RIGHT", -16, 0)
@@ -447,13 +454,17 @@ Render = function()
     if not editing then
         if not w.name.box:HasFocus() then w.name:SetValue(stand.title or "") end
         w.open:Refresh()
-        w.hint:SetText("Right-click items in your bag to sell them; click one here to set its price. Others buy from "
-            .. "your bag while your stand is open and you're online (Browse their stand on your frame).")
+        w.hint:SetText("Right-click items in your bag to put them up. Click one here to set its price, right-click "
+            .. "to take it off. Others buy from your bag while it's open and you're online.")
     else
         w.hint:SetText("Right-click items in your bag to sell them here (you keep yours). While you're at "
-            .. editing.name .. ", a Shop button shows: buy with your RP coins.")
+            .. editing.name .. ", a Shop button shows.")
     end
     local entries = Entries()
+    -- As tall as what's on it.
+    w.empty:SetShown(#entries == 0)
+    w.empty:SetText(editing and "Nothing in this shop yet." or "Nothing on your stand yet.")
+    w:SetHeight(EDITOR_ROWS_TOP + math.max(1, #entries) * ROW + 50)
     for i, row in ipairs(w.rows) do
         local e = entries[i]
         local item = e and Items().Get(e.id)
