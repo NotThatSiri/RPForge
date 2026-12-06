@@ -733,7 +733,7 @@ local function BuildEditor(frame)
     e.text:SetPoint("RIGHT", u, "RIGHT", 0, 0)
 
     -- When used.
-    local useLabel = UI.Text(u, "WHEN USED (RIGHT-CLICK IT IN YOUR BAG)", 10, "muted")
+    local useLabel = UI.Text(u, "WHEN USED: AN EFFECT", 10, "muted")
     useLabel:SetPoint("TOPLEFT", 0, -68)
     e.effect = UI.MakeDropdown(UI.Button(u, "", 180, 24))
     e.effect:SetPoint("TOPLEFT", 0, -84)
@@ -747,11 +747,11 @@ local function BuildEditor(frame)
         UI.ShowMenu(self, list)
     end)
     UI.Tooltip(e.effect, "An effect", "Using it puts this effect on you: a ready-made one or one you saved (Effects).")
-    local healLabel = UI.Text(u, "HEALS", 10, "muted")
-    healLabel:SetPoint("LEFT", e.effect, "RIGHT", 12, 12)
     e.heal = Stepper(u, function() local use = UseOf(); return use and use.heal or 0 end,
         function(v) local use = UseOf(); if use then use.heal = v; Changed() end end, 0, 999)
     e.heal:SetPoint("LEFT", e.effect, "RIGHT", 12, 0)
+    local healLabel = UI.Text(u, "HEALS", 10, "muted")
+    healLabel:SetPoint("BOTTOMLEFT", e.heal, "TOPLEFT", 0, 4)
     e.consume = UI.Toggle(u, "Used up", nil, function() local item = Selected() return item and item.consume end,
         function(on) if selected then Items.Set(selected, "consume", on and true or false) end end)
     e.consume:SetPoint("LEFT", e.heal, "RIGHT", 14, 0)
@@ -1145,7 +1145,7 @@ Render = function()
     end
     if not e.road.box:HasFocus() then e.road:SetValue(use.road or "") end
     local useText = Items.UseText(item)
-    e.useText:SetText(useText and ("Use: " .. useText) or (UI.ColorCode("muted") .. "Using it does nothing yet: it's for show and for rules.|r"))
+    e.useText:SetText(useText and ("Use: " .. useText .. "  " .. UI.ColorCode("muted") .. "(right-click it in your bag)|r") or (UI.ColorCode("muted") .. "Using it does nothing yet: it's for show and for rules.|r"))
     e.count:Show_()
     local count = Items.Count(item.id)
     e.have:SetText(count > 0 and ("You have " .. count .. ".") or "")

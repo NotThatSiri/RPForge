@@ -2,6 +2,12 @@
 
 All notable changes to RP Forge are listed here. Versions follow [Semantic Versioning](https://semver.org).
 
+## [0.7.12] - 2026-12-06
+
+### Fixed
+- In the item maker, the "Heals" label sat on top of the "When used" label. Each now sits over its own
+  box, and the Use line says to right-click the item in your bag.
+
 ## [0.7.11] - 2026-12-06
 
 ### Fixed
