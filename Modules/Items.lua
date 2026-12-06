@@ -344,7 +344,7 @@ function Items.Use(s)
     if use.chat and use.chat ~= "" then thens[#thens + 1] = { kind = "chat", text = use.chat } end
     if use.road and use.road ~= "" then thens[#thens + 1] = { kind = "road", text = use.road } end
     if RPF.Rules and #thens > 0 then RPF.Rules.Run({ thens = thens }) end
-    if RPF.Blueprints then RPF.Blueprints.Fire("itemUsed", { item = item.id }) end
+    if RPF.Blueprints then RPF.Blueprints.Fire("itemUsed", { item = item.id, stack = slot }) end
     if item.consume then
         slot.n = slot.n - 1
         if slot.n <= 0 then slots[s] = nil end

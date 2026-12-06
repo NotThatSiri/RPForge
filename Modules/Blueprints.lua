@@ -44,6 +44,8 @@ Blueprints.TYPES = {
     { key = "hasItem", kind = "check", title = "Has the item?", outs = { OUT }, params = { { "item", "item", "Item" } } },
     { key = "hpBelow", kind = "check", title = "Health below?", outs = { OUT }, params = { { "n", "number", "Below", 10 } } },
     { key = "timeOfDay", kind = "check", title = "Time of day?", outs = { OUT }, params = { { "part", "part", "It's", "evening" } } },
+    { key = "isLocked", kind = "check", title = "Is it locked?", outs = { OUT },
+        help = "The container that was used (when its blueprint starts with Item used): is it locked?" },
     { key = "chance", kind = "check", title = "Random chance", outs = { OUT }, params = { { "percent", "number", "Yes, % of the time", 50 } },
         help = "Yes as often as you say: 30 is yes about three times in ten." },
     -- Logic.
@@ -67,6 +69,12 @@ Blueprints.TYPES = {
         params = { { "item", "item", "Item" }, { "n", "number", "How many", 1 } } },
     { key = "chat", kind = "action", title = "Line in my RP chat", ins = { FLOW_IN }, outs = { NEXT }, params = { { "text", "text", "Words" } } },
     { key = "road", kind = "action", title = "Line on my road", ins = { FLOW_IN }, outs = { NEXT }, params = { { "text", "text", "Words" } } },
+    { key = "unlock", kind = "action", title = "Unlock it", ins = { FLOW_IN }, outs = { NEXT },
+        help = "Unlocks the container that was used; it stays unlocked." },
+    { key = "lock", kind = "action", title = "Lock it", ins = { FLOW_IN }, outs = { NEXT },
+        help = "Locks the container that was used." },
+    { key = "open", kind = "action", title = "Open it", ins = { FLOW_IN }, outs = { NEXT },
+        help = "Opens the container that was used (even a locked one: the blueprint is its lock)." },
     { key = "makeEffect", kind = "action", title = "Make an effect", ins = { FLOW_IN }, outs = { NEXT },
         params = { { "name", "text", "Name", "A feeling" }, { "minutes", "number", "Minutes (0: until removed)", 10 },
             { "ability", "ability", "Ability", "CON" }, { "amount", "signed", "By", 1 } },
@@ -195,13 +203,13 @@ end
 -- Running ------------------------------------------------------------------------------------------------------
 
 -- A check node's answer (and logic of checks), following the yes/no wires into it.
-local function Answer(bp, node, depth)
+local function Answer(bp, node, depth, ctx)
     if depth > 20 then return false end
     local function Input(port)
         for _, l in ipairs(bp.links) do
             if l.to == node.id and l.inp == port then
                 local from = bp.nodes[l.from]
-                if from then return Answer(bp, from, depth + 1) end
+                if from then return Answer(bp, from, depth + 1, ctx) end
             end
         end
         return nil
@@ -218,6 +226,10 @@ local function Answer(bp, node, depth)
     elseif t == "hpBelow" then cond = { kind = "hpBelow", n = p.n }
     elseif t == "timeOfDay" then cond = { kind = "part", part = p.part }
     elseif t == "chance" then return math.random(1, 100) <= (p.percent or 0)
+    elseif t == "isLocked" then
+        local stack = ctx and ctx.stack
+        local item = stack and RPF.Items and RPF.Items.Get(stack.id)
+        return item and RPF.Containers and RPF.Containers.Locked(stack, item) and true or false
     end
     if not cond then return false end
     return RPF.Rules.IfsHold({ ifs = { cond } })
@@ -225,7 +237,14 @@ end
 Blueprints.Answer = Answer
 
 -- Do an action node (as a rule's Then would).
-local function Act(bp, node)
+-- The bag slot of the stack a run started from (it may have moved in the bag), or nil.
+local function SlotOf(stack)
+    local slots = stack and RPF.Items and RPF.Items.Slots() or {}
+    for s = 1, RPF.Items and RPF.Items.Capacity() or 0 do if slots[s] == stack then return s end end
+    return nil
+end
+
+local function Act(bp, node, ctx)
     local t, p = node.type, node.p
     local thens = {}
     if t == "addEffect" and p.effect then thens[1] = { kind = "add", effect = p.effect, spec = bp.effects and bp.effects[p.effect] }
@@ -250,6 +269,13 @@ local function Act(bp, node)
         end
     elseif t == "sound" and RPF.Mentions then
         RPF.Mentions.PlaySound(p.sound or "bell", true)
+    elseif (t == "unlock" or t == "lock") and ctx and ctx.stack then
+        ctx.stack.unlocked = (t == "unlock") or nil
+        if t == "lock" and RPF.Containers then RPF.Containers.CloseIf(ctx.stack) end
+        RPF.Send("BAG_CHANGED")
+    elseif t == "open" and ctx and ctx.stack and RPF.Containers then
+        local s = SlotOf(ctx.stack)
+        if s then RPF.Containers.Open(s, true) end
     end
     if #thens > 0 and RPF.Rules then RPF.Rules.Run({ thens = thens }) end
 end
@@ -265,7 +291,7 @@ local function Follow(bp, nodeId, port, budget)
                 if node.type == "if" then
                     local yes = false
                     for _, c in ipairs(bp.links) do
-                        if c.to == node.id and c.inp == "cond" and bp.nodes[c.from] then yes = Answer(bp, bp.nodes[c.from], 0) end
+                        if c.to == node.id and c.inp == "cond" and bp.nodes[c.from] then yes = Answer(bp, bp.nodes[c.from], 0, budget.ctx) end
                     end
                     Follow(bp, node.id, yes and "yes" or "no", budget)
                 elseif node.type == "once" then
@@ -284,7 +310,7 @@ local function Follow(bp, nodeId, port, budget)
                 elseif node.type == "skillCheck" then
                     Blueprints.SkillCheck(bp, node, budget)
                 elseif byKey[node.type] and byKey[node.type].kind == "action" then
-                    Act(bp, node)
+                    Act(bp, node, budget.ctx)
                     Follow(bp, node.id, "next", budget)
                 end
             end
@@ -321,9 +347,10 @@ RPF.Listen("DICE_ROLLED", function(entry)
 end)
 
 -- Run a blueprint from one of its start nodes.
-function Blueprints.RunFrom(bp, startNode)
+-- ctx: what started it ({ stack } for an item used: the bag stack, so container nodes know which box).
+function Blueprints.RunFrom(bp, startNode, ctx)
     startNode.lastRun = time()
-    Follow(bp, startNode.id, "next", { left = MAX_STEPS })
+    Follow(bp, startNode.id, "next", { left = MAX_STEPS, ctx = ctx })
 end
 
 local function PlaceMatches(want, place)
@@ -350,7 +377,7 @@ function Blueprints.Fire(startType, event)
                     elseif startType == "emote" then match = PlaceMatches(p.place, event.place) and p.emote == event.emote
                     else match = PlaceMatches(p.place, event.place) end
                     if match and Waited(node) then
-                        Blueprints.RunFrom(bp, node)
+                        Blueprints.RunFrom(bp, node, event)
                         ran = true
                     end
                 end
