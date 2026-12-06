@@ -22,6 +22,13 @@ local function Chat() return RPF.GetModule("RPChat") end
 -- Newest first. id: stays the same forever (it remembers that you read it). action(): returns the button's
 -- label and what it does, or nil for no button.
 WhatsNew.NOTES = {
+    { id = "trade", version = "0.7.7", title = "Trading",
+        body = "Trade RP Forge items and RP coins with another RP Forge user, like the game's trade window: "
+            .. "target them and click Trade in your bag (or Trade on their frame, or /rpf trade). Right-click "
+            .. "items in your bag to put them in, click your RP coins to add some. Both accept, then you swap; "
+            .. "any change clears both accepts.\n\n"
+            .. "Roleplay only: no game gold or items change hands.",
+        action = function() return "Open my bag", function() RPF.Items.OpenBag() end end },
     { id = "links", version = "0.7.6", title = "Item links and seeing gear",
         body = "Link your RP Forge items in chat: while typing (in the RP chat or the game's chat box), "
             .. "shift-click an item in your bag. Everyone reads [RP item: Mug of Ale]; in the RP chat, RP Forge "

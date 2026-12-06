@@ -417,7 +417,11 @@ local function SlotButton(s)
         if button == "RightButton" then
             held = nil
             local item = slot and Items.Get(slot.id)
-            if item and item.container and RPF.Containers and not IsShiftKeyDown() then
+            if item and RPF.Trade and RPF.Trade.Active() and not IsShiftKeyDown() then
+                -- Trading: it goes in the trade.
+                local ok, problem = RPF.Trade.AddFromBag(self.index)
+                if not ok then RPF.Print(problem) end
+            elseif item and item.container and RPF.Containers and not IsShiftKeyDown() then
                 local button = self
                 RPF.Containers.RightClick(self.index, function() SlotMenu(button) end)
             elseif item and item.slot and RPF.Gear and not IsShiftKeyDown() then
@@ -472,6 +476,10 @@ local function BuildBag()
     bag.gear = UI.Button(bag, "My gear", 70, 24)
     bag.gear:SetPoint("RIGHT", bag.make, "LEFT", -6, 0)
     bag.gear:SetScript("OnClick", function() if RPF.Gear then RPF.Gear.Toggle() end end)
+    bag.trade = UI.Button(bag, "Trade", 60, 24)
+    bag.trade:SetPoint("RIGHT", bag.gear, "LEFT", -6, 0)
+    bag.trade:SetScript("OnClick", function() if RPF.Trade then RPF.Trade.WithTarget() end end)
+    UI.Tooltip(bag.trade, "Trade", "Trade RP Forge items and RP coins with the player you target. Roleplay only: no game gold or items change hands.")
     bag.make:SetScript("OnClick", function() Items.OpenMaker() end)
     bag.close = UI.Button(bag, "X", 26, 24)
     bag.close:SetPoint("TOPRIGHT", -10, -10)

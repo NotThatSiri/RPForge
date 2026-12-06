@@ -2,6 +2,18 @@
 
 All notable changes to RP Forge are listed here. Versions follow [Semantic Versioning](https://semver.org).
 
+## [0.7.7] - 2026-12-06
+
+### Added
+- **Trading**, like the game's trade window but for RP Forge items and RP coins only: target another RP
+  Forge user and click **Trade** in your bag (or **Trade** in their frame's menu, or /rpf trade). They
+  open it or decline. Each side puts in up to **six** items (right-click them in your bag; click one in the
+  trade to take it out) and some **RP coins**. Both **accept**, then you swap. Any change on either side
+  clears both accepts; you can't accept without room in your bag for what you'd get; and if something
+  you put in has left your bag by then, the trade is called off and nothing moves.
+- Giving stays for a quick one-way gift.
+- Roleplay only: the trade window says, in large letters, that no game gold or items change hands.
+
 ## [0.7.6] - 2026-12-06
 
 Items & Coins part 4b: item links and seeing gear.
