@@ -151,18 +151,65 @@ function Containers.Allowed(box, item)
     return true
 end
 
--- Locked: it has a key, and you don't carry one (outside this container).
-function Containers.Locked(stack, item)
-    local key = item and item.container and item.container.key
-    if not key or not Items().Get(key) then return false end
+-- The key a container locks with: the item set in the maker (by id, or by uid for one you were given), or nil.
+function Containers.KeyItem(item)
+    local c = item and item.container
+    if not c then return nil end
+    if c.key then return Items().Get(c.key) end
+    if c.keyUid then
+        for _, other in ipairs(Items().All()) do if other.uid == c.keyUid then return other end end
+    end
+    return nil
+end
+
+-- Does it lock at all? (It has a key set; the key may not be one you have.)
+local function HasLock(item)
+    local c = item and item.container
+    return c and c.kind == "box" and (c.key or c.keyUid) and true or false
+end
+
+-- The key's name, even for a key you don't have.
+function Containers.KeyName(item)
+    local key = Containers.KeyItem(item)
+    return key and key.name or (item.container and item.container.keyName) or "its key"
+end
+
+-- Do you carry its key (outside the container itself)?
+function Containers.HasKey(stack, item)
+    local key = Containers.KeyItem(item)
+    if not key then return false end
     local inside = 0
-    for _, c in pairs(stack and stack.contents or {}) do if c.id == key then inside = inside + c.n end end
-    return Items().Count(key) - inside <= 0, Items().Get(key)
+    for _, c in pairs(stack and stack.contents or {}) do if c.id == key.id then inside = inside + c.n end end
+    return Items().Count(key.id) - inside > 0
+end
+
+-- Locked: it has a lock, and it hasn't been unlocked (each container starts locked).
+function Containers.Locked(stack, item)
+    if not HasLock(item) then return false end
+    return not (stack and stack.unlocked), Containers.KeyName(item)
+end
+
+-- Unlock or lock the container in bag slot s with its key. True, or false and why.
+function Containers.SetLocked(s, locked)
+    local slots = Items().Slots()
+    local stack = slots and slots[s]
+    local item = stack and Items().Get(stack.id)
+    if not HasLock(item) then return false, "It has no lock." end
+    if not Containers.HasKey(stack, item) then return false, "You need " .. Containers.KeyName(item) .. "." end
+    stack.unlocked = not locked or nil
+    if locked then Containers.CloseIf(stack) end
+    BagChanged()
+    return true
 end
 
 local window
 local openStack -- the bag slot's table of the open container (it moves with the container)
 local Render
+
+-- Close the container window when it shows this container.
+function Containers.CloseIf(stack)
+    if window and openStack == stack then window:Hide() end
+end
 
 local function OpenIndex()
     local slots = Items().Slots() or {}
@@ -176,9 +223,9 @@ function Containers.Open(s)
     local stack = slots and slots[s]
     local item = stack and Items().Get(stack.id)
     if not item or not item.container or item.container.kind ~= "box" then return false end
-    local locked, key = Containers.Locked(stack, item)
+    local locked, keyName = Containers.Locked(stack, item)
     if locked then
-        RPF.Print(item.name .. " is locked. You need " .. key.name .. ".")
+        RPF.Print(item.name .. " is locked. Unlock it with " .. keyName .. " (right-click it).")
         return false
     end
     stack.contents = stack.contents or {}
@@ -190,28 +237,55 @@ function Containers.Open(s)
     return true
 end
 
--- Right-click in the bag: a bag goes in a bag slot, a container opens.
-function Containers.RightClick(s)
+-- Right-click in the bag: a bag goes in a bag slot, a container opens; a locked one shows its menu (unlock it
+-- with the key, or throw it away). showMenu(owner) shows the bag's menu for that slot.
+function Containers.RightClick(s, showMenu)
     local slots = Items().Slots()
-    local item = slots and slots[s] and Items().Get(slots[s].id)
+    local stack = slots and slots[s]
+    local item = stack and Items().Get(stack.id)
     if not item or not item.container then return end
     if item.container.kind == "bag" then
         local ok, problem = Containers.EquipBag(s)
         if not ok then RPF.Print(problem) end
+    elseif Containers.Locked(stack, item) and showMenu then
+        showMenu()
     else
         Containers.Open(s)
     end
 end
 
--- Entries for the bag's shift-click menu.
+-- Entries for the bag's menu: open it, unlock or lock it with its key.
 function Containers.MenuItems(s)
     local slots = Items().Slots()
-    local item = slots and slots[s] and Items().Get(slots[s].id)
+    local stack = slots and slots[s]
+    local item = stack and Items().Get(stack.id)
     if not item or not item.container then return {} end
     if item.container.kind == "bag" then
         return { { "Put it in a bag slot", function() Containers.RightClick(s) end } }
     end
-    return { { "Open it", function() Containers.Open(s) end } }
+    local list = {}
+    local keyName = Containers.KeyName(item)
+    local hasKey = Containers.HasKey(stack, item)
+    local function Do(locked)
+        return function() local ok, why = Containers.SetLocked(s, locked); if not ok then RPF.Print(why) end end
+    end
+    if Containers.Locked(stack, item) then
+        if hasKey then
+            list[#list + 1] = { "Unlock it with " .. keyName, Do(false) }
+        else
+            list[#list + 1] = { "Locked: you need " .. keyName, nil, disabled = true }
+        end
+    else
+        list[#list + 1] = { "Open it", function() Containers.Open(s) end }
+        if HasLock(item) then
+            if hasKey then
+                list[#list + 1] = { "Lock it with " .. keyName, Do(true) }
+            else
+                list[#list + 1] = { "Lock it (you need " .. keyName .. ")", nil, disabled = true }
+            end
+        end
+    end
+    return list
 end
 
 -- Lines for the tooltip, like the game's "16 Slot Bag".
@@ -225,8 +299,13 @@ function Containers.TooltipLines(item, stack)
     else
         lines[#lines + 1] = { size .. " Slot Container" }
         if c.holds then lines[#lines + 1] = { "Holds only " .. c.holds:lower() } end
-        local key = c.key and Items().Get(c.key)
-        if key then lines[#lines + 1] = { "Locked: opens with " .. key.name, "bad" } end
+        if HasLock(item) then
+            if stack and stack.unlocked then
+                lines[#lines + 1] = { "Unlocked (locks with " .. Containers.KeyName(item) .. ")" }
+            else
+                lines[#lines + 1] = { "Locked: opens with " .. Containers.KeyName(item), "bad" }
+            end
+        end
         local n = 0
         for _ in pairs(stack and stack.contents or {}) do n = n + 1 end
         if n > 0 then lines[#lines + 1] = { n .. (n == 1 and " thing" or " things") .. " inside" } end

@@ -22,6 +22,15 @@ local function Chat() return RPF.GetModule("RPChat") end
 -- Newest first. id: stays the same forever (it remembers that you read it). action(): returns the button's
 -- label and what it does, or nil for no button.
 WhatsNew.NOTES = {
+    { id = "giving", version = "0.7.5", title = "Giving and RP coins",
+        body = "Give RP Forge items and RP coins to other RP Forge users: target them, then shift-click an "
+            .. "item in your bag and pick Give, or click your RP coins at the bottom of your bag. They see what "
+            .. "it is and accept or decline; only then does it leave your bag. It looks and works the same for "
+            .. "them, with <Made by you> in its tooltip.\n\n"
+            .. "RP coins are yours to set (click them in your bag). Items can have an RP price for shops.\n\n"
+            .. "Roleplay only: no game gold or items ever change hands, and RP Forge never touches your real "
+            .. "items or money.",
+        action = function() return "Open my bag", function() RPF.Items.OpenBag() end end },
     { id = "containers", version = "0.7.4", title = "Bags and containers",
         body = "Items can be containers now (Forge > Items, the Container tab).\n\n"
             .. "A bag goes in one of the four bag slots at the top of your bag and adds its slots: right-click "
