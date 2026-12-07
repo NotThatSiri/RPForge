@@ -225,7 +225,7 @@ function Quests.GiveUp(id)
     return true
 end
 
--- Off the log (it can be started again from Forge > Quests).
+-- Off the log (it can be started again from Forge > Quest maker).
 function Quests.Clear(id)
     local q = Quests.Get(id)
     if q then Log()[q.uid] = nil; Changed() end
@@ -445,7 +445,7 @@ local function GiveToTarget(quest)
     if not ok then RPF.Print(problem) end
 end
 
--- Forge > Quests: making them ------------------------------------------------------------------------------------------
+-- Forge > Quest maker: making them ------------------------------------------------------------------------------------------
 
 local maker
 local makerSelected
@@ -516,16 +516,16 @@ end
 
 UI.RegisterPage({
     key = "questmaker",
-    title = "Quests",
+    title = "Quest maker",
     section = "Forge",
     sectionOrder = 5,
     order = 35,
     build = function(frame)
         maker = frame
-        local heading = UI.Text(frame, "Quests", 20, "accent")
+        local heading = UI.Text(frame, "Quest maker", 20, "accent")
         heading:SetPoint("TOPLEFT", 28, -24)
         local new = UI.Button(frame, "+ New", 70, 24, "primary")
-        new:SetPoint("TOPLEFT", 120, -24)
+        new:SetPoint("TOPLEFT", 170, -24)
         new:SetScript("OnClick", function()
             local quest = Quests.New()
             makerSelected = quest.id
@@ -775,7 +775,7 @@ UI.RegisterPage({
             log.rows[i] = Row(frame, i, function(self) logSelected = self.id; RenderLog() end)
         end
         log.empty = UI.Text(frame, "No quests yet.\n\nSomeone can give you one (target them: they offer it, you take it "
-            .. "on), it can come in a pack, or make your own in Forge > Quests.", 11, "muted")
+            .. "on), it can come in a pack, or make your own in Forge > Quest maker.", 11, "muted")
         log.empty:SetPoint("TOPLEFT", 28, -90)
         log.empty:SetWidth(272)
 
@@ -818,7 +818,7 @@ UI.RegisterPage({
         e.forget:SetScript("OnClick", function(self)
             local q = LogSelected()
             if not q then return end
-            local label = q.from and "Forget this quest (it goes)" or "Take it off the log (Forge > Quests keeps it)"
+            local label = q.from and "Forget this quest (it goes)" or "Take it off the log (Forge > Quest maker keeps it)"
             UI.ShowMenu(self, { { label, function()
                 if q.from then Quests.Remove(q.id) else Quests.Clear(q.id) end
                 logSelected = nil

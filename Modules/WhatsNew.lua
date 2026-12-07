@@ -23,7 +23,7 @@ local function Chat() return RPF.GetModule("RPChat") end
 -- label and what it does, or nil for no button.
 WhatsNew.NOTES = {
     { id = "quests", version = "0.9.1", title = "Quests",
-        body = "Make quests in Forge > Quests: a name, what it's about, and up to six steps. What happens is "
+        body = "Make quests in Forge > Quest maker: a name, what it's about, and up to six steps. What happens is "
             .. "built from blueprints that belong to the quest, with new nodes: Quest started, Step reached, "
             .. "Quest completed, On the step?, Start a quest, Complete this step, Complete the quest, Fail the "
             .. "quest and Give a reward (RP coins). A quest's blueprints only listen while you're on it.\n\n"

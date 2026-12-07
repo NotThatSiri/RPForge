@@ -7,7 +7,7 @@ All notable changes to RP Forge are listed here. Versions follow [Semantic Versi
 Packs & Quests part 2: quests.
 
 ### Added
-- **Quests** (Forge > Quests): a name, a few words about it, and up to six steps. What happens is built from
+- **Quests** (Forge > Quest maker): a name, a few words about it, and up to six steps. What happens is built from
   **blueprints that belong to the quest** (+ A blueprint: when it starts, at a step, or when it's completed).
 - New nodes: **Quest started**, **Step reached** and **Quest completed** (starts), **On the step?** (a check),
   **Start a quest**, **Complete this step**, **Complete the quest**, **Fail the quest** and **Give a reward**
@@ -20,6 +20,7 @@ Packs & Quests part 2: quests.
 - **Packs** can hold quests, with the places their blueprints use.
 
 ### Changed
+- The side menu scrolls (mouse wheel) when there are more entries than fit in the window.
 - What's New: the four newest versions keep their tabs; older ones (0.1 to 0.5) are in an **Older**
   drop-down, so the row of tabs isn't crowded.
 

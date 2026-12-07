@@ -187,7 +187,7 @@ local function ParamControl(f, param, y)
                 items[#items + 1] = { choice[2], function() node.p[key] = value; B().Changed() end, checked = node.p[key] == value }
             end
             if #items == 0 then
-                items[1] = { control == "item" and "Make items in Forge > Items first" or control == "quest" and "Make quests in Forge > Quests first"
+                items[1] = { control == "item" and "Make items in Forge > Items first" or control == "quest" and "Make quests in Forge > Quest maker first"
                     or "Nothing to pick", nil, disabled = true }
             end
             UI.ShowMenu(self, items)
@@ -664,7 +664,7 @@ local function RenderPage()
     if not page then return end
     local all = {}
     for _, bpRow in ipairs(B().All()) do
-        -- A quest's blueprints are in Forge > Quests.
+        -- A quest's blueprints are in Forge > Quest maker.
         local owned = B().OwnerItem(bpRow) ~= nil
         if not bpRow.quest and (view == "items") == owned then all[#all + 1] = bpRow end
     end
