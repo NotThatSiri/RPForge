@@ -20,6 +20,8 @@ Packs & Quests part 2: quests.
 - **Packs** can hold quests, with the places their blueprints use.
 
 ### Changed
+- **Inventory** (Character, or /rpf inventory) takes the place of My bag and My gear in the side menu:
+  it opens your bag and your gear together, and closes both. /rpf bag and /rpf gear still open one.
 - The side menu scrolls (mouse wheel) when there are more entries than fit in the window.
 - What's New: the four newest versions keep their tabs; older ones (0.1 to 0.5) are in an **Older**
   drop-down, so the row of tabs isn't crowded.

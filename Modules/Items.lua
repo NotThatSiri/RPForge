@@ -569,6 +569,8 @@ function Items.OpenBag()
     return bag
 end
 
+function Items.BagShown() return bag ~= nil and bag:IsShown() end
+
 function Items.ToggleBag()
     if bag and bag:IsShown() then bag:Hide() else Items.OpenBag() end
 end
