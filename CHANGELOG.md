@@ -17,6 +17,11 @@ Packs & Quests part 3: bounties and contracts.
   again) and the ones you took. The quest log shows a taken bounty's reward and deadline.
 - Roleplay only: rewards are RP coins, never real gold or items.
 
+### Changed
+- **Inventory** is one window: your gear on the left and your bag on the right, with one border and one close
+  button, moved as one. /rpf bag and /rpf gear still open one on its own; its My gear / My bag button makes it
+  the inventory.
+
 ## [0.9.1] - 2026-12-07
 
 Packs & Quests part 2: quests.

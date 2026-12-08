@@ -358,7 +358,7 @@ local function Build()
     w.title:SetPoint("TOPLEFT", 16, -14)
     w.bag = UI.Button(w, "My bag", 70, 24)
     w.bag:SetPoint("TOPRIGHT", -42, -10)
-    w.bag:SetScript("OnClick", function() RPF.Items.ToggleBag() end)
+    w.bag:SetScript("OnClick", function() w:Hide(); Gear.OpenInventory() end)
     w.close = UI.Button(w, "X", 26, 24)
     w.close:SetPoint("TOPRIGHT", -10, -10)
     w.close:SetScript("OnClick", function() w:Hide() end)
@@ -489,6 +489,8 @@ function Gear.SharingOn() return RPF.db.settings.shareGear ~= false end
 
 -- Show someone's gear (what they told us) in the window.
 function Gear.ShowFor(name, armor, worn)
+    -- Someone else's gear shows on its own, not in your inventory.
+    if window and window.docked and Gear.inventory then Gear.inventory:Hide() end
     viewing = { name = name, armor = armor, worn = worn or {} }
     if not window then Build() end
     window:Show()
@@ -553,20 +555,112 @@ RPF.Listen("SHEET_CHANGED", function() Render() end)
 
 RPF.AddCommand("gear", "Your RP gear: what your character wears (roleplay only)", function() Gear.Toggle() end)
 
--- Your bag and your gear together: both open (gear on the left, bag on the right), or both close.
-function Gear.ToggleInventory()
-    local bagShown = RPF.Items.BagShown and RPF.Items.BagShown()
-    local gearShown = window and window:IsShown() and not viewing
-    if bagShown and gearShown then
-        RPF.Items.ToggleBag()
-        window:Hide()
-    else
-        if not bagShown then RPF.Items.OpenBag() end
-        if not gearShown then Gear.Open() end
-    end
+-- Inventory: your gear and your bag in one window (gear on the left, bag on the right), with one border, one
+-- close button, and dragged as one. Closing it lets the two go back to being their own windows (/rpf bag, /rpf gear).
+local inventory
+local DOCKED = {} -- the frames in it now
+
+local function Fit()
+    if not inventory then return end
+    local g, b = DOCKED[1], DOCKED[2]
+    if not g or not b then return end
+    inventory:SetSize(g:GetWidth() + b:GetWidth(), math.max(g:GetHeight(), b:GetHeight()))
 end
 
--- In the side menu, under Character: Inventory opens both windows beside the RP Forge window.
+local function Dock(f, hideButton, keepClose)
+    f.docked = true
+    f:SetParent(inventory)
+    f:SetFrameStrata("DIALOG")
+    f:SetToplevel(false)
+    f:ClearAllPoints()
+    f:SetBackdrop(nil)
+    f.close:SetShown(keepClose or false)
+    if hideButton then hideButton:Hide() end
+    f:SetScript("OnDragStart", function() inventory:StartMoving() end)
+    f:SetScript("OnDragStop", function() inventory:StopMovingOrSizing() end)
+    DOCKED[#DOCKED + 1] = f
+end
+
+local function Undock(f, x, button)
+    f.docked = nil
+    f:SetParent(UIParent)
+    f:SetFrameStrata("DIALOG")
+    f:SetToplevel(true)
+    f:ClearAllPoints()
+    f:SetPoint("CENTER", x, 0)
+    UI.Backdrop(f, "window", "border")
+    f.close:Show()
+    if button then button:Show() end
+    f:SetScript("OnDragStart", function(self) self:StartMoving() end)
+    f:SetScript("OnDragStop", function(self) self:StopMovingOrSizing() end)
+end
+
+local function BuildInventory()
+    inventory = CreateFrame("Frame", "RPForgeInventory", UIParent, UI.BACKDROP_TEMPLATE)
+    Gear.inventory = inventory
+    inventory:SetPoint("CENTER")
+    inventory:SetSize(800, 500)
+    inventory:SetFrameStrata("DIALOG")
+    inventory:SetToplevel(true)
+    inventory:SetClampedToScreen(true)
+    inventory:EnableMouse(true)
+    inventory:SetMovable(true)
+    inventory:RegisterForDrag("LeftButton")
+    inventory:SetScript("OnDragStart", function(self) self:StartMoving() end)
+    inventory:SetScript("OnDragStop", function(self) self:StopMovingOrSizing() end)
+    UI.Backdrop(inventory, "window", "border")
+    tinsert(UISpecialFrames, "RPForgeInventory")
+    -- A line between the gear and the bag.
+    inventory.line = inventory:CreateTexture(nil, "ARTWORK")
+    inventory.line:SetTexture(UI.WHITE)
+    local c = UI.Color("border")
+    inventory.line:SetVertexColor(c[1], c[2], c[3], 1)
+    inventory.line:SetWidth(1)
+    inventory:SetScript("OnHide", function()
+        local list = DOCKED
+        DOCKED = {}
+        for _, f in ipairs(list) do
+            f:Hide()
+            if f == window then Undock(f, -200, f.bag) else Undock(f, 260, f.gear) end
+        end
+    end)
+end
+
+function Gear.OpenInventory()
+    if not inventory then BuildInventory() end
+    if inventory:IsShown() and #DOCKED == 2 then inventory:Raise(); return inventory end
+    viewing = nil
+    local g = Gear.Open()
+    local b = RPF.Items.OpenBag()
+    DOCKED = {}
+    Dock(g, g.bag)
+    Dock(b, b.gear, true) -- the bag's X, top right, closes it all
+    g:SetPoint("TOPLEFT", inventory, "TOPLEFT", 0, 0)
+    b:SetPoint("TOPLEFT", g, "TOPRIGHT", 0, 0)
+    inventory.line:ClearAllPoints()
+    inventory.line:SetPoint("TOPLEFT", b, "TOPLEFT", 0, -10)
+    inventory.line:SetPoint("BOTTOMLEFT", inventory, "BOTTOMLEFT", g:GetWidth(), 10)
+    -- One of them closing (Escape, or a button) closes it all; a bag that grows makes it taller.
+    for _, f in ipairs(DOCKED) do
+        if not rawget(f, "inventoryHooks") then
+            f.inventoryHooks = true
+            f:HookScript("OnHide", function(self) if self.docked and inventory:IsShown() then inventory:Hide() end end)
+            f:HookScript("OnSizeChanged", function(self) if self.docked then Fit() end end)
+        end
+    end
+    Fit()
+    inventory:Show()
+    inventory:Raise()
+    return inventory
+end
+
+function Gear.InventoryShown() return inventory ~= nil and inventory:IsShown() and #DOCKED == 2 end
+
+function Gear.ToggleInventory()
+    if Gear.InventoryShown() then inventory:Hide() else Gear.OpenInventory() end
+end
+
+-- In the side menu, under Character: Inventory opens your gear and bag in one window.
 UI.RegisterAction({ key = "inventory", title = "Inventory", section = "Character", sectionOrder = 2, order = 30,
     action = function() Gear.ToggleInventory() end })
 RPF.AddCommand("inventory", "Your RP bag and gear together (roleplay only)", function() Gear.ToggleInventory() end)
