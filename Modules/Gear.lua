@@ -587,7 +587,7 @@ local function Undock(f, x, button)
     f:SetFrameStrata("DIALOG")
     f:SetToplevel(true)
     f:ClearAllPoints()
-    f:SetPoint("CENTER", x, 0)
+    f:SetPoint("CENTER", UIParent, "CENTER", x, 0)
     UI.Backdrop(f, "window", "border")
     f.close:Show()
     if button then button:Show() end
@@ -619,6 +619,10 @@ local function BuildInventory()
     inventory:SetScript("OnHide", function()
         local list = DOCKED
         DOCKED = {}
+        -- Let go of every anchor between them first (the bag hangs on the gear's edge, the line on the bag), or
+        -- moving one back would join anchors in a loop.
+        inventory.line:ClearAllPoints()
+        for _, f in ipairs(list) do f:ClearAllPoints() end
         for _, f in ipairs(list) do
             f:Hide()
             if f == window then Undock(f, -200, f.bag) else Undock(f, 260, f.gear) end
