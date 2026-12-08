@@ -2,6 +2,21 @@
 
 All notable changes to RP Forge are listed here. Versions follow [Semantic Versioning](https://semver.org).
 
+## [0.9.2] - 2026-12-08
+
+Packs & Quests part 3: bounties and contracts.
+
+### Added
+- **Bounties**: offer one of your quests to the player you target (Forge > Quest maker, Offer as a bounty), with a
+  **reward** in RP coins and, for a **contract**, a deadline (1 hour, 1 day or 1 week).
+- They see the reward and the deadline before they take it on. A bounty stays linked: their steps come back to you,
+  and when they complete it the reward is offered to them through RP Forge giving (they accept it like a gift).
+- The reward is **set aside** from your RP coins while the bounty runs, and comes back if it's declined, failed,
+  given up, called off, not answered, or the deadline passes. A contract past its deadline fails on their side.
+- **World > Bounties** (/rpf bounties): the bounties you offered (how they're doing, call one off, offer the reward
+  again) and the ones you took. The quest log shows a taken bounty's reward and deadline.
+- Roleplay only: rewards are RP coins, never real gold or items.
+
 ## [0.9.1] - 2026-12-07
 
 Packs & Quests part 2: quests.
