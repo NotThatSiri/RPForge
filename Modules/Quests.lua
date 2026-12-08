@@ -174,6 +174,7 @@ function Quests.Start(id)
     Road("took", q)
     Notice("Quest started: " .. q.name .. "  -  " .. StepText(q, 1))
     Changed()
+    RPF.Send("QUEST_PROGRESS", q)
     FireQuest("questStarted", q)
     if pr.state == "active" and pr.step == 1 and Log()[q.uid] == pr then FireQuest("stepReached", q, 1) end
     return true
@@ -187,6 +188,7 @@ function Quests.Complete(id)
     Road("done", q)
     Notice("Quest completed: " .. q.name)
     Changed()
+    RPF.Send("QUEST_PROGRESS", q)
     FireQuest("questDone", q)
     return true
 end
@@ -200,6 +202,7 @@ function Quests.CompleteStep(id)
     pr.step = pr.step + 1
     Notice(q.name .. ": " .. StepText(q, pr.step))
     Changed()
+    RPF.Send("QUEST_PROGRESS", q)
     FireQuest("stepReached", q, pr.step)
     return true
 end
@@ -212,6 +215,7 @@ function Quests.Fail(id)
     Road("left", q, "Failed at a task: " .. q.name .. ".")
     Notice("Quest failed: " .. q.name)
     Changed()
+    RPF.Send("QUEST_PROGRESS", q)
     return true
 end
 
@@ -222,7 +226,14 @@ function Quests.GiveUp(id)
     pr.state, pr.ended = "left", time()
     Road("left", q)
     Changed()
+    RPF.Send("QUEST_PROGRESS", q)
     return true
+end
+
+-- Fail it with a reason ("The deadline passed.").
+function Quests.FailWith(id, why)
+    local q = Quests.Get(id)
+    if Quests.Fail(id) and why then RPF.Print(q.name .. ": " .. why) end
 end
 
 -- Off the log (it can be started again from Forge > Quest maker).
@@ -352,14 +363,21 @@ local function Answer(take)
     local offer = table.remove(offers, 1)
     offerWindow:Hide()
     if offer then
+        local quest
         if take then
-            local quest = Quests.Receive(offer.data, offer.from)
+            quest = Quests.Receive(offer.data, offer.from)
             if quest then
                 if RPF.char.quests then RPF.char.quests[quest.uid] = nil end
+                -- A bounty stays linked to who offered it (set before starting, so they hear of it).
+                quest.bounty = offer.bounty and RPF.Bounties and RPF.Bounties.Taken(offer, quest) or nil
                 Quests.Start(quest.id)
             end
         end
-        RPF.Comm.Send("QR", (take and "1" or "0") .. offer.data.name:sub(1, 60), "WHISPER", offer.from)
+        if offer.bounty and RPF.Bounties then
+            RPF.Bounties.Answer(offer, take)
+        else
+            RPF.Comm.Send("QR", (take and "1" or "0") .. offer.data.name:sub(1, 60), "WHISPER", offer.from)
+        end
     end
     Quests.ShowOffer()
 end
@@ -405,12 +423,13 @@ function Quests.ShowOffer()
         w:Hide()
     end
     local w, data = offerWindow, offer.data
-    w.who:SetText(offer.from .. " offers you a quest")
+    w.who:SetText(offer.from .. (offer.bounty and " offers you a bounty" or " offers you a quest"))
     w.title:SetText(data.name)
     local steps = type(data.steps) == "table" and #data.steps or 1
     local first = type(data.steps) == "table" and data.steps[1]
+    local terms = offer.bounty and RPF.Bounties and RPF.Bounties.TermsText(offer.bounty, offer.from)
     w.text:SetText(tostring(data.text or "") .. "\n\n" .. UI.ColorCode("muted") .. steps .. (steps == 1 and " step" or " steps")
-        .. ((first and first ~= "") and (". First: " .. tostring(first)) or "") .. "|r")
+        .. ((first and first ~= "") and (". First: " .. tostring(first)) or "") .. "|r" .. (terms and ("\n\n" .. terms) or ""))
     w:Show()
     w:Raise()
     return w
@@ -634,7 +653,7 @@ UI.RegisterPage({
         e.noBps = UI.Text(e, "None yet: + A blueprint makes one, with its start ready.", 11, "muted")
         e.noBps:SetPoint("TOPLEFT", 0, -350)
         e.moreBps = UI.MakeDropdown(UI.Button(e, "", 90, 22))
-        e.moreBps:SetPoint("TOPRIGHT", 0, -452)
+        e.moreBps:SetPoint("TOPRIGHT", -138, -316)
         e.moreBps:SetScript("OnClick", function(self)
             local q = MakerSelected()
             if not q then return end
@@ -644,16 +663,22 @@ UI.RegisterPage({
             end
             UI.ShowMenu(self, items)
         end)
-        e.try = UI.Button(e, "Start it myself", 140, 28, "primary")
+        e.try = UI.Button(e, "Start it myself", 120, 28, "primary")
         e.try:SetPoint("TOPLEFT", 0, -456)
         e.try:SetScript("OnClick", function()
             local q = MakerSelected()
             if not q then return end
             if not Quests.Start(q.id) then RPF.Print("you're on it already (Character > Quests).") end
         end)
-        e.give = UI.Button(e, "Give to my target", 150, 28)
+        e.give = UI.Button(e, "Give to my target", 140, 28)
         e.give:SetPoint("LEFT", e.try, "RIGHT", 8, 0)
         e.give:SetScript("OnClick", function() GiveToTarget(MakerSelected()) end)
+        e.bounty = UI.Button(e, "Offer as a bounty", 140, 28)
+        e.bounty:SetPoint("LEFT", e.give, "RIGHT", 8, 0)
+        e.bounty:SetScript("OnClick", function()
+            local q = MakerSelected()
+            if q and RPF.Bounties then RPF.Bounties.PostWindow(q) end
+        end)
         local safe = UI.Text(e, "Roleplay only: quests only do what RP Forge offers, and rewards are RP coins and RP Forge items.", 10, "muted")
         safe:SetPoint("BOTTOMLEFT", 0, 0)
         safe:SetPoint("RIGHT", e, "RIGHT", 0, 0)
@@ -744,7 +769,8 @@ local function RenderLog()
     if not quest then return end
     local pr = Quests.Progress(quest)
     e.title:SetText(quest.name)
-    e.by:SetText((quest.from and ("From " .. quest.from) or quest.pack and "From a pack" or "Made by you") .. "  -  " .. Quests.StateText(quest))
+    e.by:SetText((quest.from and ("From " .. quest.from) or quest.pack and "From a pack" or "Made by you") .. "  -  " .. Quests.StateText(quest)
+        .. ((quest.bounty and RPF.Bounties) and ("\n" .. RPF.Bounties.TakenText(quest)) or ""))
     e.text:SetText(quest.text or "")
     e.steps:ClearAllPoints()
     e.steps:SetPoint("TOPLEFT", e.text, "BOTTOMLEFT", 0, (quest.text or "") ~= "" and -16 or 0)
@@ -790,7 +816,7 @@ UI.RegisterPage({
         e.by = UI.Text(e, "", 11, "muted")
         e.by:SetPoint("TOPLEFT", 0, -28)
         e.text = UI.Text(e, "", 12, "text")
-        e.text:SetPoint("TOPLEFT", 0, -54)
+        e.text:SetPoint("TOPLEFT", 0, -66)
         e.text:SetPoint("RIGHT", e, "RIGHT", 0, 0)
         e.text:SetJustifyH("LEFT")
         e.text:SetSpacing(3)
