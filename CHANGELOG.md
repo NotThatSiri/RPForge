@@ -21,6 +21,8 @@ Packs & Quests part 3: bounties and contracts.
 - **Inventory** is one window: your gear on the left and your bag on the right, with one border and one close
   button, moved as one. /rpf bag and /rpf gear still open one on its own; its My gear / My bag button makes it
   the inventory.
+- Prefer them apart? Settings > General > **Inventory in one window** (on to start): off, Inventory opens your gear
+  and bag as two windows you can move apart, and their My gear / My bag buttons open each other.
 
 ## [0.9.1] - 2026-12-07
 

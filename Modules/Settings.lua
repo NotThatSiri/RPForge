@@ -45,8 +45,16 @@ UI.RegisterSettingsPage({
         local resetHint = UI.Text(page, "Puts this window back in the middle of the screen (/rpf reset).", 11, "muted")
         resetHint:SetPoint("LEFT", reset, "RIGHT", 14, 0)
 
+        local inventory = UI.Toggle(page, "Inventory in one window",
+            "Your gear and bag together in one window. Off: Inventory opens them as two windows you can move apart.",
+            function() return not (RPF.Gear and RPF.Gear.InventorySplit()) end,
+            function(on) if RPF.Gear then RPF.Gear.SetInventorySplit(not on) end end)
+        inventory:SetPoint("TOPLEFT", reset, "BOTTOMLEFT", 0, -14)
+        inventory:SetPoint("RIGHT", page, "RIGHT", 0, 0)
+        page.inventory = inventory
+
         local newLabel = UI.Text(page, "WHAT'S NEW", 10, "muted")
-        newLabel:SetPoint("TOPLEFT", reset, "BOTTOMLEFT", 0, -22)
+        newLabel:SetPoint("TOPLEFT", inventory, "BOTTOMLEFT", 0, -22)
         page.whatsNew = UI.Button(page, "What's new", 170, 26)
         page.whatsNew:SetPoint("TOPLEFT", newLabel, "BOTTOMLEFT", 0, -8)
         page.whatsNew:SetScript("OnClick", function() if RPF.WhatsNew then RPF.WhatsNew.Show() end end)
@@ -63,5 +71,6 @@ UI.RegisterSettingsPage({
         page.trpState:SetText(link and link.Describe() or "")
         page.trpAgain:SetEnabled(link ~= nil and link.TRP3Running())
         if page.UpdateWhatsNew then page.UpdateWhatsNew() end
+        if page.inventory then page.inventory:Refresh() end
     end,
 })

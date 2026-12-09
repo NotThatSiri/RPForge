@@ -358,7 +358,9 @@ local function Build()
     w.title:SetPoint("TOPLEFT", 16, -14)
     w.bag = UI.Button(w, "My bag", 70, 24)
     w.bag:SetPoint("TOPRIGHT", -42, -10)
-    w.bag:SetScript("OnClick", function() w:Hide(); Gear.OpenInventory() end)
+    w.bag:SetScript("OnClick", function()
+        if Gear.InventorySplit() then RPF.Items.ToggleBag() else w:Hide(); Gear.OpenInventory() end
+    end)
     w.close = UI.Button(w, "X", 26, 24)
     w.close:SetPoint("TOPRIGHT", -10, -10)
     w.close:SetScript("OnClick", function() w:Hide() end)
@@ -660,8 +662,30 @@ end
 
 function Gear.InventoryShown() return inventory ~= nil and inventory:IsShown() and #DOCKED == 2 end
 
+-- One window (the default), or the bag and gear as two windows (settings.inventorySplit).
+function Gear.InventorySplit() return RPF.db.settings.inventorySplit == true end
+
+function Gear.SetInventorySplit(split)
+    RPF.db.settings.inventorySplit = split and true or nil
+    -- Whatever is open closes; the next Inventory opens the new way.
+    if Gear.InventoryShown() then inventory:Hide() end
+end
+
 function Gear.ToggleInventory()
-    if Gear.InventoryShown() then inventory:Hide() else Gear.OpenInventory() end
+    if not Gear.InventorySplit() then
+        if Gear.InventoryShown() then inventory:Hide() else Gear.OpenInventory() end
+        return
+    end
+    -- Two windows: both open, or both close.
+    local bagShown = RPF.Items.BagShown()
+    local gearShown = window and window:IsShown() and not viewing
+    if bagShown and gearShown then
+        RPF.Items.ToggleBag()
+        window:Hide()
+    else
+        if not bagShown then RPF.Items.OpenBag() end
+        if not gearShown then Gear.Open() end
+    end
 end
 
 -- In the side menu, under Character: Inventory opens your gear and bag in one window.

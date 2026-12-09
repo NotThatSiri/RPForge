@@ -491,7 +491,10 @@ local function BuildBag()
     bag.trade:SetPoint("TOPLEFT", 16, -42)
     bag.gear = UI.Button(bag, "My gear", 72, 24)
     bag.gear:SetPoint("LEFT", bag.trade, "RIGHT", 6, 0)
-    bag.gear:SetScript("OnClick", function() if RPF.Gear then bag:Hide(); RPF.Gear.OpenInventory() end end)
+    bag.gear:SetScript("OnClick", function()
+        if not RPF.Gear then return end
+        if RPF.Gear.InventorySplit() then RPF.Gear.Toggle() else bag:Hide(); RPF.Gear.OpenInventory() end
+    end)
     bag.stand = UI.Button(bag, "My stand", 76, 24)
     bag.stand:SetPoint("LEFT", bag.gear, "RIGHT", 6, 0)
     bag.stand:SetScript("OnClick", function() if RPF.Vendors then RPF.Vendors.EditStand(nil) end end)
