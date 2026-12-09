@@ -89,6 +89,15 @@ Blueprints.TYPES = {
         params = { { "text", "text", "Words" } }, help = "Big words in the middle of your screen (only you see them)." },
     { key = "sound", kind = "action", title = "Play a sound", ins = { FLOW_IN }, outs = { NEXT },
         params = { { "sound", "sound", "Sound", "bell" } } },
+    -- NPCs (0.9): the people of your stories (World > NPCs), or a player.
+    { key = "meetNpc", kind = "start", title = "Meet someone", outs = { NEXT },
+        params = { { "who", "npc", "Who" }, { "wait", "number", "Wait (min)", 0 } },
+        help = "When you target them: a game NPC from World > NPCs, the player who plays one of your own NPCs, or a player." },
+    { key = "defeatNpc", kind = "start", title = "Defeat someone", outs = { NEXT },
+        params = { { "who", "npc", "Who" } },
+        help = "A game NPC that dies while you target it (you or your group got it), or a player you beat in a duel. "
+            .. "Your own NPCs can't die in the game: use Reported done and Ask them to confirm." },
+    { key = "targeting", kind = "check", title = "Targeting them?", outs = { OUT }, params = { { "who", "npc", "Who" } } },
     -- Quests (0.9): a quest's steps are built from these.
     { key = "questStarted", kind = "start", title = "Quest started", outs = { NEXT }, group = "quest",
         params = { { "quest", "quest", "Quest" } }, help = "When the quest is started (taken on, or started over)." },
@@ -97,6 +106,10 @@ Blueprints.TYPES = {
         help = "When the quest gets to this step (step 1 comes right as it starts)." },
     { key = "questDone", kind = "start", title = "Quest completed", outs = { NEXT }, group = "quest",
         params = { { "quest", "quest", "Quest" } }, help = "When the quest is completed: a good place for its reward." },
+    { key = "reported", kind = "start", title = "Reported done", outs = { NEXT }, group = "quest",
+        params = { { "quest", "quest", "Quest" }, { "step", "number", "Step (0: any)", 1 } },
+        help = "When you click Report it done on the quest in your quest log (the button shows at this step). "
+            .. "Join it to Ask them to confirm, or to Complete this step." },
     { key = "onStep", kind = "check", title = "On the step?", outs = { OUT }, group = "quest",
         params = { { "quest", "quest", "Quest" }, { "step", "number", "Step (0: any)", 1 } },
         help = "Yes when you're on this quest, at this step. Join an If to it, after Arrive at a place for example." },
@@ -111,6 +124,10 @@ Blueprints.TYPES = {
     { key = "reward", kind = "action", title = "Give a reward", ins = { FLOW_IN }, outs = { NEXT }, group = "quest",
         params = { { "gold", "number", "Gold", 0 }, { "silver", "number", "Silver", 5 }, { "copper", "number", "Copper", 0 } },
         help = "RP coins into your bag (roleplay only, never real gold). For an item, use Give me an item." },
+    { key = "askProof", kind = "action", title = "Ask them to confirm", ins = { FLOW_IN }, outs = { NEXT }, group = "quest",
+        params = { { "quest", "quest", "Quest" }, { "text", "text", "What you tell them", "It's done." } },
+        help = "Whoever gave you the quest (or the bounty) is asked to confirm the step; when they do, it's completed. "
+            .. "On a quest of your own, it's completed right away." },
 }
 Blueprints.KINDS = { { "start", "Starts" }, { "check", "Checks" }, { "logic", "Logic" }, { "action", "Actions" }, { "note", "Notes" } }
 table.insert(Blueprints.TYPES, { key = "note", kind = "note", title = "Note", params = { { "text", "text", "Words" } },
@@ -182,6 +199,9 @@ function Blueprints.AddNode(bp, typeKey, x, y)
             -- A quest's own blueprint: its quest. Otherwise the first one you have.
             local first = RPF.Quests and RPF.Quests.All()[1]
             default = bp.quest or (first and first.id)
+        elseif default == nil and param[2] == "npc" then
+            local first = RPF.NPCs and RPF.NPCs.All()[1]
+            default = first and first.id
         end
         node.p[param[1]] = default
     end
@@ -225,6 +245,9 @@ function Blueprints.Problems(bp)
                 if param[2] == "item" and (not v or not (RPF.Items and RPF.Items.Get(v))) then Add(t.title .. " has no item (or it's gone)") end
                 if param[2] == "place" and type(v) == "number" and not (RPF.Places and RPF.Places.Get(v)) then Add(t.title .. " has a place that's gone") end
                 if param[2] == "quest" and (not v or not (RPF.Quests and RPF.Quests.Get(v))) then Add(t.title .. " has no quest (or it's gone)") end
+                if param[2] == "npc" and (v == nil or (type(v) == "number" and not (RPF.NPCs and RPF.NPCs.Get(v)))) then
+                    Add(t.title .. " has nobody (or they're gone)")
+                end
             end
         end
     end
@@ -296,6 +319,8 @@ local function Answer(bp, node, depth, ctx)
     elseif t == "hpBelow" then cond = { kind = "hpBelow", n = p.n }
     elseif t == "timeOfDay" then cond = { kind = "part", part = p.part }
     elseif t == "chance" then return math.random(1, 100) <= (p.percent or 0)
+    elseif t == "targeting" then
+        return RPF.NPCs and RPF.NPCs.Targeting(p.who) or false
     elseif t == "onStep" then
         return RPF.Quests and RPF.Quests.OnStep(p.quest, p.step or 0) or false
     elseif t == "isLocked" then
@@ -354,6 +379,8 @@ local function Act(bp, node, ctx)
         elseif t == "completeStep" then RPF.Quests.CompleteStep(id)
         elseif t == "completeQuest" then RPF.Quests.Complete(id)
         else RPF.Quests.Fail(id) end
+    elseif t == "askProof" and RPF.Quests then
+        RPF.Quests.AskProof(p.quest or bp.quest, p.text)
     elseif t == "reward" and RPF.Giving then
         local copper = RPF.Giving.ToCopper(p.gold, p.silver, p.copper)
         if copper > 0 then
@@ -450,7 +477,7 @@ end
 
 -- Something happened: run every blueprint (switched on) with a start node that matches.
 --   itemUsed { item }, arrive / leave { place }, emote { place, emote }, stay (from the ticker) { place, node }
-local QUEST_STARTS = { questStarted = true, stepReached = true, questDone = true }
+local QUEST_STARTS = { questStarted = true, stepReached = true, questDone = true, reported = true }
 
 -- A quest's blueprints listen only while you're on the quest (its own starts come from the quest itself).
 local function Listening(bp, startType)
@@ -468,8 +495,12 @@ function Blueprints.Fire(startType, event)
                 if node.type == startType then
                     local p, match = node.p, false
                     if startType == "itemUsed" then match = p.item == event.item
+                    elseif startType == "reported" then
+                        match = p.quest == event.quest and ((p.step or 0) == 0 or p.step == event.step)
                     elseif QUEST_STARTS[startType] then
                         match = p.quest == event.quest and (startType ~= "stepReached" or (p.step or 1) == event.step)
+                    elseif startType == "meetNpc" or startType == "defeatNpc" then
+                        match = RPF.NPCs ~= nil and RPF.NPCs.Matches(p.who, event.who)
                     elseif startType == "emote" then match = PlaceMatches(p.place, event.place) and p.emote == event.emote
                     else match = PlaceMatches(p.place, event.place) end
                     if match and (QUEST_STARTS[startType] or Waited(node)) then
@@ -496,6 +527,8 @@ function Blueprints.StartsWithItem(itemId)
 end
 
 RPF.Listen("PLACE_ENTERED", function(place) Blueprints.Fire("arrive", { place = place }) end)
+RPF.Listen("NPC_MET", function(who) Blueprints.Fire("meetNpc", { who = who }) end)
+RPF.Listen("NPC_DEFEATED", function(who) Blueprints.Fire("defeatNpc", { who = who }) end)
 RPF.Listen("PLACE_LEFT", function(place)
     Blueprints.Fire("leave", { place = place })
     Blueprints.stayed[place.id] = nil
@@ -554,6 +587,8 @@ function Blueprints.ValueText(control, value)
     elseif control == "quest" then
         local quest = RPF.Quests and RPF.Quests.Get(value)
         return quest and quest.name or "a quest that's gone"
+    elseif control == "npc" then
+        return RPF.NPCs and RPF.NPCs.WhoText(value) or tostring(value)
     end
     return tostring(value)
 end
@@ -606,6 +641,9 @@ function Blueprints.PackForItem(item)
                     if k == "quest" then
                         local quest = RPF.Quests and RPF.Quests.Get(v)
                         p.questUid = quest and quest.uid
+                    elseif k == "who" and type(v) == "number" then
+                        local npc = RPF.NPCs and RPF.NPCs.Get(v)
+                        p.whoUid = npc and npc.uid
                     elseif ITEM_PARAMS[k] then
                         local other = RPF.Items and RPF.Items.Get(v)
                         if other then
@@ -666,6 +704,7 @@ function Blueprints.Install(item, packed, from)
                     for k, v in pairs(type(n.p) == "table" and n.p or {}) do
                         if k == "itemUid" then p.item = byUid[v]
                         elseif k == "questUid" then p.quest = RPF.Quests and RPF.Quests.IdOf(v)
+                        elseif k == "whoUid" then p.who = RPF.NPCs and RPF.NPCs.IdOf(v)
                         elseif type(v) ~= "table" then p[k] = v end
                     end
                     bp.nodes[n.id] = { id = n.id, type = n.type, x = tonumber(n.x) or 0, y = tonumber(n.y) or 0, p = p }
@@ -710,6 +749,16 @@ function Blueprints.Serialize(bp, o)
             elseif k == "place" then
                 if type(v) == "string" and v:match("^kind:") then p.place = v
                 elseif o.place then p.place = o.place(v) end
+            elseif k == "who" and type(v) == "number" then
+                local npc = RPF.NPCs and RPF.NPCs.Get(v)
+                p.whoUid = npc and npc.uid
+                if npc and o.npcs then
+                    o.seenNpc = o.seenNpc or {}
+                    if not o.seenNpc[npc.uid] then
+                        o.seenNpc[npc.uid] = true
+                        o.npcs[#o.npcs + 1] = RPF.NPCs.Pack(npc)
+                    end
+                end
             else
                 p[k] = v
             end
@@ -740,6 +789,7 @@ function Blueprints.Deserialize(sent, o)
             for k, v in pairs(type(n.p) == "table" and n.p or {}) do
                 if k == "itemUid" then p.item = o.item and o.item(v)
                 elseif k == "questUid" then p.quest = RPF.Quests and RPF.Quests.IdOf(v)
+                elseif k == "whoUid" then p.who = (o.npc and o.npc(v)) or (RPF.NPCs and RPF.NPCs.IdOf(v))
                 elseif k == "place" then
                     if type(v) == "string" and v:match("^kind:") then p.place = v
                     elseif o.place then p.place = o.place(v) end

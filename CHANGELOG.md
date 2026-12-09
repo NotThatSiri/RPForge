@@ -2,6 +2,25 @@
 
 All notable changes to RP Forge are listed here. Versions follow [Semantic Versioning](https://semver.org).
 
+## [0.9.3] - 2026-12-09
+
+Packs & Quests part 4: NPCs and Wanted bounties.
+
+### Added
+- **World > NPCs** (/rpf npc saves your target): the people of your stories. A **game NPC** you target (matched by
+  its NPC id), or an NPC **of your own** that you or someone else plays (matched by who plays them). Each has a
+  name, a title, a few words, a home place, and where they were last seen (targeting them updates it, on a map).
+- **Wanted bounties** (Character > Bounties, + Wanted, or Wanted bounty on an NPC): a bounty on an NPC or a player,
+  to **find** them, **defeat** them or **bring them in**. Its quest is made for you, with a reward and a deadline
+  like any bounty, and the NPC goes along with it.
+- A game NPC that dies while you target it (you or your group got it) counts as defeated, and so does a player you
+  beat in a duel. What can't be seen is **reported done** in the quest log, and the one who gave you the quest or
+  bounty is asked to **confirm** it.
+- A player who is wanted is told (out of character) and can say no, which calls the bounty off and returns the reward.
+- New blueprint nodes: **Meet someone**, **Defeat someone**, **Targeting them?**, **Reported done** and **Ask them to
+  confirm**. NPCs travel with the quests that use them, and in packs.
+- Roleplay only: rewards are RP coins, never real gold or items.
+
 ## [0.9.2] - 2026-12-08
 
 Packs & Quests part 3: bounties and contracts.
