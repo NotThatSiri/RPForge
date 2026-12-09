@@ -13,7 +13,7 @@ Packs & Quests part 3: bounties and contracts.
   and when they complete it the reward is offered to them through RP Forge giving (they accept it like a gift).
 - The reward is **set aside** from your RP coins while the bounty runs, and comes back if it's declined, failed,
   given up, called off, not answered, or the deadline passes. A contract past its deadline fails on their side.
-- **World > Bounties** (/rpf bounties): the bounties you offered (how they're doing, call one off, offer the reward
+- **Character > Bounties** (/rpf bounties): the bounties you offered (how they're doing, call one off, offer the reward
   again) and the ones you took. The quest log shows a taken bounty's reward and deadline.
 - Roleplay only: rewards are RP coins, never real gold or items.
 

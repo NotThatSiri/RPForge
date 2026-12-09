@@ -25,7 +25,7 @@ WhatsNew.NOTES = {
     { id = "bounties", version = "0.9.2", title = "Bounties and contracts",
         body = "Offer one of your quests as a bounty: pick it in Forge > Quest maker, target someone, and click "
             .. "Offer as a bounty. Set a reward in RP coins, and a deadline to make it a contract.\n\n"
-            .. "Unlike a quest you give, a bounty stays linked: you see their steps in World > Bounties, and when "
+            .. "Unlike a quest you give, a bounty stays linked: you see their steps in Character > Bounties, and when "
             .. "they complete it the reward is offered to them like any gift. The reward is set aside while it "
             .. "runs, and comes back if it's declined, failed, called off or runs out of time.\n\n"
             .. "Roleplay only: RP coins, never real gold.",

@@ -359,7 +359,7 @@ function Bounties.PostWindow(quest)
     return w
 end
 
--- World > Bounties ----------------------------------------------------------------------------------------------------
+-- Character > Bounties ----------------------------------------------------------------------------------------------------
 
 local page
 local view = "posted"
@@ -430,9 +430,9 @@ end
 UI.RegisterPage({
     key = "bounties",
     title = "Bounties",
-    section = "World",
-    sectionOrder = 4,
-    order = 20,
+    section = "Character",
+    sectionOrder = 2,
+    order = 26,
     build = function(frame)
         page = frame
         local heading = UI.Text(frame, "Bounties", 20, "accent")
@@ -516,4 +516,4 @@ UI.RegisterPage({
 
 RPF.Listen("BOUNTIES_CHANGED", function() if page and page:IsVisible() then Render() end end)
 RPF.Listen("QUESTS_CHANGED", function() if page and page:IsVisible() then Render() end end)
-RPF.AddCommand("bounties", "Bounties you offered and took (World > Bounties)", function() UI.OpenWindow("bounties") end)
+RPF.AddCommand("bounties", "Bounties you offered and took (Character > Bounties)", function() UI.OpenWindow("bounties") end)
