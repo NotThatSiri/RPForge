@@ -11,6 +11,9 @@
 -- On the one who took it: quest.bounty = { id, from, reward, seconds, deadline, at, ended }
 -- Messages: "BO" an offer (long): id, reward, seconds, the quest; "BA" the answer; "BP" progress: id, state, step,
 -- steps; "BC" called off.
+-- Wanted: a bounty on someone (an NPC from World > NPCs, or a player): its quest is made for you (find them, defeat
+-- them, or bring them in). A player who is wanted is told ("BW": id, quest name, who it's offered to) and can say no
+-- ("BN": id), which calls it off.
 local _, RPF = ...
 local UI = RPF.UI
 
@@ -359,6 +362,277 @@ function Bounties.PostWindow(quest)
     return w
 end
 
+-- Wanted -------------------------------------------------------------------------------------------------------------
+
+Bounties.GOALS = { { "find", "Find them" }, { "defeat", "Defeat them" }, { "bring", "Bring them in" } }
+
+local function WhoName(who)
+    if type(who) == "string" then return who:match("^player:(.+)$") or who end
+    local npc = RPF.NPCs and RPF.NPCs.Get(who)
+    return npc and RPF.NPCs.FullName(npc) or "someone"
+end
+
+-- One blueprint of the quest: a start, then (when on the step) an action.
+local function Wire(quest, name, start, startParams, step, action, actionParams)
+    local B = RPF.Blueprints
+    local bp = B.New(quest.name .. ": " .. name)
+    bp.quest = quest.id
+    local s = B.AddNode(bp, start, 40, 60)
+    for k, v in pairs(startParams or {}) do s.p[k] = v end
+    local check = B.AddNode(bp, "onStep", 40, 200)
+    check.p.quest, check.p.step = quest.id, step
+    local iff = B.AddNode(bp, "if", 260, 60)
+    local act = B.AddNode(bp, action, 460, 60)
+    act.p.quest = quest.id
+    for k, v in pairs(actionParams or {}) do act.p[k] = v end
+    B.Connect(bp, s.id, "next", iff.id, "in")
+    B.Connect(bp, check.id, "out", iff.id, "cond")
+    B.Connect(bp, iff.id, "yes", act.id, "in")
+    return bp
+end
+
+-- Make the quest of a Wanted bounty: who (an NPC's id, or "player:Name") and the goal. Returns the quest.
+function Bounties.MakeWanted(who, goal)
+    local Quests, NPCs = RPF.Quests, RPF.NPCs
+    local name = WhoName(who)
+    local short = type(who) == "string" and name or ((NPCs.Get(who) or {}).name or name)
+    local npc = type(who) == "number" and NPCs.Get(who) or nil
+    local me = (RPF.PlayerName and RPF.PlayerName("player")) or UnitName("player")
+    local quest = Quests.New("Wanted: " .. name:sub(1, 50))
+    quest.wanted = { who = who, goal = goal }
+    local lines = {}
+    if npc and npc.text and npc.text ~= "" then lines[#lines + 1] = npc.text end
+    local seen = npc and NPCs.SeenText(npc)
+    if seen then lines[#lines + 1] = "Last seen: " .. seen .. "." end
+    local home = npc and npc.place and RPF.Places and RPF.Places.Get(npc.place)
+    if home then lines[#lines + 1] = "Known to be found at " .. home.name .. "." end
+    if type(who) == "string" then lines[#lines + 1] = "A player character: roleplay it with them, by their leave." end
+    quest.text = table.concat(lines, "\n"):sub(1, 500)
+    local findWords = "Find " .. short .. (npc and npc.kind == "game" and "" or " (target them)") .. "."
+    -- Every step can be reported done, for the poster to confirm (roleplay can't always be seen).
+    if goal == "find" then
+        quest.steps = { findWords }
+        Wire(quest, "found", "meetNpc", { who = who }, 1, "completeStep")
+        Wire(quest, "reported found", "reported", { quest = quest.id, step = 1 }, 1, "askProof", { text = "I found " .. short .. "." })
+    elseif goal == "defeat" and npc and npc.kind == "game" then
+        quest.steps = { "Find and defeat " .. short .. "." }
+        Wire(quest, "defeated", "defeatNpc", { who = who }, 1, "completeStep")
+        Wire(quest, "reported defeated", "reported", { quest = quest.id, step = 1 }, 1, "askProof", { text = short .. " is defeated." })
+    else
+        local last = goal == "defeat"
+            and ("Defeat " .. short .. (type(who) == "string" and " (in a duel, or in roleplay: then report it done)." or " in roleplay, then report it done."))
+            or ("Bring " .. short .. " to " .. me .. ", then report it done.")
+        quest.steps = { findWords, last }
+        Wire(quest, "found", "meetNpc", { who = who }, 1, "completeStep")
+        Wire(quest, "reported found", "reported", { quest = quest.id, step = 1 }, 1, "askProof", { text = "I found " .. short .. "." })
+        if goal == "defeat" and type(who) == "string" then
+            Wire(quest, "duel", "defeatNpc", { who = who }, 2, "completeStep")
+        end
+        Wire(quest, goal == "defeat" and "reported defeated" or "reported brought in", "reported", { quest = quest.id, step = 2 }, 2,
+            "askProof", { text = short .. (goal == "defeat" and " is defeated." or " is brought in.") })
+    end
+    RPF.Blueprints.Changed()
+    RPF.Send("QUESTS_CHANGED")
+    return quest
+end
+
+-- Post a Wanted bounty to name (the hunter). True and the record, or false and why.
+function Bounties.PostWanted(who, goal, name, reward, seconds)
+    if who == nil then return false, "Pick who's wanted." end
+    if not name then return false, "Target the player you want to offer it to." end
+    local wantedPlayer = type(who) == "string" and who:match("^player:(.+)$")
+    if wantedPlayer and Same(wantedPlayer, name) then return false, "They can't hunt themselves: target someone else to offer it to." end
+    if reward and tonumber(reward) and tonumber(reward) > G().Coins() then return false, "You don't have that many RP coins for the reward." end
+    local quest = Bounties.MakeWanted(who, goal)
+    local ok, r = Bounties.Post(quest, name, reward, seconds)
+    if not ok then RPF.Quests.Remove(quest.id); return false, r end
+    if wantedPlayer then
+        r.wanted = wantedPlayer
+        RPF.Comm.Send("BW", r.id .. SEP .. quest.name:gsub("[%c|]", " ") .. SEP .. name, "WHISPER", wantedPlayer)
+    end
+    return true, r
+end
+
+-- You're wanted: told out of character, and you can say no.
+local wantedAsks = {}
+local wantedWindow
+
+local function ShowWantedAsk()
+    local a = wantedAsks[1]
+    if not a or (wantedWindow and wantedWindow:IsShown()) then return end
+    if not wantedWindow then
+        local w = CreateFrame("Frame", "RPForgeWantedNotice", UIParent, UI.BACKDROP_TEMPLATE)
+        wantedWindow = w
+        w:SetSize(380, 170)
+        w:SetPoint("CENTER", 0, 140)
+        w:SetFrameStrata("DIALOG")
+        w:SetToplevel(true)
+        w:EnableMouse(true)
+        w:SetMovable(true)
+        w:RegisterForDrag("LeftButton")
+        w:SetScript("OnDragStart", function(self) self:StartMoving() end)
+        w:SetScript("OnDragStop", function(self) self:StopMovingOrSizing() end)
+        UI.Backdrop(w, "window", "accent")
+        w.title = UI.Text(w, "You're wanted (OOC)", 14, "accent")
+        w.title:SetPoint("TOPLEFT", 16, -14)
+        w.text = UI.Text(w, "", 12, "text")
+        w.text:SetPoint("TOPLEFT", 16, -40)
+        w.text:SetPoint("RIGHT", -16, 0)
+        w.text:SetJustifyH("LEFT")
+        w.text:SetSpacing(3)
+        local function Reply(no)
+            local x = table.remove(wantedAsks, 1)
+            w:Hide()
+            if x and no then RPF.Comm.Send("BN", x.id, "WHISPER", x.from) end
+            ShowWantedAsk()
+        end
+        w.ok = UI.Button(w, "That's fine", 100, 26, "primary")
+        w.ok:SetPoint("BOTTOMRIGHT", -16, 12)
+        w.ok:SetScript("OnClick", function() Reply(false) end)
+        w.no = UI.Button(w, "No, call it off", 120, 26)
+        w.no:SetPoint("RIGHT", w.ok, "LEFT", -8, 0)
+        w.no:SetScript("OnClick", function() Reply(true) end)
+        w:Hide()
+    end
+    wantedWindow.text:SetText(a.from .. " put a bounty on your character: " .. UI.ColorCode("accent") .. a.name .. "|r, offered to "
+        .. a.hunter .. ".\n\nIt's roleplay only. If you'd rather not, say no and it's called off.")
+    wantedWindow:Show()
+    wantedWindow:Raise()
+end
+
+RPF.Comm.On("BW", function(payload, sender)
+    local id, name, hunter = tostring(payload):match("^([^\031]+)\031([^\031]*)\031(.*)$")
+    if not id then return end
+    wantedAsks[#wantedAsks + 1] = { id = id, from = sender, name = name, hunter = hunter }
+    ShowWantedAsk()
+end)
+
+RPF.Comm.On("BN", function(payload, sender)
+    local r = Bounties.Get(payload)
+    if not r or not r.wanted or not Same(r.wanted, sender) then return end
+    if Bounties.Cancel(r) then
+        RPF.Print(sender .. " would rather not be wanted: \"" .. r.name .. "\" is called off, and the reward is back in your bag.")
+    end
+end)
+
+-- The Wanted window: who, the goal, the reward and a deadline; offered to the player you target.
+local wantedPost
+
+function Bounties.WantedWindow(npcId)
+    if not wantedPost then
+        wantedPost = CreateFrame("Frame", "RPForgeWantedPost", UIParent, UI.BACKDROP_TEMPLATE)
+        local w = wantedPost
+        w:SetSize(380, 350)
+        w:SetPoint("CENTER", 0, 100)
+        w:SetFrameStrata("DIALOG")
+        w:SetToplevel(true)
+        w:EnableMouse(true)
+        w:SetMovable(true)
+        w:RegisterForDrag("LeftButton")
+        w:SetScript("OnDragStart", function(self) self:StartMoving() end)
+        w:SetScript("OnDragStop", function(self) self:StopMovingOrSizing() end)
+        UI.Backdrop(w, "window", "accent")
+        tinsert(UISpecialFrames, "RPForgeWantedPost")
+        w.heading = UI.Text(w, "Wanted bounty", 14, "accent")
+        w.heading:SetPoint("TOPLEFT", 16, -14)
+        local whoLabel = UI.Text(w, "WANTED", 10, "muted")
+        whoLabel:SetPoint("TOPLEFT", 16, -40)
+        w.whoButton = UI.MakeDropdown(UI.Button(w, "", 200, 24))
+        w.whoButton:SetPoint("TOPLEFT", 16, -56)
+        w.player = UI.EditBox(w, 130, 24)
+        w.player:SetPoint("LEFT", w.whoButton, "RIGHT", 8, 0)
+        w.player:SetMaxLetters(60)
+        w.whoButton:SetScript("OnClick", function(self)
+            local items = {}
+            for _, n in ipairs(RPF.NPCs and RPF.NPCs.All() or {}) do
+                local id = n.id
+                items[#items + 1] = { RPF.NPCs.FullName(n), function() w.who = id; w.Refresh() end, checked = w.who == id }
+            end
+            if #items > 0 then items[#items + 1] = "-" end
+            items[#items + 1] = { "A player (type their name)", function() w.who = "player"; w.Refresh() end, checked = w.who == "player" }
+            UI.ShowMenu(self, items)
+        end)
+        local goalLabel = UI.Text(w, "WHAT FOR", 10, "muted")
+        goalLabel:SetPoint("TOPLEFT", 16, -90)
+        local goals = {}
+        for _, g in ipairs(Bounties.GOALS) do goals[#goals + 1] = { g[1], g[2] } end
+        w.goal = UI.Segmented(w, goals, 110, function(v) w.goalKey = v end)
+        w.goal:SetPoint("TOPLEFT", 16, -106)
+        local rewardLabel = UI.Text(w, "REWARD (RP COINS)", 10, "muted")
+        rewardLabel:SetPoint("TOPLEFT", 16, -140)
+        w.boxes = {}
+        for i, part in ipairs({ { "GOLD", "ffd700" }, { "SILVER", "c7c7cf" }, { "COPPER", "eda55f" } }) do
+            local label = UI.Text(w, "|cff" .. part[2] .. part[1] .. "|r", 9, "text")
+            label:SetPoint("TOPLEFT", 16 + (i - 1) * 90, -156)
+            local box = UI.EditBox(w, 80, 22)
+            box:SetPoint("TOPLEFT", 16 + (i - 1) * 90, -170)
+            box:SetMaxLetters(i == 1 and 5 or 2)
+            box:SetNumeric(true)
+            w.boxes[i] = box
+        end
+        local deadlineLabel = UI.Text(w, "DEADLINE  " .. UI.ColorCode("muted") .. "(with one, it's a contract)|r", 10, "muted")
+        deadlineLabel:SetPoint("TOPLEFT", 16, -202)
+        local choices = {}
+        for _, d in ipairs(Bounties.DEADLINES) do choices[#choices + 1] = { d[1], d[2] } end
+        w.deadline = UI.Segmented(w, choices, 80, function(v) w.seconds = v end)
+        w.deadline:SetPoint("TOPLEFT", 16, -218)
+        w.to = UI.Text(w, "", 11, "muted")
+        w.to:SetPoint("TOPLEFT", 16, -254)
+        w.to:SetPoint("RIGHT", -16, 0)
+        w.to:SetJustifyH("LEFT")
+        w.note = UI.Text(w, "Its quest is made for you (Forge > Quest maker). A player who's wanted is told, and can say no. "
+            .. "Roleplay only: RP coins, never real gold.", 10, "muted")
+        w.note:SetPoint("TOPLEFT", 16, -274)
+        w.note:SetPoint("RIGHT", -16, 0)
+        w.note:SetJustifyH("LEFT")
+        w.ok = UI.Button(w, "Offer it", 100, 26, "primary")
+        w.ok:SetPoint("BOTTOMRIGHT", -16, 12)
+        w.ok:SetScript("OnClick", function()
+            local who = w.who
+            if who == "player" then
+                local typed = strtrim(w.player:GetText() or "")
+                who = typed ~= "" and ("player:" .. typed) or nil
+                if not who then RPF.Print("type the name of the player who's wanted."); return end
+            end
+            local name, why = G().Target()
+            if not name then RPF.Print(why); return end
+            local reward = G().ToCopper(w.boxes[1]:GetText(), w.boxes[2]:GetText(), w.boxes[3]:GetText())
+            local ok, problem = Bounties.PostWanted(who, w.goalKey or "find", name, reward, w.seconds or 0)
+            if ok then w:Hide() else RPF.Print(problem) end
+        end)
+        w.cancel = UI.Button(w, "Cancel", 80, 26)
+        w.cancel:SetPoint("RIGHT", w.ok, "LEFT", -8, 0)
+        w.cancel:SetScript("OnClick", function() w:Hide() end)
+        function w.Refresh()
+            w.player:SetShown(w.who == "player")
+            w.whoButton.label:SetText(w.who == "player" and "A player" or (w.who and RPF.NPCs.WhoText(w.who)) or "(pick)")
+            local name = G().Target()
+            w.to:SetText(name and ("To " .. name .. " (your target)") or (UI.ColorCode("bad") .. "Target the player you want to offer it to.|r"))
+        end
+    end
+    local w = wantedPost
+    local first = RPF.NPCs and RPF.NPCs.All()[1]
+    w.who = npcId or (first and first.id) or "player"
+    w.player:SetText("")
+    w.goalKey = "find"
+    w.goal:SetValue("find")
+    for i, v in ipairs({ "0", "5", "0" }) do w.boxes[i]:SetText(v) end
+    w.seconds = 0
+    w.deadline:SetValue(0)
+    w.Refresh()
+    w:Show()
+    w:Raise()
+    return w
+end
+
+RPF.OnEvent("PLAYER_TARGET_CHANGED", function()
+    if wantedPost and wantedPost:IsShown() then wantedPost.Refresh() end
+    if post and post:IsShown() and post.questRef then
+        local name = G().Target()
+        post.to:SetText(name and ("To " .. name .. " (your target)") or (UI.ColorCode("bad") .. "Target the player you want to offer it to.|r"))
+    end
+end)
+
 -- Character > Bounties ----------------------------------------------------------------------------------------------------
 
 local page
@@ -397,7 +671,7 @@ local function Render()
     end
     page.empty:SetShown(#list == 0)
     page.empty:SetText(view == "posted"
-        and "No bounties yet.\n\nIn Forge > Quest maker, pick a quest, target someone and click Offer as a bounty: set a "
+        and "No bounties yet.\n\nClick + Wanted to put a bounty on someone, or in Forge > Quest maker pick a quest, target someone and click Offer as a bounty: set a "
             .. "reward in RP coins, and a deadline for a contract. You see how they're doing here, and the reward is "
             .. "offered to them when they complete it."
         or "No bounties taken.\n\nWhen someone offers you one, you see the reward and any deadline before you take it on.")
@@ -444,6 +718,11 @@ UI.RegisterPage({
             Render()
         end)
         page.view:SetPoint("TOPLEFT", 28, -54)
+        local wanted = UI.Button(frame, "+ Wanted", 90, 24, "primary")
+        wanted:SetPoint("TOPLEFT", 140, -24)
+        wanted:SetScript("OnClick", function() Bounties.WantedWindow() end)
+        UI.Tooltip(wanted, "Wanted bounty", "Put a bounty on someone: an NPC from World > NPCs, or a player. Offered to the "
+            .. "player you target, with a reward in RP coins.")
         page.rows = {}
         for i = 1, ROWS do
             local row = CreateFrame("Button", nil, frame, UI.BACKDROP_TEMPLATE)

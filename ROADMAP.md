@@ -161,6 +161,15 @@ Blueprints that belong to a thing travel with it and are edited from it. Quests 
 same: a quest's steps and what happens at each are its own blueprints, part of the quest, shared with it.
 Effects on other players (with their consent) wait for Campaigns.
 
+## 0.9 Packs & Quests in detail
+
+| Order | Part | Contents |
+|---|---|---|
+| 1 | Packs (0.9.0) | Bundle items (with their workflows), effects, places (with their shops), rules and blueprints; share as a code or send to your target; see what's inside before adding; switch off or remove |
+| 2 | Quests (0.9.1) | Forge > Quest maker: a name, words and up to six steps, each built from the quest's own blueprints; give a quest to your target; Character > Quests, the quest log |
+| 3 | Bounties and contracts (0.9.2) | A quest offered as a bounty with a reward in RP coins (set aside while it runs) and, for a contract, a deadline; stays linked, so steps come back and the reward is offered on completion |
+| 4 | NPCs and Wanted (0.9.3) | World > NPCs: game NPCs you target and NPCs of your own (played by someone); Wanted bounties on an NPC or a player (find, defeat, bring in); Meet someone, Defeat someone (a kill while targeted, a duel won), Reported done and Ask them to confirm; a wanted player is told and can say no |
+
 ## Principles
 
 - **Players decide.** Content is made in game and shared in packs; the addon provides the tools.

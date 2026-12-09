@@ -22,6 +22,17 @@ local function Chat() return RPF.GetModule("RPChat") end
 -- Newest first. id: stays the same forever (it remembers that you read it). action(): returns the button's
 -- label and what it does, or nil for no button.
 WhatsNew.NOTES = {
+    { id = "npcs", version = "0.9.3", title = "NPCs and Wanted bounties",
+        body = "World > NPCs keeps the people of your stories, like places: target a game NPC and click + My "
+            .. "target, or click + My own for a character you make up (target whoever plays them). Give them a "
+            .. "title, a few words and a home; targeting them marks where they were last seen.\n\n"
+            .. "Wanted bounties: put a bounty on an NPC or a player (Character > Bounties, + Wanted). Pick what "
+            .. "for (find them, defeat them, bring them in) and the quest is made for you. A game NPC that dies "
+            .. "while you target it counts, and so does a duel you win; the rest is reported done in the quest "
+            .. "log, for the one who offered it to confirm. A player who is wanted is told, and can say no.\n\n"
+            .. "New blueprint nodes: Meet someone, Defeat someone, Targeting them?, Reported done and Ask them "
+            .. "to confirm. Roleplay only: RP coins, never real gold.",
+        action = function() return "Open NPCs", function() UI.OpenWindow("npcs") end end },
     { id = "bounties", version = "0.9.2", title = "Bounties and contracts",
         body = "Offer one of your quests as a bounty: pick it in Forge > Quest maker, target someone, and click "
             .. "Offer as a bounty. Set a reward in RP coins, and a deadline to make it a contract.\n\n"
