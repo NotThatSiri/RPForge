@@ -59,26 +59,70 @@ local function HideChannelFromChat()
     end
 end
 
--- Joined a little after login so the game's own channels (General, Trade...) keep their numbers.
+-- A new channel gets the lowest free number. The game's own channels (General /1, Trade /2, LocalDefense /3,
+-- LookingForGroup /4) are joined a little after login, so RP Forge waits for them and never takes their numbers.
+local MAX_CHANNELS = 20
+
+local function FreeNumber()
+    for i = 1, MAX_CHANNELS do
+        if (GetChannelName(i) or 0) == 0 then return i end
+    end
+    return nil
+end
+
+local function UsedAbove(n)
+    for i = n + 1, MAX_CHANNELS do
+        if (GetChannelName(i) or 0) > 0 then return true end
+    end
+    return false
+end
+
+-- Safe when the number it would get is past the game's channels: /5 or higher, or (after waiting a while, for
+-- players who left some of them) past every channel they're in, and never /1.
+function Comm.SafeToJoin(patient)
+    local n = FreeNumber()
+    if not n or n == 1 then return false end
+    if n >= 5 then return true end
+    return patient and not UsedAbove(n)
+end
+
+local joining = false
+
+local function Ready()
+    HideChannelFromChat()
+    RPF.Send("CHANNEL_READY")
+end
+
 local function JoinChannel(attempt)
     if not RPF.db.settings.network then return end
-    if Comm.ChannelID() then
-        HideChannelFromChat()
-        RPF.Send("CHANNEL_READY")
+    local id = Comm.ChannelID()
+    if id == 1 then
+        -- Joined before General (older RP Forge): give /1 back, join again later.
+        if LeaveChannelByName then LeaveChannelByName(Comm.CHANNEL_NAME) end
+        C_Timer.After(15, function() JoinChannel(1) end)
         return
     end
+    if id then Ready() return end
+    if joining then return end
+    if not Comm.SafeToJoin(attempt >= 8) then
+        -- Wait for the game's channels (about two minutes before settling for what's there).
+        if attempt < 40 then C_Timer.After(15, function() JoinChannel(attempt + 1) end) end
+        return
+    end
+    joining = true
     if JoinTemporaryChannel then JoinTemporaryChannel(Comm.CHANNEL_NAME) end
     C_Timer.After(2, function()
+        joining = false
         if Comm.ChannelID() then
-            HideChannelFromChat()
-            RPF.Send("CHANNEL_READY")
-        elseif attempt < 5 then
-            C_Timer.After(10, function() JoinChannel(attempt + 1) end)
+            Ready()
+        elseif attempt < 40 then
+            C_Timer.After(15, function() JoinChannel(attempt + 1) end)
         else
             RPF.Debug("could not join the RP Forge channel.")
         end
     end)
 end
+Comm.JoinChannel = JoinChannel
 
 -- Who's offline -------------------------------------------------------------------
 -- Whispering someone who has logged out makes the game say "No player named ... is currently playing."

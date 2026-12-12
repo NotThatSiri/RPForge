@@ -21,6 +21,11 @@ Packs & Quests part 4: NPCs and Wanted bounties.
   confirm**. NPCs travel with the quests that use them, and in packs.
 - Roleplay only: rewards are RP coins, never real gold or items.
 
+### Fixed
+- RP Forge's hidden channel could take **/1** when it joined before General, pushing General to another number.
+  It now waits for the game's channels (General, Trade, LocalDefense, LookingForGroup) and never takes their numbers,
+  and gives /1 back if it was holding it.
+
 ## [0.9.2] - 2026-12-08
 
 Packs & Quests part 3: bounties and contracts.
