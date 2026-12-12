@@ -70,23 +70,35 @@ local function FreeNumber()
     return nil
 end
 
-local function UsedAbove(n)
-    for i = n + 1, MAX_CHANNELS do
-        if (GetChannelName(i) or 0) > 0 then return true end
-    end
-    return false
-end
-
--- Safe when the number it would get is past the game's channels: /5 or higher, or (after waiting a while, for
--- players who left some of them) past every channel they're in, and never /1.
+-- Safe when the number it would get is past the game's channels (/5 or higher), or, after waiting a while for them,
+-- anything but /1. Never /1: that's General's.
 function Comm.SafeToJoin(patient)
     local n = FreeNumber()
     if not n or n == 1 then return false end
-    if n >= 5 then return true end
-    return patient and not UsedAbove(n)
+    return n >= 5 or patient == true
 end
 
 local joining = false
+
+-- General's number when it isn't /1 (it was pushed off by an older RP Forge), or nil.
+function Comm.GeneralElsewhere()
+    for i = 2, MAX_CHANNELS do
+        local id, name = GetChannelName(i)
+        if (id or 0) > 0 and type(name) == "string" and not RPF.IsSecret(name) and name:match("^General") then return i end
+    end
+    return nil
+end
+
+-- /1 is empty and General is elsewhere: say once how to put it back (RP Forge won't take /1 meanwhile).
+local told = false
+local function TellAboutGeneral()
+    if told or FreeNumber() ~= 1 then return end
+    local n = Comm.GeneralElsewhere()
+    if not n then return end
+    told = true
+    RPF.Print("your /1 is empty and General is /" .. n .. " (an older RP Forge took /1). To put it back, type /leave "
+        .. n .. " and then /join General. RP Forge joins its own channel after that.")
+end
 
 local function Ready()
     HideChannelFromChat()
@@ -105,7 +117,9 @@ local function JoinChannel(attempt)
     if id then Ready() return end
     if joining then return end
     if not Comm.SafeToJoin(attempt >= 8) then
-        -- Wait for the game's channels (about two minutes before settling for what's there).
+        -- Wait for the game's channels (about two minutes before settling for what's there). Joining or leaving a
+        -- channel tries again too (below).
+        if attempt >= 8 then TellAboutGeneral() end
         if attempt < 40 then C_Timer.After(15, function() JoinChannel(attempt + 1) end) end
         return
     end
@@ -312,6 +326,14 @@ RPF.OnEvent("PLAYER_ENTERING_WORLD", function(isLogin, isReload)
     if isLogin or isReload then
         C_Timer.After(10, function() JoinChannel(1) end)
     end
+end)
+
+-- Your channels changed (General came back to /1, say): join if RP Forge is still waiting.
+local started = false
+RPF.OnEvent("PLAYER_ENTERING_WORLD", function() started = true end)
+RPF.OnEvent("CHANNEL_UI_UPDATE", function()
+    if not started or joining or Comm.ChannelID() or not (RPF.db and RPF.db.settings and RPF.db.settings.network) then return end
+    C_Timer.After(2, function() JoinChannel(40) end) -- one try (no new waiting)
 end)
 
 -- Hide the game's "No player named ..." for RP Forge's own whispers; anyone who speaks is online.
