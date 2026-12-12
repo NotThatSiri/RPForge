@@ -25,7 +25,8 @@ Packs & Quests part 4: NPCs and Wanted bounties.
 - RP Forge's hidden channel could take **/1** when it joined before General, pushing General to another number.
   It now waits for the game's channels (General, Trade, LocalDefense, LookingForGroup) and never takes /1. If /1 is
   empty because General was pushed off, RP Forge says how to put it back (/leave the number, then /join General) and
-  joins its own channel right after.
+  joins its own channel right after. **/rpf channel** lists your channel numbers and RP Forge's, and joins it now
+  when it can.
 
 ## [0.9.2] - 2026-12-08
 
