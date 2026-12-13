@@ -22,6 +22,7 @@ Packs & Quests part 4: NPCs and Wanted bounties.
 - Roleplay only: rewards are RP coins, never real gold or items.
 
 ### Fixed
+- The RP chat box dropped digits at the start or end of a line with spaces in it: "15 sec" was sent as "5 sec".
 - RP Forge's hidden channel could take **/1** when it joined before General, pushing General to another number.
   It now waits for the game's channels (General, Trade, LocalDefense, LookingForGroup) and never takes /1. If /1 is
   empty because General was pushed off, RP Forge says how to put it back (/leave the number, then /join General) and
