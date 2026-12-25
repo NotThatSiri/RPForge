@@ -52,7 +52,7 @@ local function RestorePosition()
 end
 
 local function NavButton(page)
-    local b = CreateFrame("Button", nil, nav, UI.BACKDROP_TEMPLATE)
+    local b = CreateFrame("Button", nil, nav.list, UI.BACKDROP_TEMPLATE)
     b:SetHeight(28)
     b.page = page
     b.label = UI.Text(b, page.title, 12, "text")
@@ -97,7 +97,7 @@ function UI.RebuildNav()
     for _, page in ipairs(listed) do
         if page.section ~= lastSection then
             lastSection = page.section
-            local header = UI.Text(nav, string.upper(page.section), 10, "muted")
+            local header = UI.Text(nav.list, string.upper(page.section), 10, "muted")
             header:SetPoint("TOPLEFT", 14, y - 6)
             nav.headers[#nav.headers + 1] = header
             y = y - 26
@@ -109,6 +109,7 @@ function UI.RebuildNav()
         navButtons[#navButtons + 1] = b
         y = y - 30
     end
+    nav.list:SetHeight(-y + 6)
 end
 
 function UI.ShowPage(key)
@@ -221,6 +222,21 @@ local function Build()
     nav:SetPoint("BOTTOMLEFT", 1, 1)
     nav:SetWidth(NAV_WIDTH)
     UI.Backdrop(nav, "panel", "panel")
+    -- The entries scroll when there are more than fit (the bar shows only then).
+    nav.scroll = CreateFrame("ScrollFrame", nil, nav, "UIPanelScrollFrameTemplate")
+    nav.scroll:SetPoint("TOPLEFT", 0, 0)
+    nav.scroll:SetPoint("BOTTOMRIGHT", 0, 2)
+    nav.list = CreateFrame("Frame", nil, nav.scroll)
+    nav.list:SetSize(NAV_WIDTH, 10)
+    nav.scroll:SetScrollChild(nav.list)
+    UI.SkinScrollBar(nav.scroll)
+    local bar = nav.scroll.ScrollBar
+    if bar then
+        bar:ClearAllPoints()
+        bar:SetPoint("TOPRIGHT", nav, "TOPRIGHT", -2, -4)
+        bar:SetPoint("BOTTOMRIGHT", nav, "BOTTOMRIGHT", -2, 4)
+        bar:SetFrameLevel(nav.scroll:GetFrameLevel() + 10)
+    end
     local navLine = window:CreateTexture(nil, "ARTWORK")
     navLine:SetTexture(UI.WHITE)
     navLine:SetVertexColor(c[1], c[2], c[3], 1)

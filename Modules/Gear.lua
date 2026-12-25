@@ -553,8 +553,20 @@ RPF.Listen("SHEET_CHANGED", function() Render() end)
 
 RPF.AddCommand("gear", "Your RP gear: what your character wears (roleplay only)", function() Gear.Toggle() end)
 
--- In the side menu, under Character: My bag and My gear open their windows beside the RP Forge window.
-UI.RegisterAction({ key = "bag", title = "My bag", section = "Character", sectionOrder = 2, order = 30,
-    action = function() RPF.Items.ToggleBag() end })
-UI.RegisterAction({ key = "gear", title = "My gear", section = "Character", sectionOrder = 2, order = 31,
-    action = function() Gear.Toggle() end })
+-- Your bag and your gear together: both open (gear on the left, bag on the right), or both close.
+function Gear.ToggleInventory()
+    local bagShown = RPF.Items.BagShown and RPF.Items.BagShown()
+    local gearShown = window and window:IsShown() and not viewing
+    if bagShown and gearShown then
+        RPF.Items.ToggleBag()
+        window:Hide()
+    else
+        if not bagShown then RPF.Items.OpenBag() end
+        if not gearShown then Gear.Open() end
+    end
+end
+
+-- In the side menu, under Character: Inventory opens both windows beside the RP Forge window.
+UI.RegisterAction({ key = "inventory", title = "Inventory", section = "Character", sectionOrder = 2, order = 30,
+    action = function() Gear.ToggleInventory() end })
+RPF.AddCommand("inventory", "Your RP bag and gear together (roleplay only)", function() Gear.ToggleInventory() end)

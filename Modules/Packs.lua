@@ -1,15 +1,15 @@
 -- RP Forge: packs (0.9 Packs & Quests).
 --
 -- A pack bundles what you made, to share: items (with their workflows), effects, places (with their shops),
--- rules and blueprints. Share it as a text code (paste it anywhere) or send it to someone nearby with RP Forge;
+-- rules, blueprints and quests. Share it as a text code (paste it anywhere) or send it to someone nearby with RP Forge;
 -- they see what's inside and who made it before anything is added. Installed packs can be switched off (their
 -- rules and blueprints stop) or removed (what they added goes; item copies in bags stay). A newer pack from the
 -- same maker replaces the older one.
 --
 -- RPF.db.myPacks    = { { id, uid, name, text, picks = { items = {id}, effects = {name}, places = {id},
---                       rules = {id}, blueprints = {id} } } }
+--                       rules = {id}, blueprints = {id}, quests = {id} } } }
 -- RPF.db.packs      = { { uid, name, text, by, version, on, effects = { name = spec },
---                       added = { places = {id}, rules = {id}, blueprints = {id}, items = {id} } } }
+--                       added = { places = {id}, rules = {id}, blueprints = {id}, items = {id}, quests = {id} } } }
 -- In a pack, a place is referred to by "ref:N" (its place in the pack), an item by its uid.
 local _, RPF = ...
 local UI = RPF.UI
@@ -19,7 +19,7 @@ RPF.Packs = Packs
 
 local PREFIX = "RPFPACK1:"
 Packs.PREFIX = PREFIX
-local KINDS = { "items", "effects", "places", "rules", "blueprints" }
+local KINDS = { "items", "effects", "places", "rules", "blueprints", "quests" }
 Packs.KINDS = KINDS
 
 local function Changed() RPF.Send("PACKS_CHANGED") end
@@ -48,7 +48,7 @@ function Packs.NewPack(name)
     local n = 1
     for _, p in ipairs(Packs.Mine()) do n = math.max(n, (p.id or 0) + 1) end
     local pack = { id = n, uid = "PACK-" .. time() .. "-" .. n, name = name or "A new pack", text = "",
-        picks = { items = {}, effects = {}, places = {}, rules = {}, blueprints = {} } }
+        picks = { items = {}, effects = {}, places = {}, rules = {}, blueprints = {}, quests = {} } }
     table.insert(Packs.Mine(), pack)
     Changed()
     return pack
@@ -66,6 +66,7 @@ end
 
 -- Put something in a pack, or take it out (kind: items, effects, places, rules, blueprints).
 function Packs.Toggle(pack, kind, value)
+    pack.picks[kind] = pack.picks[kind] or {}
     local list = pack.picks[kind]
     for i, v in ipairs(list) do
         if v == value then table.remove(list, i); Changed(); return false end
@@ -90,30 +91,13 @@ local function PlaceRef(value, refs)
 end
 
 local function PackBlueprint(bp, refs)
-    local nodes = {}
-    for id, node in pairs(bp.nodes) do
-        local p = {}
-        for k, v in pairs(node.p) do
-            if k == "item" then
-                local item = RPF.Items.Get(v)
-                p.itemUid = item and item.uid
-            elseif k == "place" then
-                p.place = PlaceRef(v, refs)
-            else
-                p[k] = v
-            end
-        end
-        nodes[#nodes + 1] = { id = id, type = node.type, x = node.x, y = node.y, p = p }
-    end
-    local links = {}
-    for _, l in ipairs(bp.links) do links[#links + 1] = { from = l.from, out = l.out, to = l.to, inp = l.inp } end
-    return { name = bp.name, nodes = nodes, links = links }
+    return RPF.Blueprints.Serialize(bp, { place = function(v) return PlaceRef(v, refs) end })
 end
 
 -- Everything a pack holds, ready to encode.
 function Packs.Build(pack)
     local data = { uid = pack.uid, name = pack.name, text = pack.text, by = Me(), version = time(),
-        items = {}, effects = {}, places = {}, rules = {}, blueprints = {} }
+        items = {}, effects = {}, places = {}, rules = {}, blueprints = {}, quests = {} }
     local refs = {}
     for i, id in ipairs(pack.picks.places) do refs[id] = "ref:" .. i end
     -- Items, with their workflows.
@@ -161,6 +145,11 @@ function Packs.Build(pack)
         local bp = RPF.Blueprints.Get(id)
         if bp then data.blueprints[#data.blueprints + 1] = PackBlueprint(bp, refs) end
     end
+    -- Quests, with their blueprints (and the items and effects those use).
+    for _, id in ipairs(pack.picks.quests or {}) do
+        local q = RPF.Quests and RPF.Quests.Get(id)
+        if q then data.quests[#data.quests + 1] = RPF.Quests.Pack(q, function(v) return PlaceRef(v, refs) end) end
+    end
     return data
 end
 
@@ -198,6 +187,7 @@ function Packs.Contents(data)
     Line(#data.places == 1 and "place" or "places", data.places, function(d) return tostring(d.name) end)
     Line(#data.rules == 1 and "rule" or "rules", data.rules, function(d) return tostring(d.name) end)
     Line(#data.blueprints == 1 and "blueprint" or "blueprints", data.blueprints, function(d) return tostring(d.name) end)
+    Line(#data.quests == 1 and "quest" or "quests", data.quests, function(d) return tostring(d.name) end)
     return lines
 end
 
@@ -214,6 +204,7 @@ local function Unadd(record)
     for _, id in ipairs(a.places or {}) do RPF.Places.Remove(id) end
     for _, id in ipairs(a.rules or {}) do RPF.Rules.Remove(id) end
     for _, id in ipairs(a.blueprints or {}) do RPF.Blueprints.Remove(id) end
+    for _, id in ipairs(a.quests or {}) do if RPF.Quests then RPF.Quests.Remove(id) end end
     record.added = { items = a.items or {} }
 end
 
@@ -230,12 +221,22 @@ function Packs.Install(data)
     record.name, record.text, record.by = data.name:sub(1, 50), tostring(data.text or ""):sub(1, 300), tostring(data.by or "someone")
     record.version, record.on = tonumber(data.version) or time(), true
     local from = "pack: " .. record.name
-    local added = { items = record.added and record.added.items or {}, places = {}, rules = {}, blueprints = {} }
+    local added = { items = record.added and record.added.items or {}, places = {}, rules = {}, blueprints = {}, quests = {} }
     record.added = added
     -- Effects: kept with the pack (your own saved ones stay yours).
     record.effects = {}
     for _, spec in ipairs(data.effects) do
         if type(spec) == "table" and type(spec.name) == "string" then record.effects[spec.name] = spec end
+    end
+    -- Quests first (so what refers to them finds them); their blueprints come after the places.
+    local quests = {}
+    for _, q in ipairs(data.quests) do
+        local quest = RPF.Quests and RPF.Quests.Shell(q, from)
+        if quest and quest.from then
+            quest.pack = record.uid
+            quests[#quests + 1] = q
+            added.quests[#added.quests + 1] = quest.id
+        end
     end
     -- Items (with their workflows), by uid.
     local byUid = {}
@@ -291,31 +292,14 @@ function Packs.Install(data)
     end
     -- Blueprints.
     for _, sent in ipairs(data.blueprints) do
-        if type(sent) == "table" and type(sent.nodes) == "table" then
-            local bp = RPF.Blueprints.New(tostring(sent.name or "A blueprint"):sub(1, 50))
+        local bp = RPF.Blueprints.Deserialize(sent, { item = function(uid) return byUid[uid] end, place = Place })
+        if bp then
             bp.pack, bp.from, bp.effects = record.uid, from, record.effects
-            local maxId = 0
-            for _, n in ipairs(sent.nodes) do
-                if type(n) == "table" and RPF.Blueprints.Type(n.type) and type(n.id) == "number" then
-                    local p = {}
-                    for k, v in pairs(type(n.p) == "table" and n.p or {}) do
-                        if k == "itemUid" then p.item = byUid[v]
-                        elseif k == "place" then p.place = Place(v)
-                        elseif type(v) ~= "table" then p[k] = v end
-                    end
-                    bp.nodes[n.id] = { id = n.id, type = n.type, x = tonumber(n.x) or 0, y = tonumber(n.y) or 0, p = p }
-                    maxId = math.max(maxId, n.id)
-                end
-            end
-            bp.nextNode = maxId + 1
-            for _, l in ipairs(type(sent.links) == "table" and sent.links or {}) do
-                if type(l) == "table" and bp.nodes[l.from] and bp.nodes[l.to] then
-                    bp.links[#bp.links + 1] = { from = l.from, out = tostring(l.out), to = l.to, inp = tostring(l.inp) }
-                end
-            end
             added.blueprints[#added.blueprints + 1] = bp.id
         end
     end
+    -- The quests' blueprints.
+    for _, q in ipairs(quests) do RPF.Quests.Receive(q, from, { place = Place, pack = record.uid }) end
     Changed()
     RPF.Send("RULES_CHANGED")
     RPF.Send("BLUEPRINTS_CHANGED")
@@ -332,6 +316,9 @@ function Packs.SetOn(uid, on)
     for _, id in ipairs(a.rules or {}) do local r = RPF.Rules.Get(id); if r then r.on = record.on end end
     for _, id in ipairs(a.blueprints or {}) do local bp = RPF.Blueprints.Get(id); if bp then bp.on = record.on end end
     for _, id in ipairs(a.places or {}) do local p = RPF.Places.Get(id); if p then p.shopOff = not record.on or nil end end
+    for _, id in ipairs(a.quests or {}) do
+        for _, bp in ipairs(RPF.Quests and RPF.Quests.Blueprints(id) or {}) do bp.on = record.on end
+    end
     Changed()
     RPF.Send("RULES_CHANGED")
     RPF.Send("BLUEPRINTS_CHANGED")
@@ -432,7 +419,7 @@ local function BuildLook()
     w.contents:SetPoint("RIGHT", -16, 0)
     w.contents:SetJustifyH("LEFT")
     w.contents:SetSpacing(4)
-    w.safe = UI.Text(w, "Packs only hold RP Forge things: items, effects, places, rules and blueprints, which only do what "
+    w.safe = UI.Text(w, "Packs only hold RP Forge things: items, effects, places, rules, blueprints and quests, which only do what "
         .. "RP Forge offers, to your own character. Roleplay only: no game items or gold.", 10, "muted")
     w.safe:SetPoint("BOTTOMLEFT", 16, 46)
     w.safe:SetPoint("RIGHT", -16, 0)
@@ -560,14 +547,16 @@ local function Choices(kind)
         for _, r in ipairs(RPF.Rules.All()) do if not r.pack then list[#list + 1] = { r.id, r.name } end end
     elseif kind == "blueprints" then
         for _, bp in ipairs(RPF.Blueprints.All()) do
-            if not bp.from and not bp.pack and not RPF.Blueprints.OwnerItem(bp) then list[#list + 1] = { bp.id, bp.name } end
+            if not bp.from and not bp.pack and not bp.quest and not RPF.Blueprints.OwnerItem(bp) then list[#list + 1] = { bp.id, bp.name } end
         end
+    elseif kind == "quests" then
+        for _, q in ipairs(RPF.Quests and RPF.Quests.Mine() or {}) do list[#list + 1] = { q.id, q.name } end
     end
     return list
 end
 Packs.Choices = Choices
 
-local LABELS = { items = "Items", effects = "Effects", places = "Places", rules = "Rules", blueprints = "Blueprints" }
+local LABELS = { items = "Items", effects = "Effects", places = "Places", rules = "Rules", blueprints = "Blueprints", quests = "Quests" }
 
 local Render
 
@@ -598,7 +587,7 @@ Render = function()
             row.name:SetText(p.name .. ((view ~= "mine" and not p.on) and ("  " .. UI.ColorCode("muted") .. "(off)|r") or ""))
             if view == "mine" then
                 local n = 0
-                for _, kind in ipairs(KINDS) do n = n + #p.picks[kind] end
+                for _, kind in ipairs(KINDS) do n = n + #(p.picks[kind] or {}) end
                 row.sub:SetText(n .. " things")
             else
                 row.sub:SetText("Made by " .. p.by)
@@ -609,7 +598,7 @@ Render = function()
     page.empty:SetShown(#list == 0)
     page.empty:SetText(view == "mine"
         and "No packs yet.\n\nClick + New, name it, and pick what goes in: items (with their workflows), effects, places "
-            .. "(with their shops), rules and blueprints. Then copy its code to share it, or send it to the player you target."
+            .. "(with their shops), rules, blueprints and quests. Then copy its code to share it, or send it to the player you target."
         or "No packs added yet.\n\nClick Paste a code to add one someone shared, or have them send it to you.")
     page.new:SetShown(view == "mine")
     page.paste:SetShown(view ~= "mine")
@@ -628,15 +617,15 @@ Render = function()
     if mine then
         if not e.name.box:HasFocus() then e.name:SetValue(pack.name) end
         if not (e.words.edit and e.words.edit:HasFocus()) then e.words:SetValue(pack.text or "") end
-        for _, kind in ipairs(KINDS) do e.picks[kind].label:SetText(LABELS[kind] .. ": " .. #pack.picks[kind]) end
+        for _, kind in ipairs(KINDS) do e.picks[kind].label:SetText(LABELS[kind] .. ": " .. #(pack.picks[kind] or {})) end
         e.info:SetText("")
     else
         e.heading:SetText(pack.name)
         e.on:Refresh()
         local a = pack.added or {}
         e.info:SetText("Made by " .. pack.by .. ".\n" .. (pack.text ~= "" and (pack.text .. "\n") or "") .. "\nIt added "
-            .. #(a.items or {}) .. " items, " .. #(a.places or {}) .. " places, " .. #(a.rules or {}) .. " rules and "
-            .. #(a.blueprints or {}) .. " blueprints.")
+            .. #(a.items or {}) .. " items, " .. #(a.places or {}) .. " places, " .. #(a.rules or {}) .. " rules, "
+            .. #(a.blueprints or {}) .. " blueprints and " .. #(a.quests or {}) .. " quests.")
     end
 end
 
