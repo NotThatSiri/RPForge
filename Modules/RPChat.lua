@@ -884,7 +884,9 @@ end
 
 -- Split text into posts of at most 255 letters, at spaces, each ending in " (1/3)" when there are several.
 function Chat.SplitPost(text)
-    text = strtrim((text or ""):gsub("[\r\n]+", " "):gsub("%s+", " "))
+    -- (In brackets: gsub also gives the count, and strtrim would take that as the letters to trim, so "15 sec"
+    -- lost its 1.)
+    text = strtrim(((text or ""):gsub("[\r\n]+", " "):gsub("%s+", " ")))
     if text == "" then return {} end
     if #text <= MAX_LENGTH then return { text } end
     local parts

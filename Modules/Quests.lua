@@ -7,7 +7,8 @@
 -- the items and effects its blueprints use) and keep it. Quests travel in packs too.
 --
 -- RPF.db.quests   = { { id, uid, name, text, steps = { "words", ... }, by, from, pack } }
--- RPF.char.quests = { [quest uid] = { state = "active" | "done" | "failed" | "left", step, at, ended } }
+-- RPF.char.quests = { [quest uid] = { state = "active" | "done" | "failed" | "left", step, at, ended,
+--                                     proof = { step, text, at } (waiting for the giver to confirm) } }
 -- A quest's blueprints are RPF.db.blueprints with bp.quest = the quest's id.
 local _, RPF = ...
 local UI = RPF.UI
@@ -253,7 +254,7 @@ function Quests.StateText(quest)
 end
 
 -- Sharing ------------------------------------------------------------------------------------------------------------
--- A quest goes as data: its words and steps, and its blueprints with the items and effects they use. Places stay
+-- A quest goes as data: its words and steps, and its blueprints with the items, effects and NPCs they use. Places stay
 -- behind (but "any Tavern" goes), unless place(value) says what they become (in a pack).
 
 local function Copy(t)
@@ -264,11 +265,11 @@ local function Copy(t)
 end
 
 function Quests.Pack(quest, place)
-    local o = { items = {}, effects = {}, place = place }
+    local o = { items = {}, effects = {}, npcs = {}, place = place }
     local bps = {}
     for _, bp in ipairs(Quests.Blueprints(quest.id)) do bps[#bps + 1] = B().Serialize(bp, o) end
     return { uid = quest.uid, name = quest.name, text = quest.text, steps = Copy(quest.steps), by = quest.by or Me(),
-        blueprints = bps, items = o.items, effects = o.effects }
+        blueprints = bps, items = o.items, effects = o.effects, npcs = o.npcs }
 end
 
 local function Valid(data)
@@ -310,13 +311,19 @@ function Quests.Receive(data, from, o)
         if item then byUid[item.uid] = item.id end
     end
     for _, item in ipairs(RPF.Items.All()) do if item.uid then byUid[item.uid] = byUid[item.uid] or item.id end end
+    local npcByUid = {}
+    for _, design in ipairs(type(data.npcs) == "table" and data.npcs or {}) do
+        local id = RPF.NPCs and RPF.NPCs.Receive(design, from, { pack = o.pack })
+        if id then npcByUid[design.uid] = id end
+    end
     local effects = {}
     for name, spec in pairs(type(data.effects) == "table" and data.effects or {}) do
         if type(name) == "string" and type(spec) == "table" then effects[name] = spec end
     end
     RemoveBlueprints(quest.id)
     for _, sent in ipairs(type(data.blueprints) == "table" and data.blueprints or {}) do
-        local bp = B().Deserialize(sent, { item = function(uid) return byUid[uid] end, place = o.place })
+        local bp = B().Deserialize(sent, { item = function(uid) return byUid[uid] end, place = o.place,
+            npc = function(uid) return npcByUid[uid] end })
         if bp then
             bp.quest, bp.from, bp.pack, bp.effects = quest.id, from, o.pack, next(effects) and effects or nil
         end
@@ -355,6 +362,143 @@ RPF.Comm.On("QR", function(payload, sender)
     local yes, name = tostring(payload):match("^([01])(.*)$")
     if not yes then return end
     RPF.Print(sender .. (yes == "1" and " took on your quest \"" or " turned down your quest \"") .. name .. "\".")
+end)
+
+-- Reporting a step done, and asking the giver to confirm it --------------------------------------------------------------
+-- "QP" asks: quest uid, step, words, the quest's name. "QK" answers: quest uid, step, 1 or 0.
+
+-- Who confirms a quest's steps: who offered the bounty (while it runs), or who gave you the quest. Nil: your own.
+function Quests.Giver(quest)
+    if quest.bounty and not quest.bounty.ended then return quest.bounty.from end
+    if quest.from and not quest.pack then return quest.from end
+    return nil
+end
+
+-- A blueprint of the quest starts with Reported done at the step you're on: the quest log shows the button.
+function Quests.CanReport(quest)
+    local pr = Quests.Progress(quest)
+    if not pr or pr.state ~= "active" then return false end
+    for _, bp in ipairs(Quests.Blueprints(quest.id)) do
+        if bp.on then
+            for _, node in pairs(bp.nodes) do
+                if node.type == "reported" and ((node.p.step or 0) == 0 or node.p.step == pr.step) then return true end
+            end
+        end
+    end
+    return false
+end
+
+function Quests.Report(id)
+    local q = Quests.Get(id)
+    if not q or not Quests.Active(id) then return false end
+    FireQuest("reported", q, Log()[q.uid].step)
+    return true
+end
+
+local function Plain(text) return (tostring(text or ""):gsub("[%c|]", " ")) end
+
+-- Ask the giver to confirm the step you're on (on your own quest, it's done right away).
+function Quests.AskProof(id, text)
+    local q = Quests.Get(id)
+    if not q or not Quests.Active(id) then return false end
+    local pr = Log()[q.uid]
+    local giver = Quests.Giver(q)
+    if not giver then return Quests.CompleteStep(id) end
+    text = Plain(text ~= "" and text or "It's done."):sub(1, 120)
+    RPF.Comm.Send("QP", q.uid .. "\031" .. pr.step .. "\031" .. text .. "\031" .. Plain(q.name):sub(1, 60), "WHISPER", giver)
+    pr.proof = { step = pr.step, text = text, at = time() }
+    RPF.Print("you asked " .. giver .. " to confirm: \"" .. text .. "\"")
+    Changed()
+    return true
+end
+
+RPF.Comm.On("QK", function(payload, sender)
+    local uid, step, yes = tostring(payload):match("^([^\031]+)\031(%d+)\031([01])$")
+    local q = uid and Quests.ByUid(uid)
+    if not q or not Quests.Active(q.id) then return end
+    local giver = Quests.Giver(q)
+    local pr = Log()[q.uid]
+    if not giver or not RPF.NPCs or not RPF.NPCs.Same(giver, sender) or not pr.proof or pr.step ~= tonumber(step) then return end
+    pr.proof = nil
+    if yes == "1" then
+        RPF.Print(sender .. " confirmed it.")
+        Quests.CompleteStep(q.id)
+    else
+        RPF.Print(sender .. " says not yet: \"" .. q.name .. "\" stays at " .. StepText(q, pr.step) .. ".")
+        Changed()
+    end
+end)
+
+-- On the giver's side: someone asks you to confirm a step of a quest you made, or of a bounty you offered.
+local asks = {} -- { from, uid, step, text, name }
+local askWindow
+
+local function Asked(uid, from)
+    local q = Quests.ByUid(uid)
+    if q and not q.from and not q.pack then return true end
+    for _, r in ipairs(RPF.Bounties and RPF.Bounties.Posted() or {}) do
+        if r.quest == uid and RPF.NPCs and RPF.NPCs.Same(r.to, from) then return true end
+    end
+    return false
+end
+
+local function ShowAsk()
+    local a = asks[1]
+    if not a or (askWindow and askWindow:IsShown()) then return end
+    if not askWindow then
+        local w = CreateFrame("Frame", "RPForgeQuestConfirm", UIParent, UI.BACKDROP_TEMPLATE)
+        askWindow = w
+        w:SetSize(380, 170)
+        w:SetPoint("CENTER", 0, 140)
+        w:SetFrameStrata("DIALOG")
+        w:SetToplevel(true)
+        w:EnableMouse(true)
+        w:SetMovable(true)
+        w:RegisterForDrag("LeftButton")
+        w:SetScript("OnDragStart", function(self) self:StartMoving() end)
+        w:SetScript("OnDragStop", function(self) self:StopMovingOrSizing() end)
+        UI.Backdrop(w, "window", "accent")
+        w.who = UI.Text(w, "", 11, "muted")
+        w.who:SetPoint("TOPLEFT", 16, -14)
+        w.title = UI.Text(w, "", 14, "accent")
+        w.title:SetPoint("TOPLEFT", 16, -32)
+        w.title:SetPoint("RIGHT", -16, 0)
+        w.title:SetWordWrap(false)
+        w.text = UI.Text(w, "", 12, "text")
+        w.text:SetPoint("TOPLEFT", 16, -56)
+        w.text:SetPoint("RIGHT", -16, 0)
+        w.text:SetJustifyH("LEFT")
+        w.text:SetSpacing(3)
+        local function Reply(yes)
+            local x = table.remove(asks, 1)
+            w:Hide()
+            if x then RPF.Comm.Send("QK", x.uid .. "\031" .. x.step .. "\031" .. (yes and "1" or "0"), "WHISPER", x.from) end
+            ShowAsk()
+        end
+        w.yes = UI.Button(w, "Confirm", 100, 26, "primary")
+        w.yes:SetPoint("BOTTOMRIGHT", -16, 12)
+        w.yes:SetScript("OnClick", function() Reply(true) end)
+        w.no = UI.Button(w, "Not yet", 90, 26)
+        w.no:SetPoint("RIGHT", w.yes, "LEFT", -8, 0)
+        w.no:SetScript("OnClick", function() Reply(false) end)
+        w:Hide()
+    end
+    local w = askWindow
+    local q = Quests.ByUid(a.uid)
+    w.who:SetText(a.from .. " asks you to confirm")
+    w.title:SetText(a.name)
+    w.text:SetText("\"" .. a.text .. "\"\n\n" .. UI.ColorCode("muted") .. "Step " .. a.step
+        .. ((q and q.steps[a.step] and q.steps[a.step] ~= "") and (": " .. q.steps[a.step]) or "") .. "|r")
+    w:Show()
+    w:Raise()
+end
+
+RPF.Comm.On("QP", function(payload, sender)
+    local uid, step, text, name = tostring(payload):match("^([^\031]+)\031(%d+)\031([^\031]*)\031(.*)$")
+    if not uid or not Asked(uid, sender) then return end
+    for _, a in ipairs(asks) do if a.uid == uid and a.from == sender then return end end
+    asks[#asks + 1] = { from = sender, uid = uid, step = tonumber(step), text = text, name = name }
+    ShowAsk()
 end)
 
 local offerWindow
@@ -777,6 +921,11 @@ local function RenderLog()
     e.steps:SetPoint("RIGHT", e, "RIGHT", 0, 0)
     e.steps:SetText(Quests.StepsText(quest))
     local active = pr and pr.state == "active"
+    local canReport = active and Quests.CanReport(quest)
+    e.report:SetShown(canReport)
+    e.report:SetText(pr and pr.proof and "Report it again" or "Report it done")
+    local giver = Quests.Giver(quest)
+    e.waiting:SetText((active and pr.proof and giver) and ("Waiting for " .. giver .. " to confirm.") or "")
     e.giveUp:SetShown(active)
     e.start:SetShown(not active)
     e.start:SetText(pr and "Start over" or "Start it")
@@ -829,6 +978,13 @@ UI.RegisterPage({
             local q = LogSelected()
             if q then Quests.Start(q.id) end
         end)
+        e.report = UI.Button(e, "Report it done", 140, 28, "primary")
+        e.report:SetPoint("BOTTOMLEFT", 0, 64)
+        e.report:SetScript("OnClick", function() local q = LogSelected(); if q then Quests.Report(q.id) end end)
+        UI.Tooltip(e.report, "Report it done", "Tell the quest this step is done (a fight in roleplay, someone found, "
+            .. "something handed over). Whoever gave it to you may be asked to confirm.")
+        e.waiting = UI.Text(e, "", 11, "muted")
+        e.waiting:SetPoint("LEFT", e.report, "RIGHT", 10, 0)
         e.giveUp = UI.Button(e, "Give up", 100, 28)
         e.giveUp:SetPoint("BOTTOMLEFT", 0, 30)
         e.giveUp:SetScript("OnClick", function(self)

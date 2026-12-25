@@ -137,6 +137,8 @@ local function Choices(control)
         for _, s in ipairs(RPF.Mentions and RPF.Mentions.SOUNDS or {}) do list[#list + 1] = { s.key, s.label } end
     elseif control == "quest" then
         for _, q in ipairs(RPF.Quests and RPF.Quests.All() or {}) do list[#list + 1] = { q.id, q.name } end
+    elseif control == "npc" then
+        for _, n in ipairs(RPF.NPCs and RPF.NPCs.All() or {}) do list[#list + 1] = { n.id, RPF.NPCs.FullName(n) } end
     end
     return list
 end
@@ -188,6 +190,7 @@ local function ParamControl(f, param, y)
             end
             if #items == 0 then
                 items[1] = { control == "item" and "Make items in Forge > Items first" or control == "quest" and "Make quests in Forge > Quest maker first"
+                    or control == "npc" and "Save NPCs in World > NPCs first"
                     or "Nothing to pick", nil, disabled = true }
             end
             UI.ShowMenu(self, items)

@@ -155,3 +155,7 @@ RPF.AddCommand("network", "Turn player messages on or off (version check, /rpf w
         RPF.Print("player messages off.")
     end
 end)
+
+RPF.AddCommand("channel", "Your chat channel numbers and RP Forge's channel (joins it now if it can)", function()
+    RPF.Comm.ChannelReport()
+end)

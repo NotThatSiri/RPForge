@@ -205,6 +205,12 @@ local function Unadd(record)
     for _, id in ipairs(a.rules or {}) do RPF.Rules.Remove(id) end
     for _, id in ipairs(a.blueprints or {}) do RPF.Blueprints.Remove(id) end
     for _, id in ipairs(a.quests or {}) do if RPF.Quests then RPF.Quests.Remove(id) end end
+    -- NPCs that came with its quests.
+    if RPF.NPCs then
+        local all = RPF.NPCs.All()
+        for i = #all, 1, -1 do if all[i].pack == record.uid then table.remove(all, i) end end
+        RPF.Send("NPCS_CHANGED")
+    end
     record.added = { items = a.items or {} }
 end
 
