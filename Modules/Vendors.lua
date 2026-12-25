@@ -218,7 +218,7 @@ end
 function Vendors.ShopsHere()
     local list = {}
     for _, h in ipairs(RPF.Places and RPF.Places.Here() or {}) do
-        if h.place.shop and #h.place.shop.entries > 0 then list[#list + 1] = h.place end
+        if h.place.shop and #h.place.shop.entries > 0 and not h.place.shopOff then list[#list + 1] = h.place end
     end
     return list
 end
