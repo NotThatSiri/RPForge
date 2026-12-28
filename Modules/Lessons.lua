@@ -213,23 +213,43 @@ function Lessons.Foreign(word, id)
     return Lang.RestoreMarked(marked, marks)
 end
 
--- Teacher: send a word to guess.
-function Lessons.SendQuiz()
+-- Teacher: words to choose from for the next guess (a few at random, with what they are in the language).
+function Lessons.WordChoices(n)
+    local out, used = {}, {}
+    while #out < (n or 6) do
+        local w = QUIZ_WORDS[math.random(#QUIZ_WORDS)]
+        if not used[w] then used[w] = true; out[#out + 1] = w end
+    end
+    return out
+end
+
+-- The last few words of the lesson, newest first: { word, foreign, picked, right }.
+local function Remember(entry)
+    lesson.history = lesson.history or {}
+    table.insert(lesson.history, 1, entry)
+    while #lesson.history > 4 do table.remove(lesson.history) end
+end
+
+-- Teacher: send a word to guess (nil: one at random).
+function Lessons.SendQuiz(word)
     if not lesson or not lesson.teacher then return false end
     if GetTime() - lastQuiz < Lessons.QUIZ_GAP then
         RPF.Print("give them a moment with the last word first.")
         return false
     end
+    word = word or QUIZ_WORDS[math.random(#QUIZ_WORDS)]
     lastQuiz = GetTime()
     lesson.asked = lesson.asked + 1
-    Comm.Send("LQ", lesson.id, "WHISPER", lesson.with)
+    -- What they're guessing, as you see it; their four choices come back with "LW".
+    lesson.asking = { word = word, foreign = Lessons.Foreign(word, lesson.id) }
+    Comm.Send("LQ", lesson.id .. SEP .. word, "WHISPER", lesson.with)
     if Lessons.Refresh then Lessons.Refresh() end
     return true
 end
 
--- Student: a word to guess arrived; the four meanings are picked here.
-function Lessons.NewQuiz(id)
-    local word = QUIZ_WORDS[math.random(#QUIZ_WORDS)]
+-- Student: a word to guess arrived; the other three meanings are picked here.
+function Lessons.NewQuiz(id, word)
+    if type(word) ~= "string" or word == "" then word = QUIZ_WORDS[math.random(#QUIZ_WORDS)] end
     local choices, used = { word }, { [word] = true }
     while #choices < 4 do
         local other = QUIZ_WORDS[math.random(#QUIZ_WORDS)]
@@ -246,8 +266,21 @@ end
 function Lessons.Quiz() return quiz end
 
 Comm.On("LQ", function(payload, sender)
-    if not lesson or lesson.teacher or not Same(lesson.with, sender) or payload ~= lesson.id then return end
-    Lessons.NewQuiz(lesson.id)
+    if not lesson or lesson.teacher or not Same(lesson.with, sender) then return end
+    local id, word = tostring(payload or ""):match("^(.-)" .. SEP .. "(.*)$")
+    id = id or payload
+    if id ~= lesson.id then return end
+    Lessons.NewQuiz(lesson.id, word and word:sub(1, 40) or nil)
+    -- Show the teacher the four meanings to choose from.
+    Comm.Send("LW", quiz.word .. SEP .. table.concat(quiz.choices, "\029"), "WHISPER", lesson.with)
+    if Lessons.Refresh then Lessons.Refresh() end
+end)
+
+Comm.On("LW", function(payload, sender)
+    if not lesson or not lesson.teacher or not Same(lesson.with, sender) or not lesson.asking then return end
+    local word, list = tostring(payload or ""):match("^(.-)" .. SEP .. "(.*)$")
+    if not word or word ~= lesson.asking.word then return end
+    lesson.asking.choices = { strsplit("\029", list) }
     if Lessons.Refresh then Lessons.Refresh() end
 end)
 
@@ -258,9 +291,11 @@ function Lessons.Guess(choice)
     local gained = right and Lessons.Learn(Lessons.QUIZ_GAIN) or 0
     lesson.asked = lesson.asked + 1
     if right then lesson.right = lesson.right + 1 end
-    lesson.last = { word = quiz.word, foreign = quiz.foreign, right = right, gained = gained }
+    lesson.last = { word = quiz.word, foreign = quiz.foreign, picked = choice, right = right, gained = gained }
+    Remember(lesson.last)
     Comm.Send("LR", (right and "1" or "0") .. SEP .. quiz.word .. SEP
-        .. string.format("%.1f", Lessons.LearnedToday(lesson.with, lesson.id)), "WHISPER", lesson.with)
+        .. string.format("%.1f", Lessons.LearnedToday(lesson.with, lesson.id)) .. SEP .. tostring(choice or ""),
+        "WHISPER", lesson.with)
     quiz = nil
     if Lessons.Refresh then Lessons.Refresh() end
     return right, gained
@@ -268,10 +303,14 @@ end
 
 Comm.On("LR", function(payload, sender)
     if not lesson or not lesson.teacher or not Same(lesson.with, sender) then return end
-    local right, word, today = tostring(payload or ""):match("^([01])" .. SEP .. "(.-)" .. SEP .. "(.*)$")
-    if not right then return end
+    local fields = { strsplit(SEP, tostring(payload or "")) }
+    local right, word, today, picked = fields[1], fields[2], fields[3], fields[4]
+    if right ~= "0" and right ~= "1" or not word then return end
     if right == "1" then lesson.right = lesson.right + 1 end
-    lesson.last = { word = word, right = right == "1", today = tonumber(today) }
+    local foreign = (lesson.asking and lesson.asking.word == word) and lesson.asking.foreign or Lessons.Foreign(word, lesson.id)
+    lesson.last = { word = word, foreign = foreign, picked = picked, right = right == "1", today = tonumber(today) }
+    Remember(lesson.last)
+    lesson.asking = nil
     if Lessons.Refresh then Lessons.Refresh() end
 end)
 
@@ -356,9 +395,11 @@ function Lessons.ShowOffer()
     offerWindow:Raise()
 end
 
+local GREEN, RED = "|cff7fd17f", "|cffe07a7a"
+
 local function Build()
     local UI = RPF.UI
-    local w = Window("RPForgeLesson", 320, 200)
+    local w = Window("RPForgeLesson", 330, 320)
     window = w
     w:SetPoint("TOP", 0, -140)
     w.title = UI.Text(w, "", 14, "accent")
@@ -372,21 +413,60 @@ local function Build()
     w.text:SetPoint("RIGHT", -14, 0)
     w.text:SetJustifyH("LEFT")
     w.word = UI.Text(w, "", 18, "accent")
-    w.word:SetPoint("TOP", 0, -84)
+    w.word:SetPoint("TOP", 0, -88)
     w.choices = {}
     for i = 1, 4 do
-        local b = UI.Button(w, "", 140, 24)
-        b:SetPoint("TOPLEFT", 14 + ((i - 1) % 2) * 152, -112 - math.floor((i - 1) / 2) * 30)
-        b:SetScript("OnClick", function(self) Lessons.Guess(self.choice) end)
+        local b = UI.Button(w, "", 146, 24)
+        b:SetPoint("TOPLEFT", 14 + ((i - 1) % 2) * 156, -114 - math.floor((i - 1) / 2) * 30)
+        b:SetScript("OnClick", function(self) if not lesson.teacher then Lessons.Guess(self.choice) end end)
         w.choices[i] = b
     end
-    w.quiz = UI.Button(w, "Give a word to guess", 160, 26, "primary")
+    -- The last few words: what was asked, what they picked.
+    w.history = UI.Text(w, "", 11, "muted")
+    w.history:SetPoint("TOPLEFT", 14, -182)
+    w.history:SetPoint("RIGHT", -14, 0)
+    w.history:SetJustifyH("LEFT")
+    w.history:SetSpacing(2)
+    w.quiz = UI.Button(w, "Give a word to guess...", 170, 26, "primary")
     w.quiz:SetPoint("BOTTOMLEFT", 14, 12)
-    w.quiz:SetScript("OnClick", function() Lessons.SendQuiz() end)
+    w.quiz:SetScript("OnClick", function(self)
+        -- Pick the word yourself (it shows what it is in the language), or let RP Forge surprise them.
+        local items = {}
+        for _, word in ipairs(Lessons.WordChoices(6)) do
+            items[#items + 1] = { word .. "  " .. UI.ColorCode("muted") .. Lessons.Foreign(word, lesson.id) .. "|r",
+                function() Lessons.SendQuiz(word) end }
+        end
+        items[#items + 1] = "-"
+        items[#items + 1] = { "Any word (surprise them)", function() Lessons.SendQuiz() end }
+        UI.ShowMenu(self, items)
+    end)
     w.stop = UI.Button(w, "End lesson", 100, 26)
     w.stop:SetPoint("BOTTOMRIGHT", -14, 12)
     w.stop:SetScript("OnClick", function() Lessons.End() end)
     return w
+end
+
+local function History()
+    local lines = {}
+    for _, h in ipairs(lesson.history or {}) do
+        local picked = h.picked and h.picked ~= "" and h.picked or "?"
+        lines[#lines + 1] = (h.right and (GREEN .. "Right|r  ") or (RED .. "Wrong|r  ")) .. h.foreign .. " = " .. h.word
+            .. (h.right and "" or ("  (picked " .. picked .. ")"))
+    end
+    if #lines == 0 then return "" end
+    return "So far: " .. lesson.right .. " right of " .. #(lesson.history) .. (#lesson.history >= 4 and "+" or "") .. "\n" .. table.concat(lines, "\n")
+end
+
+local function ShowChoices(w, choices, answer, clickable)
+    for i, b in ipairs(w.choices) do
+        local c = choices and choices[i]
+        b:SetShown(c ~= nil)
+        if c then
+            b.choice = c
+            b.label:SetText((answer and c == answer) and (GREEN .. c .. "|r") or c)
+            b:SetEnabled(clickable)
+        end
+    end
 end
 
 function Lessons.Refresh()
@@ -400,35 +480,43 @@ function Lessons.Refresh()
     local minutes = math.ceil(Left() / 60)
     w.title:SetText(name .. " lesson")
     w.who:SetText((lesson.teacher and "Teaching " or "Learning from ") .. lesson.with .. " · " .. minutes .. " min left")
-    for _, b in ipairs(w.choices) do b:Hide() end
+    ShowChoices(w, nil)
     w.word:SetText("")
+    w.history:SetText(History())
     local last = lesson.last
     if lesson.teacher then
         w.quiz:Show()
-        local text = "Speak " .. name .. " to them: your words count extra. Or give them a word to guess."
-        if last then
-            text = text .. "\n\n" .. (last.right and "|cff7fd17fRight|r" or "|cffe07a7aWrong|r") .. ": \"" .. last.word
-                .. "\". " .. lesson.right .. " right so far" .. (last.today and (", " .. last.today .. "% learned from you today") or "") .. "."
+        local asking = lesson.asking
+        if asking then
+            -- What they see now, and the right answer (in green).
+            w.text:SetText(lesson.with .. " is guessing what this means. The answer is " .. GREEN .. asking.word .. "|r.")
+            w.word:SetText(asking.foreign)
+            ShowChoices(w, asking.choices, asking.word, false)
+        else
+            local text = "Speak " .. name .. " to them: your words count extra. Or give them a word to guess."
+            if last then
+                text = (last.right and (GREEN .. "Right!|r ") or (RED .. "Not quite.|r ")) .. lesson.with .. " picked \""
+                    .. tostring(last.picked or "?") .. "\" for " .. last.foreign
+                    .. (last.right and "." or (": it means \"" .. last.word .. "\"."))
+                    .. (last.today and ("  " .. last.today .. "% learned from you today.") or "")
+            end
+            w.text:SetText(text)
         end
-        w.text:SetText(text)
     else
         w.quiz:Hide()
         local today = Lessons.LearnedToday(lesson.with, lesson.id)
         if quiz then
-            w.text:SetText("What does this mean?")
+            w.text:SetText(lesson.with .. " asks: what does this mean?")
             w.word:SetText(quiz.foreign)
-            for i, b in ipairs(w.choices) do
-                b.choice = quiz.choices[i]
-                b.label:SetText(quiz.choices[i])
-                b:Show()
-            end
+            ShowChoices(w, quiz.choices, nil, true)
         else
             local text = "Listen to " .. lesson.with .. " speak " .. name .. ". You know " .. L().Fluency(lesson.id)
                 .. "%; " .. string.format("%.1f", today) .. "% of " .. Lessons.PER_DAY .. "% learned from them today."
             if last then
-                text = text .. "\n\n" .. (last.right and ("|cff7fd17fRight!|r " .. last.foreign .. " means \"" .. last.word
-                    .. "\"" .. (last.gained > 0 and string.format(" (+%.1f%%)", last.gained) or "") .. ".")
-                    or ("|cffe07a7aNot quite.|r " .. last.foreign .. " means \"" .. last.word .. "\"."))
+                text = (last.right and (GREEN .. "Right!|r " .. last.foreign .. " means \"" .. last.word .. "\""
+                    .. (last.gained > 0 and string.format(" (+%.1f%%)", last.gained) or "") .. ".")
+                    or (RED .. "Not quite.|r " .. last.foreign .. " means \"" .. last.word .. "\", not \"" .. tostring(last.picked) .. "\"."))
+                    .. "\n" .. text
             end
             w.text:SetText(text)
         end
