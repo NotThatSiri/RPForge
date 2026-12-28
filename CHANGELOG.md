@@ -2,6 +2,14 @@
 
 All notable changes to RP Forge are listed here. Versions follow [Semantic Versioning](https://semver.org).
 
+## [0.10.9] - Unreleased
+
+### Changed
+- **Lessons feel like teaching.** The teacher picks the word to guess from a few, each shown with what it is in
+  the language (or lets RP Forge surprise the student). While the student guesses, the teacher sees the word,
+  the four meanings they're choosing from, and the right answer in green. Then both see what was picked and
+  whether it was right, and the last few words of the lesson.
+
 ## [0.10.8] - 2026-12-28
 
 ### Fixed
