@@ -2,6 +2,17 @@
 
 All notable changes to RP Forge are listed here. Versions follow [Semantic Versioning](https://semver.org).
 
+## [0.9.4] - 2026-12-28
+
+### Fixed
+- With **Keep Total RP 3**, your status frame showed "Out of character" while you were looking for RP or in
+  character. It now shows your Total RP 3 status and glances, the same as Home.
+- **Looking for RP** now counts as in character on the status frames.
+- Your target's **glances** didn't show on the target frame until you opened their profile. Targeting someone
+  now asks for them.
+- The Journal's **"is nearby"** card kept popping up for people you'd been grouped with for hours. People in
+  your group don't get it any more, and a login or /reload no longer says your whole group "joined" again.
+
 ## [0.9.3] - 2026-12-09
 
 Packs & Quests part 4: NPCs and Wanted bounties.

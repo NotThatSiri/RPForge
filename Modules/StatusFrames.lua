@@ -32,8 +32,9 @@ function StatusFrames.ImpressionsOn() return RPF.db.settings.statusImpressions ~
 local function MyStatus()
     local fields = RPF.Sharing.GetProfile(RPF.Sharing.MergedName("player")) or {}
     local fc = fields.FC
-    if fc == "2" or fc == "4" then return "ic" end
-    if fc == "1" or fc == "3" then return "ooc" end
+    -- Looking for RP (3) is in character, open to walk-ups.
+    if fc == "2" or fc == "3" or fc == "4" then return "ic" end
+    if fc == "1" then return "ooc" end
     return nil
 end
 StatusFrames.MyStatus = MyStatus
@@ -343,6 +344,8 @@ RPF.OnEvent("PLAYER_TARGET_CHANGED", function()
     -- Ask any player you target (at most once a minute each): their profile may not have said yet that they
     -- use RP Forge. To anyone without it, the ask is an addon message their game ignores.
     if name and RPF.Health and not RPF.Health.Of(name) then RPF.Health.Ask(name) end
+    -- Their glances too (the tooltip alone doesn't bring them): the frame redraws when they arrive.
+    if name and RPF.Sharing.RequestTarget then RPF.Sharing.RequestTarget(name) end
     StatusFrames.RenderTarget()
 end)
 
