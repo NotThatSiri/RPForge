@@ -406,6 +406,28 @@ Comm.On("LG", function(payload, sender)
     RPF.Send("LANGUAGE_HEARD", key, sender)
 end)
 
+-- Glyphic users' messages ("ToA2": language, strength, real words, the line), so their lines can be read too.
+local GLYPHIC_PREFIX = "ToA2"
+RPF.OnEvent("PLAYER_LOGIN", function()
+    if C_ChatInfo and C_ChatInfo.RegisterAddonMessagePrefix then
+        pcall(C_ChatInfo.RegisterAddonMessagePrefix, GLYPHIC_PREFIX)
+    end
+end)
+RPF.OnEvent("CHAT_MSG_ADDON", function(prefix, text, _, sender)
+    if prefix ~= GLYPHIC_PREFIX or RPF.IsSecret(text) or RPF.IsSecret(sender) or Comm.IsSelf(sender) then return end
+    local id, _, words, line = tostring(text):match("^(.-)\001(%d+)\001(.-)\001(.*)$")
+    if not id or not Valid(id) or line == "" then return end
+    local key = Key(line)
+    Forget()
+    local entry = heard[key]
+    if not entry or entry.mine then
+        entry = { at = GetTime(), sender = sender, reveals = {} }
+        heard[key] = entry
+    end
+    entry.reveals[id] = words
+    RPF.Send("LANGUAGE_HEARD", key, sender)
+end)
+
 -- At most max bytes, never cutting a letter in half.
 function Languages.Fit(text, max)
     if #text <= max then return text end

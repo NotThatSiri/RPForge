@@ -15,7 +15,8 @@ Languages part 2: speaking.
   remove <name> takes it away.
 - **RP Forge users who know the language read your words**, in the RP chat and the game's chat window; others
   see the language. **Long lines work**: the words go along in parts, so a post of any length can be read
-  (Glyphic loses lines over about 110 letters). Glyphic users can read your short lines too.
+  (Glyphic loses lines over about 110 letters). Glyphic users can read your short lines, and you
+  can read theirs.
 - **The game's chat box** speaks your language too (say, yell, emote, party, raid, whispers). If Glyphic is
   still on, RP Forge leaves the game's chat box to it, so nothing is translated twice.
 
