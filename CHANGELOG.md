@@ -2,6 +2,17 @@
 
 All notable changes to RP Forge are listed here. Versions follow [Semantic Versioning](https://semver.org).
 
+## [0.10.6] - 2026-12-28
+
+### Changed
+- **Settings > IC languages**: the language options moved here from the profile's Languages tab, so they
+  never get pushed away by a long list: Languages on, the chats you speak your language in, the game's chat
+  box, learning by hearing, tag colours, and full immersion with the chats it scrambles. The Languages tab
+  keeps your languages, with a **Settings...** button.
+
+### Fixed
+- Profile > Languages: the Unlearn button was cut off at the right edge.
+
 ## [0.10.5] - 2026-12-28
 
 ### Fixed
