@@ -667,7 +667,7 @@ local function AddLanguageMenu(owner, showOthers)
     local items = {}
     for _, l in ipairs(showOthers and others or peoples) do
         local id = l.id
-        items[#items + 1] = { l.name, function() L.SetFluency(id, 100) end }
+        items[#items + 1] = { l.name, function() L.SetFluency(id, 1) end }
     end
     if #items == 0 then items[#items + 1] = { "You know them all", nil, disabled = true } end
     items[#items + 1] = "-"
