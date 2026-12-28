@@ -283,7 +283,12 @@ local function Body(msg, view)
             text, tongueTag = msg.decoded, msg.tongue
         else
             local body, tag = L.Untag(text)
-            if tag and L.TagLanguage(tag) then text, tongueTag = body, tag end
+            if tag and L.TagLanguage(tag) then
+                text, tongueTag = body, tag
+            elseif not tag and msg.guid ~= UnitGUID("player") and type(msg.text) == "string" and not RPF.IsSecret(msg.text) then
+                -- A plain line in a language you don't fully know: scrambled with full immersion.
+                text = L.Immerse(text, msg.kind, msg.languageId) or text
+            end
         end
     end
     if msg.kind == "TEXT_EMOTE" then
@@ -1828,13 +1833,14 @@ end
 -- Receiving ----------------------------------------------------------------------------------------------
 
 local lastAsked = {}
-local function OnChat(event, text, sender, language, _, _, _, _, _, _, _, _, guid)
+local function OnChat(event, text, sender, language, _, _, _, _, _, _, languageId, _, guid)
     if not RPF.char then return end
     local kind = EVENTS[event]
     if kind == "WHISPER" and type(sender) == "string" and not RPF.IsSecret(sender) then lastWhisperFrom = sender end
     if kind == "WHISPER" or kind == "WHISPER_INFORM" then RememberWhisper(sender) end
     if KIND_SETTING[kind] and not RPF.db.settings[KIND_SETTING[kind]] then return end
-    local msg = { at = time(), kind = kind, sender = sender, guid = guid, text = text, language = language }
+    local msg = { at = time(), kind = kind, sender = sender, guid = guid, text = text, language = language,
+        languageId = (type(languageId) == "number" and not RPF.IsSecret(languageId)) and languageId or nil }
     -- A line in an RP language: the words you understand (Languages.lua), when RP Forge was told them.
     if RPF.Languages then msg.decoded, msg.tongue = RPF.Languages.Decode(text, guid == UnitGUID("player")) end
     if kind == "WHISPER_INFORM" then

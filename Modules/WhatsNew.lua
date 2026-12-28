@@ -22,6 +22,13 @@ local function Chat() return RPF.GetModule("RPChat") end
 -- Newest first. id: stays the same forever (it remembers that you read it). action(): returns the button's
 -- label and what it does, or nil for no button.
 WhatsNew.NOTES = {
+    { id = "immersion", version = "0.10.3", title = "Full immersion",
+        body = "Turn on Full immersion on Profile > Languages and what others say in a language you don't fully "
+            .. "know is scrambled, the way the game scrambles a language you don't speak. That counts Common too: "
+            .. "a High Elf with 1% Common sees almost nothing, and reads more as they learn it.\n\n"
+            .. "Pick the chats it works in: Say, Yell and Emote at first, so party and raid chat stay readable. "
+            .. "*Actions* and (OOC) always stay readable.",
+        action = function() return "Open Languages", function() UI.OpenProfile("languages") end end },
     { id = "language-fluency", version = "0.10.2", title = "Fluency and learning by hearing",
         body = "Fluency now decides how much you understand: at 50% you read about half the words of a line in "
             .. "that language, at 100% all of it. The same number says how much of it you speak.\n\n"

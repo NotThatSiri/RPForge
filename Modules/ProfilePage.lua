@@ -799,9 +799,32 @@ local function BuildLanguages(frame, width)
         end)
     colours:SetPoint("LEFT", hearing, "RIGHT", 20, 0)
     colours:SetWidth(300)
+
+    -- Full immersion: what others say in a language you don't fully know is scrambled, in the chats ticked.
+    local immersion = UI.Toggle(frame, "Full immersion: scramble what you don't understand (Common too)", nil,
+        function() return L.ImmersionOn() end,
+        function(on) L.SetImmersion(on) end)
+    immersion:SetPoint("TOPLEFT", hearing, "BOTTOMLEFT", 0, -16)
+    immersion:SetWidth(width)
+    local scrambleLabel = UI.Text(frame, "SCRAMBLE IN", 10, "muted")
+    scrambleLabel:SetPoint("TOPLEFT", immersion, "BOTTOMLEFT", 0, -10)
+    local lastScramble
+    for i, spec in ipairs(L.IMMERSION_CHANNELS) do
+        local mode, name = spec[1], spec[2]
+        local toggle = UI.Toggle(frame, name, nil,
+            function() return L.ImmersesIn(mode) end,
+            function(on) L.SetImmersesIn(mode, on) end)
+        toggle:SetWidth(104)
+        if i == 1 then
+            toggle:SetPoint("TOPLEFT", scrambleLabel, "BOTTOMLEFT", 0, -6)
+        else
+            toggle:SetPoint("LEFT", lastScramble, "RIGHT", 4, 0)
+        end
+        lastScramble = toggle
+    end
     local hint = UI.Text(frame, "In Character, you speak the language picked above the RP chat box. Fluency is how much of "
         .. "it you understand and speak. Unlearn takes a language out of that list; fluency 0 removes it.", 11, "muted")
-    hint:SetPoint("TOPLEFT", hearing, "BOTTOMLEFT", 0, -8)
+    hint:SetPoint("TOPLEFT", scrambleLabel, "BOTTOMLEFT", 0, -36)
     hint:SetWidth(width)
     hint:SetJustifyH("LEFT")
     page.languagesIC = UI.Text(frame, "", 11, "accent")

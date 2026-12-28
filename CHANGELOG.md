@@ -2,6 +2,19 @@
 
 All notable changes to RP Forge are listed here. Versions follow [Semantic Versioning](https://semver.org).
 
+## [0.10.3] - Unreleased
+
+Languages part 4: full immersion.
+
+### Added
+- **Full immersion** (off at first; Profile > Languages): what other players say in a language you don't
+  fully know is scrambled, the way the game scrambles a language you don't speak. That includes Common, so a
+  High Elf with 1% Common sees almost nothing of it, and reads more as fluency grows. At 100% it's untouched.
+- **Choose the chats it works in**: Say, Yell and Emote at first, so party and raid chat stay readable. It's
+  separate from the chats you speak your language in.
+- *Actions* and (OOC) always stay readable, and in an emote only the "quoted" words are scrambled. Works in
+  both the RP chat and the game's chat window. You still learn from what you hear while it's scrambled.
+
 ## [0.10.2] - Unreleased
 
 Languages part 3: understanding and fluency.

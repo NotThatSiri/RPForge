@@ -641,6 +641,108 @@ function Languages.Decode(text, mine)
     return decoded, tag
 end
 
+-- Full immersion ---------------------------------------------------------------------------------------
+--
+-- The game shows you your own faction's speech in plain words, Common or Orcish, whatever your character
+-- knows. With full immersion on, RP Forge scrambles the words of it you don't understand, with the game's own
+-- word lists (Glyphic's Immersion.lua): at 1% Common almost all of it, at 60% a word here and there. *Actions*,
+-- (OOC) and links stay readable; in an emote only the "quoted" words are speech. Its own list of chats, so
+-- party can stay readable. Lines in RP languages are left to Decode; languages the game already scrambles for
+-- you (the other faction's) are left as they are.
+
+-- The game's numbers for its languages, and RP Forge's names for them (Glyphic's list).
+local GAME_LANGUAGES = {
+    [1] = "orcish", [2] = "darnassian", [3] = "taurahe", [6] = "dwarven", [7] = "common", [8] = "demonic",
+    [9] = "titan", [10] = "thalassian", [11] = "draconic", [12] = "kalimag", [13] = "gnomish", [14] = "zandali",
+    [33] = "gutterspeak", [35] = "draenei", [39] = "gilnean", [40] = "goblin", [42] = "pandaren",
+    [43] = "pandaren", [44] = "pandaren", [168] = "sprite", [179] = "nerglish", [180] = "moonkin",
+    [181] = "thalassian", [182] = "thalassian", [303] = "furbolg",
+}
+
+Languages.IMMERSION_CHANNELS = {
+    { "SAY", "Say" }, { "YELL", "Yell" }, { "EMOTE", "Emote" }, { "PARTY", "Party" }, { "RAID", "Raid" },
+    { "WHISPER", "Whispers" }, { "GUILD", "Guild" },
+}
+local IMMERSION_DEFAULT = { SAY = true, YELL = true, EMOTE = true }
+
+function Languages.ImmersionOn() return Languages.Enabled() and RPF.db.settings.immersion == true end
+function Languages.SetImmersion(on)
+    RPF.db.settings.immersion = on and true or false
+    RPF.Send("LANGUAGES_CHANGED")
+end
+
+function Languages.ImmersesIn(mode)
+    mode = CHANNEL_OF[mode] or mode
+    local chosen = RPF.db.settings.immersionChannels
+    local value
+    if type(chosen) == "table" then value = chosen[mode] end
+    if value == nil then value = IMMERSION_DEFAULT[mode] end
+    return value == true
+end
+
+function Languages.SetImmersesIn(mode, on)
+    RPF.db.settings.immersionChannels = RPF.db.settings.immersionChannels or {}
+    RPF.db.settings.immersionChannels[mode] = on and true or false
+    RPF.Send("LANGUAGES_CHANGED")
+end
+
+-- The game's number for the language you speak by default (Common or Orcish).
+local function DefaultGameLanguage()
+    if type(GetDefaultLanguage) == "function" then
+        local ok, _, id = pcall(GetDefaultLanguage, "player")
+        if ok and type(id) == "number" and id ~= 0 then return id end
+    end
+    local faction = type(UnitFactionGroup) == "function" and UnitFactionGroup("player") or nil
+    return faction == "Horde" and 1 or 7
+end
+
+-- Does the game let your character read this language (it's one of the game's languages you know)?
+local function GameKnows(number)
+    if number == DefaultGameLanguage() then return true end
+    if type(GetNumLanguages) ~= "function" or type(GetLanguageByIndex) ~= "function" then return false end
+    for i = 1, GetNumLanguages() or 0 do
+        local _, id = GetLanguageByIndex(i)
+        if id == number then return true end
+    end
+    return false
+end
+
+-- A plain line from another player, scrambled where you don't understand its language; nil when nothing
+-- changes. mode: "SAY", "EMOTE", "PARTY"... gameLanguage: the game's number for the line's language (0 or
+-- nil: the everyday one).
+function Languages.Immerse(text, mode, gameLanguage)
+    if not Languages.ImmersionOn() or not Languages.ImmersesIn(mode) then return nil end
+    if type(text) ~= "string" or text == "" or RPF.IsSecret(text) or (RPF.Accents and RPF.Accents.IsOOC(text)) then return nil end
+    local Immersion = G and G.Immersion
+    if not Immersion then return nil end
+    local number = (type(gameLanguage) == "number" and gameLanguage ~= 0) and gameLanguage or DefaultGameLanguage()
+    if not GameKnows(number) then return nil end -- already scrambled by the game
+    local id = GAME_LANGUAGES[number]
+    if not id or not Immersion.HasWords(number) then return nil end
+    local f = Languages.Fluency(id)
+    if f >= 100 then return nil end
+    local skill = Immersion.SkillFromFluency(f)
+    local function Scramble(piece)
+        -- *Actions* stay readable.
+        local out, pos = {}, 1
+        for a, b in function() return piece:find("%*[^%*]*%*", pos) end do
+            out[#out + 1] = Immersion.Garble(piece:sub(pos, a - 1), number, skill, nil, true) or piece:sub(pos, a - 1)
+            out[#out + 1] = piece:sub(a, b)
+            pos = b + 1
+        end
+        out[#out + 1] = Immersion.Garble(piece:sub(pos), number, skill, nil, true) or piece:sub(pos)
+        return table.concat(out)
+    end
+    local result
+    if mode == "EMOTE" then
+        result = text:gsub('(")([^"]*)(")', function(a, inner, b) return a .. Scramble(inner) .. b end)
+    else
+        result = Scramble(text)
+    end
+    if result == text then return nil end
+    return result
+end
+
 -- Learning by hearing -----------------------------------------------------------------------------------
 --
 -- Each word you hear in a language you don't speak perfectly teaches you a little: HEAR_PER_WORD of a
@@ -829,6 +931,11 @@ local FILTER_EVENTS = {
     "CHAT_MSG_RAID", "CHAT_MSG_RAID_LEADER", "CHAT_MSG_WHISPER", "CHAT_MSG_WHISPER_INFORM",
     "CHAT_MSG_GUILD", "CHAT_MSG_OFFICER",
 }
+local FILTER_MODE = {
+    CHAT_MSG_SAY = "SAY", CHAT_MSG_YELL = "YELL", CHAT_MSG_EMOTE = "EMOTE", CHAT_MSG_PARTY = "PARTY",
+    CHAT_MSG_PARTY_LEADER = "PARTY", CHAT_MSG_RAID = "RAID", CHAT_MSG_RAID_LEADER = "RAID",
+    CHAT_MSG_WHISPER = "WHISPER", CHAT_MSG_GUILD = "GUILD", CHAT_MSG_OFFICER = "GUILD",
+}
 local function Filter(_, event, msg, sender, ...)
     if RPF.IsSecret(msg) or RPF.IsSecret(sender) then return false end
     local mine = event == "CHAT_MSG_WHISPER_INFORM" or Comm.IsSelf(sender)
@@ -837,7 +944,14 @@ local function Filter(_, event, msg, sender, ...)
         -- Not understood (or not told): the tag still shows in its colour.
         if not Languages.Enabled() then return false end
         local body, rawTag = Untag(msg)
-        if not rawTag or not Languages.TagLanguage(rawTag) then return false end
+        if not rawTag or not Languages.TagLanguage(rawTag) then
+            -- A plain line: scrambled where you don't know its language (full immersion).
+            if mine or rawTag or heard[Key(body)] then return false end
+            local gameLanguage = select(8, ...) -- the line's language number (the 10th of the event)
+            local scrambled = FILTER_MODE[event] and Languages.Immerse(msg, FILTER_MODE[event], gameLanguage)
+            if not scrambled then return false end
+            return false, scrambled, sender, ...
+        end
         return false, Languages.ColourTag(rawTag) .. " " .. body, sender, ...
     end
     return false, (tag and (Languages.ColourTag(tag) .. " ") or "") .. decoded, sender, ...
