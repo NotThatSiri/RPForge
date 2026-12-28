@@ -2,6 +2,21 @@
 
 All notable changes to RP Forge are listed here. Versions follow [Semantic Versioning](https://semver.org).
 
+## [0.10.4] - Unreleased
+
+Languages part 5: lessons.
+
+### Added
+- **Teach a language.** If you're Fluent (75%+) in a language, offer your target a 30-minute lesson: right-click
+  a player and pick "Teach Thalassian", click **Teach my target...** on Profile > Languages, or type
+  `/rpf teach <language>`. They get a window to say yes or not now.
+- **During a lesson** a small window shows who you're with and the time left:
+  - what the teacher says in the language counts about four times as much as ordinary hearing;
+  - the teacher can **give a word to guess**: the student sees it in the language and picks its meaning from
+    four. A right answer gives 1%, and the teacher sees how they did.
+- **Limits**: up to 10% a day from each teacher in each language, and never past the teacher's own fluency.
+  Either of you can end the lesson.
+
 ## [0.10.3] - Unreleased
 
 Languages part 4: full immersion.

@@ -691,6 +691,30 @@ local function BuildLanguages(frame, width)
         GameTooltip:Show()
     end)
     reset:SetScript("OnLeave", function() GameTooltip:Hide() end)
+    local teach = UI.Button(frame, "Teach my target...", 150, 26)
+    teach:SetPoint("LEFT", reset, "RIGHT", 8, 0)
+    teach:SetScript("OnClick", function(self)
+        local list = RPF.Lessons and RPF.Lessons.Teachable() or {}
+        if #list == 0 then
+            RPF.Print("you need to be Fluent (" .. RPF.Lessons.TEACH_FROM .. "%) in a language to teach it.")
+            return
+        end
+        local items = {}
+        for _, l in ipairs(list) do
+            local id = l.id
+            items[#items + 1] = { "Teach " .. l.name, function() RPF.Lessons.TeachTarget(id) end }
+        end
+        UI.ShowMenu(self, items)
+    end)
+    teach:SetScript("OnEnter", function(self)
+        self:Refresh()
+        GameTooltip:SetOwner(self, "ANCHOR_TOP")
+        GameTooltip:AddLine("Teach a language")
+        GameTooltip:AddLine("Offer your target a 30-minute lesson in a language you're Fluent in (75%+). You can "
+            .. "also right-click a player.", 0.9, 0.9, 0.9, true)
+        GameTooltip:Show()
+    end)
+    teach:SetScript("OnLeave", function(self) self:Refresh() GameTooltip:Hide() end)
 
     page.languageRows = {}
     local previous = add

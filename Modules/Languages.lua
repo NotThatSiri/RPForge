@@ -634,7 +634,7 @@ function Languages.Decode(text, mine)
     -- Hearing it teaches you a little (once a line).
     if not (mine or entry.mine) and not entry.taught then
         entry.taught = true
-        for id, reveal in pairs(entry.reveals) do Languages.Heard(id, reveal) end
+        for id, reveal in pairs(entry.reveals) do Languages.Heard(id, reveal, entry.sender) end
     end
     local decoded = Merge(body, known)
     if not decoded or decoded == body then return nil, tag end
@@ -796,11 +796,14 @@ local function SpokenWords(text)
 end
 
 -- Heard some words in a language.
-function Languages.Heard(id, text)
-    if not Languages.Enabled() or not Languages.LearnsByHearing() or not Valid(id) or type(text) ~= "string" then return end
+function Languages.Heard(id, text, sender)
+    if not Languages.Enabled() or not Valid(id) or type(text) ~= "string" then return end
     if Languages.Fluency(id) >= 100 then return end
     local words = SpokenWords(text)
-    if words > 0 then Languages.AddFluency(id, words * HEAR_PER_WORD) end
+    if words <= 0 then return end
+    -- Your teacher, in a lesson: their words count extra (lessons have their own daily limit).
+    if sender and RPF.Lessons and RPF.Lessons.HeardFrom(sender, id, words) then return end
+    if Languages.LearnsByHearing() then Languages.AddFluency(id, words * HEAR_PER_WORD) end
 end
 
 -- The game's own speech from players: plain lines (no RP language tag) are in their everyday tongue.

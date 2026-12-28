@@ -22,6 +22,14 @@ local function Chat() return RPF.GetModule("RPChat") end
 -- Newest first. id: stays the same forever (it remembers that you read it). action(): returns the button's
 -- label and what it does, or nil for no button.
 WhatsNew.NOTES = {
+    { id = "lessons", version = "0.10.4", title = "Language lessons",
+        body = "Teach a friend a language you're Fluent in (75% or more): right-click them and pick Teach "
+            .. "Thalassian, or use Teach my target on Profile > Languages. If they say yes, a 30-minute lesson "
+            .. "starts.\n\n"
+            .. "While it runs, what you say in that language teaches them more than usual, and you can give them "
+            .. "words to guess: they see the word in the language and pick its meaning from four. A right answer is "
+            .. "worth 1%. Up to 10% a day from each teacher, and never past the teacher's own fluency.",
+        action = function() return "Open Languages", function() UI.OpenProfile("languages") end end },
     { id = "immersion", version = "0.10.3", title = "Full immersion",
         body = "Turn on Full immersion on Profile > Languages and what others say in a language you don't fully "
             .. "know is scrambled, the way the game scrambles a language you don't speak. That counts Common too: "
