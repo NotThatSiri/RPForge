@@ -867,7 +867,8 @@ end
 --
 -- `keep` is the player's list of words the accent leaves alone
 -- (db.accent.keepWords), parsed by Language.ParseKeepList.
-function Accent.Apply(text, id, strength, emotesOn, live, keep)
+-- RP Forge: noTails leaves the flourish off (RP Forge accents a line in pieces and adds it once, AddTail).
+function Accent.Apply(text, id, strength, emotesOn, live, keep, noTails)
     if not text or text == "" then return text end
     -- "No accent" short-circuits before the tail bookkeeping below, so choosing
     -- it never consumes the interjection spacing that a real accent tracks.
@@ -914,7 +915,7 @@ function Accent.Apply(text, id, strength, emotesOn, live, keep)
     end
 
     -- Tails are occasional flourishes, not a stamp on every message.
-    if acc.tails and #acc.tails > 0 then
+    if acc.tails and #acc.tails > 0 and not noTails then
         local spoken = protected:gsub(ACCENT_PLACEHOLDER .. "%d+" .. ACCENT_PLACEHOLDER, " ")
         local tail = chooseTail(acc, text, out, strength, live, spoken)
         if tail then
@@ -923,6 +924,21 @@ function Accent.Apply(text, id, strength, emotesOn, live, keep)
         elseif live then
             sinceTail = sinceTail + 1
         end
+    end
+    return out
+end
+
+-- RP Forge: the flourish for a whole line, after its pieces were accented with noTails. text is the line as
+-- typed, out as accented.
+function Accent.AddTail(text, out, id, strength, live)
+    local acc = forLocale(ACCENTS[id or ""] or ACCENTS[Accent.DEFAULT])
+    if not acc or not acc.tails or #acc.tails == 0 or (strength or 100) <= 0 then return out end
+    local tail = chooseTail(acc, text, out, strength or 100, live, text)
+    if tail then
+        out = appendTail(out, tail)
+        if live then sinceTail, lastTail = 0, tail end
+    elseif live then
+        sinceTail = sinceTail + 1
     end
     return out
 end

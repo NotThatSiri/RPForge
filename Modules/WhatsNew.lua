@@ -22,6 +22,14 @@ local function Chat() return RPF.GetModule("RPChat") end
 -- Newest first. id: stays the same forever (it remembers that you read it). action(): returns the button's
 -- label and what it does, or nil for no button.
 WhatsNew.NOTES = {
+    { id = "glyph-accents", version = "0.10.0", title = "New accents",
+        body = "Accents now come from Glyphic, an RP languages addon by JesseMods: Gilnean, Kul Tiran, Draenei, "
+            .. "Goblin, Vrykul and Pirate are new, and Dwarven, Orcish and Troll are Glyphic's, with the odd "
+            .. "flourish at the end of a line. If you picked Dwarven, Orcish or Trollish before, you have the new "
+            .. "one already. Gnomish, Kaldorei, Forsaken, Tauren and your own accents stay.\n\n"
+            .. "Pick yours on your profile's Voice tab (Light, Medium or Strong). Languages are coming next: "
+            .. "speaking Thalassian, Dwarven and more, with fluency and lessons from your friends.",
+        action = function() return "Open Voice", function() UI.OpenWindow("profile") end end },
     { id = "npcs", version = "0.9.3", title = "NPCs and Wanted bounties",
         body = "World > NPCs keeps the people of your stories, like places: target a game NPC and click + My "
             .. "target, or click + My own for a character you make up (target whoever plays them). Give them a "

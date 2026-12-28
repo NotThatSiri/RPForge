@@ -2,6 +2,22 @@
 
 All notable changes to RP Forge are listed here. Versions follow [Semantic Versioning](https://semver.org).
 
+## [0.10.0] - Unreleased
+
+Languages part 1: the engine and new accents. RP Forge's languages and accents are built on Glyphic by
+JesseMods (MIT licence, see CREDITS.md).
+
+### Added
+- **New accents** from Glyphic: Gilnean, Kul Tiran, Draenei, Goblin, Vrykul and Pirate, and Glyphic's Dwarven,
+  Orcish and Troll, which now add the odd flourish at the end of a line ("...aye", "Lok'tar!").
+- The language engine behind the coming languages: 66 languages, with Blizzard's own word lists for the
+  playable races. Nothing uses it yet; speaking languages comes next.
+
+### Changed
+- Dwarven, Orcish and Trollish are now Glyphic's. If you chose one, your profile moves to it by itself.
+  Gnomish, Kaldorei, Forsaken, Tauren and the accents you made yourself stay as they are.
+- Accents never change `*actions*`, (OOC) or links, as before; Vrykul and Pirate can be chosen by anyone.
+
 ## [0.9.4] - 2026-12-28
 
 ### Fixed
