@@ -224,7 +224,7 @@ function Languages.NotKnown()
     local persona, peoples, others = Mine(), {}, {}
     if not persona or not Lang then return peoples, others end
     for _, l in ipairs(Lang.GetPrimaryLanguages()) do
-        if l.id ~= "none" and (tonumber(persona.tongues[l.id]) or 0) <= 0 then
+        if l.id ~= "none" and (tonumber(persona.tongues[l.id]) or 0) < 1 then
             local list = BLIZZARD_PEOPLES[l.id] and peoples or others
             list[#list + 1] = { id = l.id, name = l.name }
         end
