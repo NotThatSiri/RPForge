@@ -925,7 +925,7 @@ end
 local TAG_ROOM = 30 -- "[Thalassian] " in front of each part
 function Chat.SpeakParts(text, mode, target)
     local L = RPF.Languages
-    local translating = L and L.Active() and (L.Speaking() or L.Mother()) and not RPF.Accents.IsOOC(text)
+    local translating = L and L.Active() and L.SpeaksIn(mode) and (L.Speaking() or L.Mother()) and not RPF.Accents.IsOOC(text)
     if not translating then return Chat.SplitPost(RPF.Accents.Apply(text, mode)) end
     local out = {}
     local function Accent(piece) return RPF.Accents.Apply(piece, "SAY") end

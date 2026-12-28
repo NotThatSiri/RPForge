@@ -759,11 +759,30 @@ local function BuildLanguages(frame, width)
     end
     page.languagesMore = UI.Text(frame, "", 11, "muted")
     page.languagesMore:SetPoint("TOPLEFT", previous, "BOTTOMLEFT", 0, -6)
+    -- Where you speak it: one tick for each chat (the RP chat box and the game's chat box alike).
+    local whereLabel = UI.Text(frame, "SPEAK YOUR LANGUAGE IN", 10, "muted")
+    whereLabel:SetPoint("TOPLEFT", page.languagesMore, "BOTTOMLEFT", 0, -14)
+    local lastToggle
+    for i, spec in ipairs(L.CHANNELS) do
+        local mode, name = spec[1], spec[2]
+        local toggle = UI.Toggle(frame, name, nil,
+            function() return L.SpeaksIn(mode) end,
+            function(on) L.SetSpeaksIn(mode, on) end)
+        toggle:SetWidth(104)
+        if i == 1 then
+            toggle:SetPoint("TOPLEFT", whereLabel, "BOTTOMLEFT", 0, -6)
+        else
+            toggle:SetPoint("LEFT", lastToggle, "RIGHT", 4, 0)
+        end
+        lastToggle = toggle
+    end
+    page.languagesWhere = whereLabel
     local hint = UI.Text(frame, "While you are In Character, what you say is spoken in the language you pick above the RP "
         .. "chat box. Fluency is how much of it you speak: words you don't know fall back to your mother tongue. "
         .. "Unlearn keeps a language here but takes it out of the list you speak from; fluency 0 removes it. "
+        .. "In a chat you untick, what you write stays plain (your accent still applies). "
         .. "RP Forge users who know a language read it; others see the language. Each profile has its own.", 11, "muted")
-    hint:SetPoint("TOPLEFT", page.languagesMore, "BOTTOMLEFT", 0, -12)
+    hint:SetPoint("TOPLEFT", whereLabel, "BOTTOMLEFT", 0, -40)
     hint:SetWidth(width)
     hint:SetJustifyH("LEFT")
     page.languagesIC = UI.Text(frame, "", 11, "accent")

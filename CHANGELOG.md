@@ -21,6 +21,8 @@ Languages part 2: speaking.
 - **Coloured language tags**: [Thalassian], [Dwarven]... show in their own colour in the RP chat and the game's
   chat window, whether or not you understand them (Glyphic's palette). Change a colour with the swatch on
   Profile > Languages (right-click for the default), or turn colours off there. Only you see your colours.
+- **Choose where you speak it**: Profile > Languages, "Speak your language in": Say, Yell, Emote, Party, Raid,
+  Whispers and Guild (off at first). In a chat you untick, what you write stays plain.
 
 ### Changed
 - Accents and languages work while you are In Character **or Looking for RP**, and with **Keep Total RP 3**

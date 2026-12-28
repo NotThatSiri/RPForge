@@ -345,6 +345,29 @@ function Languages.SetEnabled(on)
     RPF.Send("LANGUAGES_CHANGED")
 end
 
+-- Where you speak your language (Profile > Languages, "Speak your language in"). Guild is off at first: it's
+-- mostly out of character.
+Languages.CHANNELS = {
+    { "SAY", "Say" }, { "YELL", "Yell" }, { "EMOTE", "Emote" }, { "PARTY", "Party" }, { "RAID", "Raid" },
+    { "WHISPER", "Whispers" }, { "GUILD", "Guild" },
+}
+local CHANNEL_DEFAULT = { SAY = true, YELL = true, EMOTE = true, PARTY = true, RAID = true, WHISPER = true, GUILD = false }
+local CHANNEL_OF = { PARTY_LEADER = "PARTY", RAID_LEADER = "RAID", RAID_WARNING = "RAID", OFFICER = "GUILD" }
+
+function Languages.SpeaksIn(mode)
+    mode = CHANNEL_OF[mode] or mode
+    local chosen = RPF.db.settings.languageChannels
+    local value = type(chosen) == "table" and chosen[mode]
+    if value == nil then value = CHANNEL_DEFAULT[mode] end
+    return value == true
+end
+
+function Languages.SetSpeaksIn(mode, on)
+    RPF.db.settings.languageChannels = RPF.db.settings.languageChannels or {}
+    RPF.db.settings.languageChannels[mode] = on and true or false
+    RPF.Send("LANGUAGES_CHANGED")
+end
+
 -- Is speaking languages on now? Only In Character, like accents.
 function Languages.Active()
     if not Languages.Enabled() then return false end
@@ -606,8 +629,6 @@ end
 
 -- The game's chat box and chat window ----------------------------------------------------------------
 
--- Where lines typed in the game's chat box are spoken in your language.
-local GAME_MODES = { SAY = true, YELL = true, EMOTE = true, PARTY = true, RAID = true, WHISPER = true }
 
 -- Glyphic is still on: let it do the game's chat box, so lines aren't translated twice.
 local function GlyphicSpeaks()
@@ -623,7 +644,7 @@ local function BeforeSend(_, editBox)
     local text = editBox:GetText()
     if type(text) ~= "string" or text == "" or RPF.IsSecret(text) or RPF.Accents.IsOOC(text) then return end
     local mode = (editBox.GetAttribute and editBox:GetAttribute("chatType")) or "SAY"
-    if not GAME_MODES[mode] then return end
+    if not Languages.SpeaksIn(mode) then return end
     if GlyphicSpeaks() then
         if not toldGlyphic then
             toldGlyphic = true
