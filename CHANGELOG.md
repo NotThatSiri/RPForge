@@ -2,7 +2,7 @@
 
 All notable changes to RP Forge are listed here. Versions follow [Semantic Versioning](https://semver.org).
 
-## [0.10.8] - Unreleased
+## [0.10.8] - 2026-12-28
 
 ### Fixed
 - **Full immersion** wouldn't tick while Languages were off. Its switch now shows what you chose, and turning it
