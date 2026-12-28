@@ -119,12 +119,23 @@ function Profiles.GetPersona(profile)
     return persona
 end
 
--- Call after changing the active profile's persona.
+-- Where your accent and languages are kept: the active profile's persona, or, for a character with no RP
+-- Forge profile (its profile is in Total RP 3), this character's own RPF.char.voice.
+function Profiles.Voice()
+    if Profiles.GetActive() then return Profiles.GetPersona() end
+    if not RPF.char then return nil end
+    RPF.char.voice = RPF.char.voice or {}
+    return RPF.char.voice
+end
+
+-- Call after changing the active profile's persona (or Profiles.Voice()).
 function Profiles.PersonaChanged()
     local profile = Profiles.GetActive()
     if profile then
         profile.updatedAt = time()
         Changed(profile.id)
+    else
+        Changed(nil)
     end
 end
 

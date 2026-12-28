@@ -22,6 +22,9 @@ Languages part 2: speaking.
 ### Changed
 - Accents and languages work while you are In Character **or Looking for RP**, and with **Keep Total RP 3**
   they follow your Total RP 3 status (before, only RP Forge's own status counted).
+- **Total RP 3 users** (no RP Forge profile, their profile is in Total RP 3) get accents and languages too: the
+  profile page shows the Voice and Languages tabs, kept for each character, and the languages come from the
+  race in Total RP 3. Before, accents couldn't be chosen without an RP Forge profile.
 - **RP Forge users who know the language read your words**, in the RP chat and the game's chat window; others
   see the language. **Long lines work**: the words go along in parts, so a post of any length can be read
   (Glyphic loses lines over about 110 letters). Glyphic users can read your short lines, and you

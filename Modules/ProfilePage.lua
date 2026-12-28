@@ -89,10 +89,20 @@ local function FillFields()
     if page.FillLanguages then page.FillLanguages() end
 end
 
+-- Your profile is in Total RP 3 (no RP Forge profile on this character): only RP Forge's own Voice and
+-- Languages tabs, kept for this character.
+local VOICE_TABS = { voice = true, languages = true }
+local function VoiceOnly()
+    local Link = RPF.TRP3Link
+    return Profiles.GetActive() == nil and Link ~= nil and Link.UsingTRP3 ~= nil and Link.UsingTRP3()
+end
+
 local function ShowTab(key)
     -- No profile on this character: no tab shows (the note with New profile does), but the tab is kept for later.
     local hasProfile = Profiles.GetActive() ~= nil
-    for name, frame in pairs(page.tabs) do frame:SetShown(hasProfile and name == key) end
+    local voiceOnly = VoiceOnly()
+    if voiceOnly and not VOICE_TABS[key] then key = "voice" end
+    for name, frame in pairs(page.tabs) do frame:SetShown((hasProfile or (voiceOnly and VOICE_TABS[name])) and name == key) end
     for _, b in ipairs(page.tabButtons) do
         b.style = (b.tabKey == key) and "primary" or nil
         b:Refresh()
@@ -522,7 +532,7 @@ local function FillVoice()
     page.saidText:SetText(UI.ColorCode("muted") .. "Say:|r  " .. say)
     page.emoteText:SetText(UI.ColorCode("muted") .. "Emote:|r  " .. UnitName("player") .. " " .. emote)
     page.voiceIC:SetText(accent and not Accents.IsIC()
-        and "You are not In Character, so your accent is off. Set your status on the Status tab." or "")
+        and ("You are not In Character, so your accent is off. Set your status " .. (VoiceOnly() and "in Total RP 3." or "on the Status tab.")) or "")
 end
 
 local function BuildVoice(frame, width)
@@ -634,7 +644,8 @@ local function FillLanguages()
         end
     end
     page.languagesMore:SetText(#known > LANGUAGE_ROWS and ("And " .. (#known - LANGUAGE_ROWS) .. " more: /rpf lang lists them all.") or "")
-    page.languagesIC:SetText(not L.Active() and "You are not In Character, so you speak plainly. Set your status on the Status tab." or "")
+    page.languagesIC:SetText((L.Enabled() and not L.Active()) and ("You are not In Character, so you speak plainly. Set your status "
+        .. (VoiceOnly() and "in Total RP 3." or "on the Status tab.")) or (not L.Enabled() and "Languages are off (turn them on in the language menu above the RP chat box)." or ""))
 end
 
 local function AddLanguageMenu(owner, showOthers)
@@ -814,10 +825,21 @@ UI.RegisterPage({
         choose:SetScript("OnClick", function(self) ShowProfileMenu(self) end)
         choose:SetEnabled(#Profiles.List() > 0)
         function page.ShowNone(isNone)
-            none:SetShown(isNone)
+            local voiceOnly = isNone and VoiceOnly()
+            none:SetShown(isNone and not voiceOnly)
             choose:SetEnabled(#Profiles.List() > 0)
-            for _, b in ipairs(page.tabButtons) do b:SetShown(not isNone) end
-            if isNone then
+            local x = MARGIN
+            for i, b in ipairs(page.tabButtons) do
+                local shown = not isNone or (voiceOnly and VOICE_TABS[b.tabKey])
+                b:SetShown(shown)
+                b:ClearAllPoints()
+                b:SetPoint("TOPLEFT", voiceOnly and x or (MARGIN + (i - 1) * 106), -80)
+                if shown then x = x + 106 end
+            end
+            if voiceOnly then
+                page.fullTitle:SetText("Your profile is in Total RP 3. Your accent and languages are kept here, for this character.")
+                ShowTab(page.currentTab or "voice")
+            elseif isNone then
                 for _, tab in pairs(page.tabs) do tab:Hide() end
             else
                 ShowTab(page.currentTab or "identity")

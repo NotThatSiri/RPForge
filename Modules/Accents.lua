@@ -322,7 +322,7 @@ end
 
 local function Persona()
     local Profiles = RPF.Profiles
-    return Profiles and Profiles.GetActive() and Profiles.GetPersona() or nil
+    return Profiles and Profiles.Voice() or nil
 end
 
 -- Are you In Character (or Looking for RP)? Accents and languages only change your words then. With "Keep
@@ -351,6 +351,10 @@ function Accents.MatchesRace(accent)
     end
     local profile = RPF.Profiles and RPF.Profiles.GetActive()
     local race = profile and profile.fields and profile.fields.race
+    if not profile and RPF.TRP3Link and RPF.TRP3Link.CurrentTRP3Fields then
+        local fields = RPF.TRP3Link.CurrentTRP3Fields()
+        race = fields and fields.race
+    end
     if type(race) == "string" and race ~= "" then
         race = race:lower()
         for _, word in ipairs(accent.words) do
@@ -410,8 +414,8 @@ end
 -- Choose the active profile's accent (nil = none), keeping the strength.
 function Accents.Set(key)
     local Profiles = RPF.Profiles
-    if not Profiles.GetActive() then return end
-    local persona = Profiles.GetPersona()
+    local persona = Profiles.Voice()
+    if not persona then return end
     local old = persona.accent
     persona.accent = key and { key = key, strength = old and old.strength or 1 } or nil
     Profiles.PersonaChanged()

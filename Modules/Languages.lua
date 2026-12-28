@@ -74,12 +74,17 @@ local function Valid(id) return Lang ~= nil and type(id) == "string" and Lang.Is
 
 local function Persona()
     local Profiles = RPF.Profiles
-    return Profiles and Profiles.GetActive() and Profiles.GetPersona() or nil
+    return Profiles and Profiles.Voice() or nil
 end
 
 local function RaceText()
     local profile = RPF.Profiles and RPF.Profiles.GetActive()
     local race = profile and profile.fields and profile.fields.race
+    -- No RP Forge profile: the race in your Total RP 3 profile.
+    if not profile and RPF.TRP3Link and RPF.TRP3Link.CurrentTRP3Fields then
+        local fields = RPF.TRP3Link.CurrentTRP3Fields()
+        race = fields and fields.race
+    end
     if type(race) == "string" and strtrim(race) ~= "" then return race:lower() end
     if type(UnitRace) == "function" then
         local name, file = UnitRace("player")
