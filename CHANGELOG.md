@@ -2,6 +2,12 @@
 
 All notable changes to RP Forge are listed here. Versions follow [Semantic Versioning](https://semver.org).
 
+## [0.10.8] - Unreleased
+
+### Fixed
+- **Full immersion** wouldn't tick while Languages were off. Its switch now shows what you chose, and turning it
+  on turns Languages back on too. Settings > IC languages says when Languages are off.
+
 ## [0.10.7] - 2026-12-28
 
 ### Fixed

@@ -42,8 +42,10 @@ UI.RegisterSettingsPage({
             function() return L.Enabled() end, function(v) L.SetEnabled(v) end))
         on:SetPoint("TOPLEFT", 0, -4)
 
+        page.offNote = UI.Text(page, "", 11, "accent")
+        page.offNote:SetPoint("TOPLEFT", on, "BOTTOMLEFT", 28, -2)
         local whereLabel = UI.Text(page, "SPEAK YOUR LANGUAGE IN", 10, "muted")
-        whereLabel:SetPoint("TOPLEFT", on, "BOTTOMLEFT", 0, -18)
+        whereLabel:SetPoint("TOPLEFT", on, "BOTTOMLEFT", 0, -22)
         local where = ChatTicks(page, whereLabel, L.CHANNELS, L.SpeaksIn, L.SetSpeaksIn)
 
         local gameChat = Add(UI.Toggle(page, "Also in the game's chat box",
@@ -71,7 +73,7 @@ UI.RegisterSettingsPage({
         local immersion = Add(UI.Toggle(page, "Full immersion",
             "What others say in a language you don't fully know is scrambled, Common too, in the chats ticked "
                 .. "below. *Actions* and (OOC) stay readable.",
-            function() return L.ImmersionOn() end, function(v) L.SetImmersion(v) end))
+            function() return L.ImmersionChosen() end, function(v) L.SetImmersion(v) end))
         immersion:SetPoint("TOPLEFT", colours, "BOTTOMLEFT", 0, -12)
         local scrambleLabel = UI.Text(page, "SCRAMBLE IN", 10, "muted")
         scrambleLabel:SetPoint("TOPLEFT", immersion, "BOTTOMLEFT", 0, -14)
@@ -83,11 +85,13 @@ UI.RegisterSettingsPage({
         local openHint = UI.Text(page, "Which languages you know, and how well: on each profile.", 11, "muted")
         openHint:SetPoint("LEFT", open, "RIGHT", 14, 0)
 
-        RPF.Listen("LANGUAGES_CHANGED", function()
-            if page:IsVisible() then for _, t in ipairs(page.toggles) do t:Refresh() end end
-        end)
+        function page.RefreshAll()
+            for _, t in ipairs(page.toggles) do t:Refresh() end
+            page.offNote:SetText(L.Enabled() and "" or "Languages are off, so nothing below does anything until you turn them on.")
+        end
+        RPF.Listen("LANGUAGES_CHANGED", function() if page:IsVisible() then page.RefreshAll() end end)
     end,
     onShow = function(page)
-        for _, t in ipairs(page.toggles or {}) do t:Refresh() end
+        if page.RefreshAll then page.RefreshAll() end
     end,
 })
