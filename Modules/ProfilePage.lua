@@ -90,7 +90,9 @@ local function FillFields()
 end
 
 local function ShowTab(key)
-    for name, frame in pairs(page.tabs) do frame:SetShown(name == key) end
+    -- No profile on this character: no tab shows (the note with New profile does), but the tab is kept for later.
+    local hasProfile = Profiles.GetActive() ~= nil
+    for name, frame in pairs(page.tabs) do frame:SetShown(hasProfile and name == key) end
     for _, b in ipairs(page.tabButtons) do
         b.style = (b.tabKey == key) and "primary" or nil
         b:Refresh()
