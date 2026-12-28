@@ -395,12 +395,13 @@ Languages.Untag = Untag
 -- ({ [id] = text }), or nil when nothing changed. Emotes: only the "quoted" words. accentFn(text) puts the
 -- accent on what stays English.
 function Languages.TranslatePost(text, mode, accentFn)
+    -- Speaking plainly: no language at all (not even your mother tongue).
     local speaking = Languages.Speaking()
+    if not speaking then return nil end
     local mother = Languages.Mother()
-    if not speaking and not mother then return nil end
-    local strength = speaking and Languages.Fluency(speaking) or 0
+    local strength = Languages.Fluency(speaking)
     local motherId = (mother and mother ~= speaking) and mother or nil
-    local langId = speaking or "common"
+    local langId = speaking
 
     local function One(piece)
         local marked, marks, meta = Lang.TranslateMarked(piece, strength, langId, motherId, 100, "common")
@@ -708,7 +709,7 @@ function Languages.ShowMenu(owner)
     end
     if on then
         items[#items + 1] = "-"
-        items[#items + 1] = { "Plainly (no language)", function() Languages.SetSpeaking(nil) end, checked = speaking == nil }
+        items[#items + 1] = { "Plainly: no language, just what you write", function() Languages.SetSpeaking(nil) end, checked = speaking == nil }
     else
         items[#items + 1] = { "Off: you speak plainly, and others' lines show as they were sent", nil, disabled = true }
     end
