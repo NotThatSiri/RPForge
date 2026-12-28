@@ -60,6 +60,16 @@ local RACE_FILES = {
     Vulpera = "vulpera",
 }
 
+-- The languages of Azeroth's peoples (the rest are creatures, old powers and the like).
+local BLIZZARD_PEOPLES = {
+    common = true, orcish = true, darnassian = true, thalassian = true, dwarven = true, gnomish = true,
+    taurahe = true, zandali = true, draenei = true, gutterspeak = true, goblin = true, pandaren = true,
+    gilnean = true, skyborne = true, darkiron = true, shalassian = true, vrykul = true, amani = true,
+    gurubashi = true, drakkari = true, lowcommon = true, sindassi = true, tuskarr = true, ogre = true,
+    furbolg = true, draconic = true, demonic = true, titan = true, kalimag = true, nerglish = true,
+    nazja = true, nerubian = true, ethereal = true, sylvan = true, undead = true,
+}
+
 local function Valid(id) return Lang ~= nil and type(id) == "string" and Lang.IsValid(id) end
 
 local function Persona()
@@ -124,18 +134,37 @@ function Languages.SetFluency(id, value)
     if not persona or not Valid(id) then return end
     value = math.max(0, math.min(100, math.floor((tonumber(value) or 0) + 0.5)))
     persona.tongues[id] = value > 0 and value or nil
+    if value > 0 and persona.off then persona.off[id] = nil end -- adding it again learns it again
     if persona.speaking == id and value == 0 then persona.speaking = persona.mother end
     RPF.Profiles.PersonaChanged()
     RPF.Send("LANGUAGES_CHANGED")
 end
 
--- The languages you know: a list of { id, name, fluency }, mother tongue first, then by name.
-function Languages.Known()
+-- Unlearned languages: kept with their fluency, but not in the list you speak from.
+function Languages.IsOff(id)
+    local persona = Mine()
+    return persona ~= nil and type(persona.off) == "table" and persona.off[id] == true
+end
+
+function Languages.SetLearned(id, learned)
+    local persona = Mine()
+    if not persona or not Valid(id) or id == persona.mother then return end
+    persona.off = persona.off or {}
+    persona.off[id] = (not learned) and true or nil
+    if not learned and persona.speaking == id then persona.speaking = persona.mother end
+    RPF.Profiles.PersonaChanged()
+    RPF.Send("LANGUAGES_CHANGED")
+end
+
+-- The languages you know: a list of { id, name, fluency, off }, mother tongue first, then by name. Unlearned
+-- ones only with all.
+function Languages.Known(all)
     local persona, list = Mine(), {}
     if not persona then return list end
     for id, value in pairs(persona.tongues) do
-        if Valid(id) and (tonumber(value) or 0) > 0 then
-            list[#list + 1] = { id = id, name = Languages.Name(id), fluency = Languages.Fluency(id) }
+        local off = Languages.IsOff(id)
+        if Valid(id) and (tonumber(value) or 0) > 0 and (all or not off) then
+            list[#list + 1] = { id = id, name = Languages.Name(id), fluency = Languages.Fluency(id), off = off }
         end
     end
     table.sort(list, function(a, b)
@@ -143,6 +172,43 @@ function Languages.Known()
         return a.name < b.name
     end)
     return list
+end
+
+-- Make a language your mother tongue: you speak it fully, and the words you don't know in another fall back
+-- to it.
+function Languages.SetMother(id)
+    local persona = Mine()
+    if not persona or not Valid(id) then return end
+    persona.mother = id
+    persona.tongues[id] = 100
+    if persona.off then persona.off[id] = nil end
+    RPF.Profiles.PersonaChanged()
+    RPF.Send("LANGUAGES_CHANGED")
+end
+
+-- Back to the languages of the race on your profile.
+function Languages.Reset()
+    local persona = Mine()
+    if not persona then return end
+    persona.mother, persona.tongues = Languages.Defaults()
+    persona.speaking, persona.off = persona.mother, nil
+    RPF.Profiles.PersonaChanged()
+    RPF.Send("LANGUAGES_CHANGED")
+end
+
+-- Languages you don't know yet, to add: the peoples' first, then creatures and the rest.
+function Languages.NotKnown()
+    local persona, peoples, others = Mine(), {}, {}
+    if not persona or not Lang then return peoples, others end
+    for _, l in ipairs(Lang.GetPrimaryLanguages()) do
+        if l.id ~= "none" and (tonumber(persona.tongues[l.id]) or 0) <= 0 then
+            local list = BLIZZARD_PEOPLES[l.id] and peoples or others
+            list[#list + 1] = { id = l.id, name = l.name }
+        end
+    end
+    table.sort(peoples, function(a, b) return a.name < b.name end)
+    table.sort(others, function(a, b) return a.name < b.name end)
+    return peoples, others
 end
 
 function Languages.Mother()
@@ -516,7 +582,7 @@ function Languages.ShowMenu(owner)
     items[#items + 1] = "-"
     items[#items + 1] = { "Plainly (no language)", function() Languages.SetSpeaking(nil) end, checked = speaking == nil }
     items[#items + 1] = "-"
-    items[#items + 1] = { "Add a language: /rpf lang add <name>", nil, disabled = true }
+    items[#items + 1] = { "Your languages...", function() RPF.UI.OpenProfile("languages") end }
     UI.ShowMenu(owner, items)
 end
 
@@ -543,6 +609,7 @@ RPF.AddCommand("lang", "Languages: /rpf lang (list), /rpf lang <name> (speak it)
         local id = Languages.Find(rest)
         if not id then RPF.Print("no language called \"" .. rest .. "\".") return end
         if Languages.Fluency(id) <= 0 then RPF.Print("you don't know " .. Languages.Name(id) .. " yet (/rpf lang add " .. id .. ").") return end
+        if Languages.IsOff(id) then Languages.SetLearned(id, true) end
         Languages.SetSpeaking(id)
         RPF.Print("speaking " .. Languages.Name(id) .. ".")
         return

@@ -27,11 +27,12 @@ WhatsNew.NOTES = {
             .. "RP Forge users who know it read your words; everyone else sees the language. *Actions*, (OOC) "
             .. "and links stay as written, and long posts work too.\n\n"
             .. "Your languages come from the race on your profile, not your game race, so a High Elf speaks "
-            .. "Thalassian and no Common. Choose what you speak above the RP chat box (\"Speaking: ...\"). "
-            .. "/rpf lang lists yours, /rpf lang add <name> adds one.\n\n"
+            .. "Thalassian and no Common. Choose what you speak above the RP chat box (\"Speaking: ...\"); add "
+            .. "languages, set their fluency and unlearn the ones you don't want in that list on Profile > "
+            .. "Languages.\n\n"
             .. "The game's chat box speaks it too. If you still use Glyphic, RP Forge leaves the game's chat box "
             .. "to it. Fluency, learning and lessons from your friends are coming next.",
-        action = function() return "Open RP chat", function() if RPF.GetModule("RPChat") then RPF.GetModule("RPChat").Show() end end end },
+        action = function() return "Open Languages", function() UI.OpenProfile("languages") end end },
     { id = "glyph-accents", version = "0.10.0", title = "New accents",
         body = "Accents now come from Glyphic, an RP languages addon by JesseMods: Gilnean, Kul Tiran, Draenei, "
             .. "Goblin, Vrykul and Pirate are new, and Dwarven, Orcish and Troll are Glyphic's, with the odd "

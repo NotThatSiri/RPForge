@@ -11,8 +11,11 @@ Languages part 2: speaking.
   "[Thalassian] Fandu lo neph'o". *Actions*, (OOC) and links stay as you wrote them; in an emote only the
   "quoted" words change. Pick the language above the RP chat box ("Speaking: ..."), or /rpf lang.
 - **Your languages come from your profile's race**, not your game race: a High Elf profile speaks Thalassian
-  (and no Common) even on a Skyborne. Each profile has its own. /rpf lang add <name> adds one, /rpf lang
-  remove <name> takes it away.
+  (and no Common) even on a Skyborne. Each profile has its own.
+- **Profile > Languages**, a new tab: add languages (the peoples' first, then creatures and other tongues),
+  set each one's fluency, choose your mother tongue, or go back to your race's. **Unlearn** keeps a language
+  with its fluency but takes it out of the list you speak from; **Learn** brings it back. /rpf lang does the
+  same from chat.
 - **RP Forge users who know the language read your words**, in the RP chat and the game's chat window; others
   see the language. **Long lines work**: the words go along in parts, so a post of any length can be read
   (Glyphic loses lines over about 110 letters). Glyphic users can read your short lines, and you
