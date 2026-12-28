@@ -23,6 +23,12 @@ Core\Data.lua
 Core\Slash.lua
 Core\Comm.lua
 
+Glyph\Glyph.lua
+Glyph\Language.lua
+Glyph\BlizzardWords.lua
+Glyph\Immersion.lua
+Glyph\Accent.lua
+
 UI\Theme.lua
 UI\Widgets.lua
 UI\MainWindow.lua
