@@ -252,6 +252,86 @@ function Languages.Find(text)
     return best
 end
 
+-- Colours -----------------------------------------------------------------------------------------------
+--
+-- The [Language] tag is coloured where RP Forge shows a line (the game strips colours from what you say, so
+-- each reader's RP Forge paints it). Glyphic's palette (MIT, see CREDITS.md): hand-picked colours for the
+-- tongues with a known feel, a steady colour worked out from the name for the rest, a dialect in its parent's.
+-- Yours to change on Profile > Languages: RPF.db.languageColours[id] = "rrggbb".
+
+local DEFAULT_HEX = {
+    oldgod = "8e4ec6", demonic = "ff9e5e", orcish = "cc5540", darnassian = "7fd4c1", thalassian = "e8c46a",
+    dwarven = "c79a5b", gnomish = "6fd0e8", taurahe = "b58a5a", zandali = "6fbf6f", draenei = "9db9e8",
+    gutterspeak = "8a9a6b", skyborne = "a8d8e8", common = "d4d4d4", kalimag = "e0844a", titan = "ffd98a",
+    draconic = "d9553f", nerubian = "9d86b8", nazja = "5fc4b0", ethereal = "c3b4e8", undead = "8fa38a",
+    goblin = "bcd94a", darkiron = "a06050", gilnean = "b0a08c", ogre = "b08040", furbolg = "a8783f",
+    vrykul = "9fb6cc", pandaren = "6fc8a8", tuskarr = "88b4c8", nerglish = "5fb0d4",
+}
+
+local function HsvToHex(h, s, v)
+    local i = math.floor(h * 6)
+    local f = h * 6 - i
+    local p, q, t = v * (1 - s), v * (1 - f * s), v * (1 - (1 - f) * s)
+    local m = i % 6
+    local r, g, b
+    if m == 0 then r, g, b = v, t, p elseif m == 1 then r, g, b = q, v, p elseif m == 2 then r, g, b = p, v, t
+    elseif m == 3 then r, g, b = p, q, v elseif m == 4 then r, g, b = t, p, v else r, g, b = v, p, q end
+    return string.format("%02x%02x%02x", math.floor(r * 255 + 0.5), math.floor(g * 255 + 0.5), math.floor(b * 255 + 0.5))
+end
+
+local function WorkedOut(id)
+    local h = 5381
+    for i = 1, #id do h = (h * 33 + id:byte(i)) % 2147483648 end
+    local hue = (h % 360) / 360
+    local sat = 0.42 + ((math.floor(h / 360) % 26) / 100)
+    local val = 0.80 + ((math.floor(h / 9360) % 16) / 100)
+    return HsvToHex(hue, sat, val)
+end
+
+function Languages.DefaultHex(id)
+    if type(id) ~= "string" or id == "" then return "ffffff" end
+    if Lang and Lang.CanonicalId then id = Lang.CanonicalId(id) or id end
+    if DEFAULT_HEX[id] then return DEFAULT_HEX[id] end
+    local parent = Lang and Lang.ParentOf and Lang.ParentOf(id)
+    if parent then return DEFAULT_HEX[parent] or WorkedOut(parent) end
+    return WorkedOut(id)
+end
+
+function Languages.Hex(id)
+    local mine = RPF.db.languageColours and RPF.db.languageColours[id]
+    if type(mine) == "string" and mine:match("^%x%x%x%x%x%x$") then return mine end
+    return Languages.DefaultHex(id)
+end
+
+-- hex nil: back to the default.
+function Languages.SetHex(id, hex)
+    RPF.db.languageColours = RPF.db.languageColours or {}
+    RPF.db.languageColours[id] = hex
+    RPF.Send("LANGUAGES_CHANGED")
+end
+
+-- The language a tag names: "Thalassian", or Glyphic's "Perfect Thalassian" / "Broken Thalassian".
+function Languages.TagLanguage(tag)
+    if type(tag) ~= "string" then return nil end
+    local id = Languages.Find(tag)
+    if id and Languages.Name(id):lower() == tag:lower() then return id end
+    -- Drop leading words ("Perfect ", "Broken ") until a whole language name is left.
+    local rest = tag
+    while true do
+        rest = rest:match("^%S+%s+(.+)$")
+        if not rest then return nil end
+        id = Languages.Find(rest)
+        if id and Languages.Name(id):lower() == rest:lower() then return id end
+    end
+end
+
+-- "[Thalassian]" in its colour (colours off: as it is).
+function Languages.ColourTag(tag)
+    local id = Languages.TagLanguage(tag)
+    if not id or RPF.db.settings.languageColours == false then return "[" .. tag .. "]" end
+    return "|cff" .. Languages.Hex(id) .. "[" .. tag .. "]|r"
+end
+
 -- Speaking ----------------------------------------------------------------------------------------------
 
 -- The switch for the whole system (the RP chat box's language menu, /rpf lang on|off). Off: nothing you say is
@@ -578,8 +658,14 @@ local function Filter(_, event, msg, sender, ...)
     if RPF.IsSecret(msg) or RPF.IsSecret(sender) then return false end
     local mine = event == "CHAT_MSG_WHISPER_INFORM" or Comm.IsSelf(sender)
     local decoded, tag = Languages.Decode(msg, mine)
-    if not decoded then return false end
-    return false, (tag and ("[" .. tag .. "] ") or "") .. decoded, sender, ...
+    if not decoded then
+        -- Not understood (or not told): the tag still shows in its colour.
+        if not Languages.Enabled() then return false end
+        local body, rawTag = Untag(msg)
+        if not rawTag or not Languages.TagLanguage(rawTag) then return false end
+        return false, Languages.ColourTag(rawTag) .. " " .. body, sender, ...
+    end
+    return false, (tag and (Languages.ColourTag(tag) .. " ") or "") .. decoded, sender, ...
 end
 if ChatFrame_AddMessageEventFilter then
     for _, event in ipairs(FILTER_EVENTS) do ChatFrame_AddMessageEventFilter(event, Filter) end

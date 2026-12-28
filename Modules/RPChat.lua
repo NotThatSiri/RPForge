@@ -275,7 +275,17 @@ end
 
 local function Body(msg, view)
     local text = msg.text or ""
-    if msg.decoded and RPF.Languages.Enabled() then text = (msg.tongue and ("[" .. msg.tongue .. "] ") or "") .. msg.decoded end
+    -- A line in an RP language: its [Language] tag apart (put back in its colour at the end), and the words you
+    -- understand when RP Forge was told them.
+    local L, tongueTag = RPF.Languages, nil
+    if L and L.Enabled() then
+        if msg.decoded then
+            text, tongueTag = msg.decoded, msg.tongue
+        else
+            local body, tag = L.Untag(text)
+            if tag and L.TagLanguage(tag) then text, tongueTag = body, tag end
+        end
+    end
     if msg.kind == "TEXT_EMOTE" then
         -- "Kiri waves at you." -> "waves at you." under Kiri's name.
         local short = ShortName(msg.sender)
@@ -292,6 +302,7 @@ local function Body(msg, view)
     text = Decorate(text, msg.kind, ooc)
     -- "[RP item: ...]" as a link (Links.lua).
     if RPF.Links then text = RPF.Links.Render(text, msg.sender) end
+    if tongueTag then text = L.ColourTag(tongueTag) .. " " .. text end
     -- Names in their colour; yours (not in your own messages or whispers) in the accent colour.
     local mentioned = false
     if Mentions.HighlightOn() then
@@ -1895,13 +1906,10 @@ function Chat.AddLocal(msg)
     if RPF.ChatLog then RPF.ChatLog.OnMessage(msg) end
 end
 
-local languagesWereOn
 RPF.Listen("LANGUAGES_CHANGED", function()
     if window and window.UpdateCorner then window.UpdateCorner() end
-    -- Switched on or off: lines show in the words you understand again, or as they were sent.
-    local on = RPF.Languages.Enabled()
-    if languagesWereOn ~= nil and on ~= languagesWereOn then Chat.Refresh() end
-    languagesWereOn = on
+    -- On or off, a tag colour, a language learned: the lines show it.
+    if window and window:IsShown() then Chat.Refresh() end
 end)
 
 -- The words of a line in an RP language came after the line: show them now.

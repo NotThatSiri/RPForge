@@ -18,6 +18,9 @@ Languages part 2: speaking.
   same from chat.
 - **Languages on/off**: one switch for the whole system, at the top of the language menu above the RP chat box
   (or /rpf lang on|off). Off, you speak plainly and others' lines show just as they were sent.
+- **Coloured language tags**: [Thalassian], [Dwarven]... show in their own colour in the RP chat and the game's
+  chat window, whether or not you understand them (Glyphic's palette). Change a colour with the swatch on
+  Profile > Languages (right-click for the default), or turn colours off there. Only you see your colours.
 
 ### Changed
 - Accents and languages work while you are In Character **or Looking for RP**, and with **Keep Total RP 3**

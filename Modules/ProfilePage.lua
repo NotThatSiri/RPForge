@@ -636,6 +636,8 @@ local function FillLanguages()
             row.slider:SetValue(l.fluency)
             row.slider.quiet = false
             row.value:SetText(l.fluency .. "%")
+            local r, g, b = HexToRGB(L.Hex(l.id))
+            row.swatch.fill:SetVertexColor(r or 1, g or 1, b or 1, 1)
             row.mother:SetShown(l.id ~= mother)
             row.motherText:SetShown(l.id == mother)
             row.slider:SetEnabled(l.id ~= mother)
@@ -685,6 +687,15 @@ local function BuildLanguages(frame, width)
         GameTooltip:Show()
     end)
     reset:SetScript("OnLeave", function() GameTooltip:Hide() end)
+    local colours = UI.Toggle(frame, "Colour language tags",
+        "[Thalassian], [Dwarven]... in their own colour in your chat, whether or not you understand them.",
+        function() return RPF.db.settings.languageColours ~= false end,
+        function(on)
+            RPF.db.settings.languageColours = on and true or false
+            RPF.Send("LANGUAGES_CHANGED")
+        end)
+    colours:SetPoint("LEFT", reset, "RIGHT", 20, 0)
+    colours:SetWidth(260)
 
     page.languageRows = {}
     local previous = add
@@ -692,9 +703,33 @@ local function BuildLanguages(frame, width)
         local row = CreateFrame("Frame", nil, frame)
         row:SetSize(width, 26)
         row:SetPoint("TOPLEFT", previous, "BOTTOMLEFT", 0, i == 1 and -14 or -4)
+        -- The colour of its [Language] tag in chat: click to change, right-click for the default.
+        row.swatch = CreateFrame("Button", nil, row, UI.BACKDROP_TEMPLATE)
+        row.swatch:SetSize(18, 18)
+        row.swatch:SetPoint("LEFT", 0, 0)
+        UI.Backdrop(row.swatch, "panelAlt", "border")
+        row.swatch.fill = row.swatch:CreateTexture(nil, "ARTWORK")
+        row.swatch.fill:SetTexture(UI.WHITE)
+        row.swatch.fill:SetPoint("TOPLEFT", 2, -2)
+        row.swatch.fill:SetPoint("BOTTOMRIGHT", -2, 2)
+        row.swatch:RegisterForClicks("LeftButtonUp", "RightButtonUp")
+        row.swatch:SetScript("OnClick", function(_, button)
+            if not row.id then return end
+            local id = row.id
+            if button == "RightButton" then L.SetHex(id, nil) return end
+            PickColor(L.Hex(id), function(hex) L.SetHex(id, hex) end)
+        end)
+        row.swatch:SetScript("OnEnter", function(self)
+            GameTooltip:SetOwner(self, "ANCHOR_TOP")
+            GameTooltip:AddLine("Tag colour")
+            GameTooltip:AddLine("The colour of [" .. L.Name(row.id) .. "] in your chat. Click to change it, right-click "
+                .. "for the default. Only you see your colours.", 0.9, 0.9, 0.9, true)
+            GameTooltip:Show()
+        end)
+        row.swatch:SetScript("OnLeave", function() GameTooltip:Hide() end)
         row.name = UI.Text(row, "", 12, "text")
-        row.name:SetPoint("LEFT", 0, 0)
-        row.name:SetWidth(200)
+        row.name:SetPoint("LEFT", row.swatch, "RIGHT", 8, 0)
+        row.name:SetWidth(176)
         row.name:SetJustifyH("LEFT")
         row.slider = UI.Slider(row, 0, 100, function(value)
             if row.slider.quiet or not row.id then return end
