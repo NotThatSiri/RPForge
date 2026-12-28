@@ -1,0 +1,535 @@
+-- RP Forge: languages (0.10).
+--
+-- Speaking a language: what you say in the RP chat box (and the game's chat box) is turned into the
+-- language you speak, by Glyphic's engine (Glyph/Language.lua). How much of it depends on your fluency;
+-- words you don't know yet fall back to your mother tongue. *actions*, (OOC) and links stay English.
+--
+-- Each profile keeps its own languages, so a character played as a High Elf speaks Thalassian whatever its
+-- game race: persona.tongues = { [languageId] = fluency 0..100 }, persona.speaking = languageId,
+-- persona.mother = languageId. Without them yet, they come from the race written on the profile (or the
+-- game race when that's empty): see Defaults.
+--
+-- So others can read it: before the line goes out, RP Forge sends RP Forge users who can hear it the real
+-- words ("LG": a key for the line and the real words per language, in parts when long). Their RP Forge
+-- shows the line in the words of the languages they know. Glyphic users get Glyphic's own message too when
+-- it fits (they can't read longer lines; that's Glyphic's limit).
+local _, RPF = ...
+
+local Languages = {}
+RPF.Languages = Languages
+
+local G = RPF.Glyph
+local Lang = G and G.Language
+local Comm = RPF.Comm
+
+-- Your languages ---------------------------------------------------------------------------------------
+
+-- Races and the languages they speak: words found in the race on your profile (or the game race), the
+-- mother tongue, and other languages known from the start. First match wins, so "high elf" comes before
+-- "elf". "common" for the Horde means Orcish: a Horde character's everyday tongue.
+local RACES = {
+    { words = { "high elf", "high-elf", "quel'dorei", "queldorei", "quel'thalas" }, mother = "thalassian" },
+    { words = { "blood elf", "sin'dorei", "sindorei" }, mother = "thalassian", also = { "orcish" } },
+    { words = { "void elf", "ren'dorei" }, mother = "thalassian", also = { "common" } },
+    { words = { "nightborne", "shal'dorei" }, mother = "shalassian", also = { "orcish" } },
+    { words = { "night elf", "kaldorei", "kal'dorei" }, mother = "darnassian", also = { "common" } },
+    { words = { "skyborne" }, mother = "skyborne", also = { "common" } },
+    { words = { "dark iron" }, mother = "darkiron", also = { "dwarven", "common" } },
+    { words = { "dwarf", "dwarven", "wildhammer", "bronzebeard" }, mother = "dwarven", also = { "common" } },
+    { words = { "gnome", "gnomish" }, mother = "gnomish", also = { "common" } },
+    { words = { "draenei", "lightforged" }, mother = "draenei", also = { "common" } },
+    { words = { "worgen", "gilnean" }, mother = "gilnean", also = { "common" } },
+    { words = { "kul tiran", "kultiran" }, mother = "common" },
+    { words = { "human" }, mother = "common" },
+    { words = { "pandaren" }, mother = "pandaren" },
+    { words = { "orc", "mag'har" }, mother = "orcish" },
+    { words = { "zandalari" }, mother = "zandali", also = { "orcish" } },
+    { words = { "troll", "darkspear" }, mother = "zandali", also = { "orcish" } },
+    { words = { "tauren", "highmountain" }, mother = "taurahe", also = { "orcish" } },
+    { words = { "forsaken", "undead" }, mother = "gutterspeak", also = { "orcish" } },
+    { words = { "goblin" }, mother = "goblin", also = { "orcish" } },
+    { words = { "vulpera" }, mother = "orcish" },
+}
+-- Game race file names, for a profile with no race written.
+local RACE_FILES = {
+    BloodElf = "blood elf", NightElf = "night elf", VoidElf = "void elf", Nightborne = "nightborne",
+    DarkIronDwarf = "dark iron", Dwarf = "dwarf", Gnome = "gnome", Draenei = "draenei",
+    LightforgedDraenei = "draenei", Worgen = "worgen", KulTiran = "kul tiran", Human = "human",
+    Pandaren = "pandaren", Orc = "orc", MagharOrc = "orc", Troll = "troll", ZandalariTroll = "zandalari",
+    Tauren = "tauren", HighmountainTauren = "tauren", Scourge = "forsaken", Goblin = "goblin",
+    Vulpera = "vulpera",
+}
+
+local function Valid(id) return Lang ~= nil and type(id) == "string" and Lang.IsValid(id) end
+
+local function Persona()
+    local Profiles = RPF.Profiles
+    return Profiles and Profiles.GetActive() and Profiles.GetPersona() or nil
+end
+
+local function RaceText()
+    local profile = RPF.Profiles and RPF.Profiles.GetActive()
+    local race = profile and profile.fields and profile.fields.race
+    if type(race) == "string" and strtrim(race) ~= "" then return race:lower() end
+    if type(UnitRace) == "function" then
+        local name, file = UnitRace("player")
+        if type(file) == "string" and RACE_FILES[file] then return RACE_FILES[file] end
+        if type(name) == "string" then return name:lower() end
+    end
+    return ""
+end
+
+-- The languages a character of this race speaks from the start: mother tongue, { [id] = 100 }.
+function Languages.Defaults(race)
+    race = (race or RaceText()):lower()
+    for _, entry in ipairs(RACES) do
+        for _, word in ipairs(entry.words) do
+            if race:find(word, 1, true) then
+                local tongues = { [entry.mother] = 100 }
+                for _, id in ipairs(entry.also or {}) do tongues[id] = 100 end
+                return entry.mother, tongues
+            end
+        end
+    end
+    local faction = type(UnitFactionGroup) == "function" and UnitFactionGroup("player") or nil
+    local common = faction == "Horde" and "orcish" or "common"
+    return common, { [common] = 100 }
+end
+
+-- The active profile's languages, set up from its race the first time.
+local function Mine()
+    local persona = Persona()
+    if not persona then return nil end
+    if type(persona.tongues) ~= "table" then
+        persona.mother, persona.tongues = Languages.Defaults()
+        persona.speaking = persona.speaking or persona.mother
+    end
+    return persona
+end
+
+function Languages.Name(id)
+    if not Valid(id) then return tostring(id or "?") end
+    return Lang.GetLanguageName(id) or id
+end
+
+-- Fluency in a language, 0..100.
+function Languages.Fluency(id)
+    local persona = Mine()
+    if not persona or not id then return 0 end
+    return math.max(0, math.min(100, tonumber(persona.tongues[id]) or 0))
+end
+
+function Languages.SetFluency(id, value)
+    local persona = Mine()
+    if not persona or not Valid(id) then return end
+    value = math.max(0, math.min(100, math.floor((tonumber(value) or 0) + 0.5)))
+    persona.tongues[id] = value > 0 and value or nil
+    if persona.speaking == id and value == 0 then persona.speaking = persona.mother end
+    RPF.Profiles.PersonaChanged()
+    RPF.Send("LANGUAGES_CHANGED")
+end
+
+-- The languages you know: a list of { id, name, fluency }, mother tongue first, then by name.
+function Languages.Known()
+    local persona, list = Mine(), {}
+    if not persona then return list end
+    for id, value in pairs(persona.tongues) do
+        if Valid(id) and (tonumber(value) or 0) > 0 then
+            list[#list + 1] = { id = id, name = Languages.Name(id), fluency = Languages.Fluency(id) }
+        end
+    end
+    table.sort(list, function(a, b)
+        if (a.id == persona.mother) ~= (b.id == persona.mother) then return a.id == persona.mother end
+        return a.name < b.name
+    end)
+    return list
+end
+
+function Languages.Mother()
+    local persona = Mine()
+    return persona and persona.mother or nil
+end
+
+-- The language you speak now, or nil for plain speech.
+function Languages.Speaking()
+    local persona = Mine()
+    local id = persona and persona.speaking
+    if id == "none" or not Valid(id) then return nil end
+    return id
+end
+
+function Languages.SetSpeaking(id)
+    local persona = Mine()
+    if not persona then return end
+    persona.speaking = (id and Valid(id)) and id or "none"
+    RPF.Profiles.PersonaChanged()
+    RPF.Send("LANGUAGES_CHANGED")
+end
+
+-- A language by id or name ("thalassian", "Thalassian", "darn" ...), or nil.
+function Languages.Find(text)
+    if not Lang or type(text) ~= "string" then return nil end
+    text = strtrim(text):lower()
+    if text == "" then return nil end
+    if Lang.IsValid(text) then return text end
+    local best
+    for _, l in ipairs(Lang.GetAllLanguages and Lang.GetAllLanguages() or Lang.GetLanguages()) do
+        local name = (l.name or ""):lower()
+        if name == text then return l.id end
+        if not best and name:sub(1, #text) == text then best = l.id end
+    end
+    return best
+end
+
+-- Speaking ----------------------------------------------------------------------------------------------
+
+-- Is speaking languages on now? Only In Character, like accents.
+function Languages.Active()
+    if not Lang or RPF.db.settings.languages == false then return false end
+    return RPF.Accents == nil or RPF.Accents.IsIC()
+end
+
+-- A short number for a line, the same on both sides (the line as it arrives, without its [Language] tag).
+local function Key(body)
+    local h = 5381
+    for i = 1, #body do h = (h * 33 + body:byte(i)) % 4294967296 end
+    return string.format("%08x%02x", h, #body % 256)
+end
+Languages.Key = Key
+
+-- Strip a leading "[Thalassian] " tag; returns the body and the tag (or nil).
+local function Untag(text)
+    local tag, body = text:match("^%[([^%]]+)%]%s+(.*)$")
+    if tag then return body, tag end
+    return text, nil
+end
+Languages.Untag = Untag
+
+-- Turn one post into the language you speak. Returns the line to send and what each language in it says
+-- ({ [id] = text }), or nil when nothing changed. Emotes: only the "quoted" words. accentFn(text) puts the
+-- accent on what stays English.
+function Languages.TranslatePost(text, mode, accentFn)
+    local speaking = Languages.Speaking()
+    local mother = Languages.Mother()
+    if not speaking and not mother then return nil end
+    local strength = speaking and Languages.Fluency(speaking) or 0
+    local motherId = (mother and mother ~= speaking) and mother or nil
+    local langId = speaking or "common"
+
+    local function One(piece)
+        local marked, marks, meta = Lang.TranslateMarked(piece, strength, langId, motherId, 100, "common")
+        if not marks then return nil end
+        if accentFn then marked = accentFn(marked) end
+        local out = Lang.RestoreMarked(marked, marks)
+        local reveals = {}
+        for _, id in ipairs(meta.order) do reveals[id] = Lang.RevealMarked(marked, marks, meta, id) end
+        return out, reveals, meta
+    end
+
+    if mode == "EMOTE" then
+        -- Every other piece between straight quotes is speech; the narration stays as written.
+        local pieces, inside = {}, false
+        for piece in (text .. '"'):gmatch('([^"]*)"') do
+            pieces[#pieces + 1] = { text = piece, speech = inside }
+            inside = not inside
+        end
+        local wire, perId, ids, any = {}, {}, {}, false
+        for i, p in ipairs(pieces) do
+            local out, r
+            if p.speech and p.text ~= "" then out, r = One(p.text) end
+            if out then
+                any = true
+                wire[i] = out
+                for id, reveal in pairs(r) do
+                    if not perId[id] then perId[id] = {}; ids[#ids + 1] = id end
+                    perId[id][i] = reveal
+                end
+            else
+                wire[i] = (p.speech and accentFn) and accentFn(p.text) or p.text
+            end
+        end
+        if not any then return nil end
+        local function Join(parts)
+            local t = {}
+            for i = 1, #pieces do t[i] = parts[i] or wire[i] end
+            return table.concat(t, '"')
+        end
+        local reveals = {}
+        for _, id in ipairs(ids) do reveals[id] = Join(perId[id]) end
+        return Join(wire), reveals
+    end
+
+    local out, reveals, meta = One(text)
+    if not out then return nil end
+    -- The tag says which tongue (the first one in the line); Glyphic users read it too.
+    local tag = "[" .. Languages.Name(meta.order[1]) .. "] "
+    return tag .. out, reveals
+end
+
+-- Who can hear a line in this mode: a list of { channel, target }.
+local function Audience(mode, target)
+    local list = {}
+    if mode == "WHISPER" then
+        if target then list[#list + 1] = { "WHISPER", target } end
+        return list
+    end
+    if mode == "GUILD" or mode == "OFFICER" then
+        list[#list + 1] = { "GUILD" }
+        return list
+    end
+    local group = Comm.GroupChannel()
+    if mode == "PARTY" or mode == "RAID" or mode == "PARTY_LEADER" or mode == "RAID_LEADER" then
+        if group then list[#list + 1] = { group } end
+        return list
+    end
+    -- Say, yell, emote: your group, and RP Forge users near you who aren't in it.
+    if group then list[#list + 1] = { group } end
+    local Chat = RPF.GetModule and RPF.GetModule("RPChat")
+    local nearby = Chat and Chat.NearbyForgeUsers and Chat.NearbyForgeUsers() or {}
+    for _, name in ipairs(nearby) do
+        local short = Ambiguate and Ambiguate(name, "none") or name
+        local grouped = UnitInRaid and (UnitInRaid(short) or UnitInParty(short))
+        if not (group and grouped) then list[#list + 1] = { "WHISPER", name } end
+    end
+    return list
+end
+
+-- What you said, by key: kept for your own lines, and what others' RP Forge told you.
+local heard = {}   -- heard[key] = { at = GetTime(), sender = short name or nil for you, reveals = {}, mine }
+local HEARD_FOR = 120
+
+local function Forget()
+    local now = GetTime()
+    for key, entry in pairs(heard) do
+        if now - entry.at > HEARD_FOR then heard[key] = nil end
+    end
+end
+
+local SEP, EQ = "\031", "\029"
+
+-- Tell those who can hear it what the line says, before it goes out. wire: the line exactly as sent.
+function Languages.Share(wire, reveals, mode, target)
+    local body = Untag(wire)
+    local key = Key(body)
+    Forget()
+    heard[key] = { at = GetTime(), reveals = reveals, mine = true }
+    local parts = { key }
+    for id, text in pairs(reveals) do parts[#parts + 1] = id .. EQ .. text end
+    local payload = table.concat(parts, SEP)
+    for _, to in ipairs(Audience(mode, target)) do
+        Comm.SendLong("LG", payload, to[1], to[2])
+    end
+    -- Glyphic's own message, for Glyphic users (only when it fits in one).
+    local glyphic = mode == "SAY" or mode == "YELL" or mode == "EMOTE" or mode == "PARTY" or mode == "RAID"
+        or mode == "GUILD" or mode == "WHISPER"
+    if glyphic and C_ChatInfo and C_ChatInfo.SendAddonMessage and RPF.db.settings.network then
+        for id, text in pairs(reveals) do
+            local msg = id .. "\001" .. tostring(Languages.Fluency(id)) .. "\001" .. text .. "\001" .. body
+            if #msg <= 240 then
+                local dist = (mode == "WHISPER" and "WHISPER") or ((mode == "GUILD") and "GUILD") or Comm.GroupChannel()
+                if dist then
+                    RPF.SafeCall("glyphic payload", C_ChatInfo.SendAddonMessage, "ToA2", msg, dist,
+                        dist == "WHISPER" and target or nil)
+                end
+            end
+        end
+    end
+end
+
+-- Understanding -----------------------------------------------------------------------------------------
+
+-- Do you understand this language? (Fluency rules come in 0.10.2: for now, fully at 100.)
+function Languages.Understands(id)
+    return Languages.Fluency(id) >= 100
+end
+
+local WORD = G and G.Text and G.Text.WORD or "[%a']+"
+
+-- Several tongues in one line: each reveal gives back only its own words; put together the ones you know.
+local function Merge(wire, list)
+    if #list == 0 then return nil end
+    if #list == 1 then return list[1] end
+    local function Words(s)
+        local out, last = {}, 1
+        for first, word, after in s:gmatch("()(" .. WORD .. ")()") do
+            out[#out + 1] = { gap = s:sub(last, first - 1), word = word }
+            last = after
+        end
+        return out, s:sub(last)
+    end
+    local base, tail = Words(wire)
+    local result = {}
+    for i = 1, #base do result[i] = base[i].word end
+    for _, text in ipairs(list) do
+        local words = Words(text)
+        if #words == #base then
+            for i = 1, #base do
+                if words[i].word ~= base[i].word then result[i] = words[i].word end
+            end
+        else
+            return list[1]
+        end
+    end
+    local out = {}
+    for i = 1, #base do out[#out + 1] = base[i].gap .. result[i] end
+    return table.concat(out) .. tail
+end
+
+-- The line in the words you understand, and the tag, or nil when RP Forge knows nothing of it.
+-- mine: your own line (you always know what you said).
+function Languages.Decode(text, mine)
+    if type(text) ~= "string" or RPF.IsSecret(text) then return nil end
+    local body, tag = Untag(text)
+    local entry = heard[Key(body)]
+    if not entry then return nil end
+    local known = {}
+    for id, reveal in pairs(entry.reveals) do
+        if mine or entry.mine or Languages.Understands(id) then known[#known + 1] = reveal end
+    end
+    local decoded = Merge(body, known)
+    if not decoded or decoded == body then return nil, tag end
+    return decoded, tag
+end
+
+-- What RP Forge users tell us their lines say.
+Comm.On("LG", function(payload, sender)
+    local fields = { strsplit(SEP, payload or "") }
+    local key = fields[1]
+    if not key or key == "" then return end
+    local reveals = {}
+    for i = 2, #fields do
+        local id, text = fields[i]:match("^([^" .. EQ .. "]+)" .. EQ .. "(.*)$")
+        if id and Valid(id) then reveals[id] = text end
+    end
+    Forget()
+    heard[key] = { at = GetTime(), sender = sender, reveals = reveals }
+    RPF.Send("LANGUAGE_HEARD", key, sender)
+end)
+
+-- At most max bytes, never cutting a letter in half.
+function Languages.Fit(text, max)
+    if #text <= max then return text end
+    text = text:sub(1, max)
+    -- A letter of several bytes cut short: drop its first bytes too.
+    local lead = text:match("()[\192-\255][\128-\191]*$")
+    if lead then
+        local b = text:byte(lead)
+        local need = b >= 240 and 4 or b >= 224 and 3 or 2
+        if #text - lead + 1 < need then text = text:sub(1, lead - 1) end
+    end
+    return text
+end
+
+-- The game's chat box and chat window ----------------------------------------------------------------
+
+-- Where lines typed in the game's chat box are spoken in your language.
+local GAME_MODES = { SAY = true, YELL = true, EMOTE = true, PARTY = true, RAID = true, WHISPER = true }
+
+-- Glyphic is still on: let it do the game's chat box, so lines aren't translated twice.
+local function GlyphicSpeaks()
+    local loaded = C_AddOns and C_AddOns.IsAddOnLoaded and C_AddOns.IsAddOnLoaded("Glyphic")
+    return loaded and type(GlyphicDB) == "table" and GlyphicDB.inCharacter == true
+end
+
+local toldGlyphic = false
+local function BeforeSend(_, editBox)
+    if not (editBox and editBox.GetText and editBox.SetText) then return end
+    if RPF.db.settings.languagesGameChat == false or not Languages.Active() then return end
+    if InCombatLockdown and InCombatLockdown() then return end -- the game blocks changing it then
+    local text = editBox:GetText()
+    if type(text) ~= "string" or text == "" or RPF.IsSecret(text) or RPF.Accents.IsOOC(text) then return end
+    local mode = (editBox.GetAttribute and editBox:GetAttribute("chatType")) or "SAY"
+    if not GAME_MODES[mode] then return end
+    if GlyphicSpeaks() then
+        if not toldGlyphic then
+            toldGlyphic = true
+            RPF.Print("Glyphic is speaking for you in the game's chat box, so RP Forge leaves it alone. "
+                .. "Turn Glyphic off (or its In Character) to use RP Forge's languages there.")
+        end
+        return
+    end
+    local target = mode == "WHISPER" and editBox.GetAttribute and editBox:GetAttribute("tellTarget") or nil
+    local accent = (mode == "SAY" or mode == "YELL" or mode == "EMOTE") and function(piece) return RPF.Accents.Apply(piece, "SAY") end or nil
+    local wire, reveals = Languages.TranslatePost(text, mode, accent)
+    if not wire then return end
+    wire = Languages.Fit(wire, 255)
+    Languages.Share(wire, reveals, mode, target)
+    editBox:SetText(wire)
+end
+
+RPF.OnEvent("PLAYER_LOGIN", function()
+    if EventRegistry and EventRegistry.RegisterCallback then
+        RPF.SafeCall("languages pre-send", EventRegistry.RegisterCallback, EventRegistry,
+            "ChatFrame.OnEditBoxPreSendText", BeforeSend, Languages)
+    end
+end)
+
+-- The game's chat window: lines in an RP language in the words you understand.
+local FILTER_EVENTS = {
+    "CHAT_MSG_SAY", "CHAT_MSG_YELL", "CHAT_MSG_EMOTE", "CHAT_MSG_PARTY", "CHAT_MSG_PARTY_LEADER",
+    "CHAT_MSG_RAID", "CHAT_MSG_RAID_LEADER", "CHAT_MSG_WHISPER", "CHAT_MSG_WHISPER_INFORM",
+    "CHAT_MSG_GUILD", "CHAT_MSG_OFFICER",
+}
+local function Filter(_, event, msg, sender, ...)
+    if RPF.IsSecret(msg) or RPF.IsSecret(sender) then return false end
+    local mine = event == "CHAT_MSG_WHISPER_INFORM" or Comm.IsSelf(sender)
+    local decoded, tag = Languages.Decode(msg, mine)
+    if not decoded then return false end
+    return false, (tag and ("[" .. tag .. "] ") or "") .. decoded, sender, ...
+end
+if ChatFrame_AddMessageEventFilter then
+    for _, event in ipairs(FILTER_EVENTS) do ChatFrame_AddMessageEventFilter(event, Filter) end
+end
+
+-- The menu of the language button in the RP chat box: the languages you know, or plain speech.
+function Languages.ShowMenu(owner)
+    local UI = RPF.UI
+    local speaking = Languages.Speaking()
+    local items = {}
+    for _, l in ipairs(Languages.Known()) do
+        local id = l.id
+        items[#items + 1] = { l.name .. "  |cff999999" .. l.fluency .. "%" .. (id == Languages.Mother() and ", mother tongue" or "") .. "|r",
+            function() Languages.SetSpeaking(id) end, checked = speaking == id }
+    end
+    items[#items + 1] = "-"
+    items[#items + 1] = { "Plainly (no language)", function() Languages.SetSpeaking(nil) end, checked = speaking == nil }
+    items[#items + 1] = "-"
+    items[#items + 1] = { "Add a language: /rpf lang add <name>", nil, disabled = true }
+    UI.ShowMenu(owner, items)
+end
+
+-- Slash command ---------------------------------------------------------------------------------------
+
+RPF.AddCommand("lang", "Languages: /rpf lang (list), /rpf lang <name> (speak it), /rpf lang add|remove <name> [fluency]", function(rest)
+    rest = strtrim(rest or "")
+    local verb, more = rest:match("^(%S+)%s*(.*)$")
+    verb = verb and verb:lower()
+    if verb == "add" or verb == "remove" then
+        local name, value = more:match("^(.-)%s*(%d*)$")
+        local id = Languages.Find(name)
+        if not id then RPF.Print("no language called \"" .. (name or "") .. "\".") return end
+        Languages.SetFluency(id, verb == "remove" and 0 or (tonumber(value) or 100))
+        RPF.Print(Languages.Name(id) .. (verb == "remove" and " removed." or (": fluency " .. Languages.Fluency(id) .. "%.")))
+        return
+    end
+    if rest ~= "" then
+        if rest:lower() == "none" or rest:lower() == "off" then
+            Languages.SetSpeaking(nil)
+            RPF.Print("speaking plainly.")
+            return
+        end
+        local id = Languages.Find(rest)
+        if not id then RPF.Print("no language called \"" .. rest .. "\".") return end
+        if Languages.Fluency(id) <= 0 then RPF.Print("you don't know " .. Languages.Name(id) .. " yet (/rpf lang add " .. id .. ").") return end
+        Languages.SetSpeaking(id)
+        RPF.Print("speaking " .. Languages.Name(id) .. ".")
+        return
+    end
+    local parts = {}
+    for _, l in ipairs(Languages.Known()) do
+        parts[#parts + 1] = l.name .. " " .. l.fluency .. "%" .. (l.id == Languages.Mother() and " (mother tongue)" or "")
+    end
+    local speaking = Languages.Speaking()
+    RPF.Print("you know " .. (#parts > 0 and table.concat(parts, ", ") or "no languages") .. ". Speaking: "
+        .. (speaking and Languages.Name(speaking) or "plainly") .. (Languages.Active() and "" or " (only while In Character)") .. ".")
+end)

@@ -22,6 +22,16 @@ local function Chat() return RPF.GetModule("RPChat") end
 -- Newest first. id: stays the same forever (it remembers that you read it). action(): returns the button's
 -- label and what it does, or nil for no button.
 WhatsNew.NOTES = {
+    { id = "speak-languages", version = "0.10.1", title = "Speak a language",
+        body = "While In Character, what you say is spoken in your language: [Thalassian] Fandu lo neph'o. "
+            .. "RP Forge users who know it read your words; everyone else sees the language. *Actions*, (OOC) "
+            .. "and links stay as written, and long posts work too.\n\n"
+            .. "Your languages come from the race on your profile, not your game race, so a High Elf speaks "
+            .. "Thalassian and no Common. Choose what you speak above the RP chat box (\"Speaking: ...\"). "
+            .. "/rpf lang lists yours, /rpf lang add <name> adds one.\n\n"
+            .. "The game's chat box speaks it too. If you still use Glyphic, RP Forge leaves the game's chat box "
+            .. "to it. Fluency, learning and lessons from your friends are coming next.",
+        action = function() return "Open RP chat", function() if RPF.GetModule("RPChat") then RPF.GetModule("RPChat").Show() end end end },
     { id = "glyph-accents", version = "0.10.0", title = "New accents",
         body = "Accents now come from Glyphic, an RP languages addon by JesseMods: Gilnean, Kul Tiran, Draenei, "
             .. "Goblin, Vrykul and Pirate are new, and Dwarven, Orcish and Troll are Glyphic's, with the odd "
