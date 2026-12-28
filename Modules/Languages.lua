@@ -185,7 +185,8 @@ function Languages.Known(all)
     if not persona then return list end
     for id, value in pairs(persona.tongues) do
         local off = Languages.IsOff(id)
-        if Valid(id) and (tonumber(value) or 0) > 0 and (all or not off) then
+        -- (Under 1%, a language you're only starting to pick up by hearing, it isn't on the list yet.)
+        if Valid(id) and (tonumber(value) or 0) >= 1 and (all or not off) then
             list[#list + 1] = { id = id, name = Languages.Name(id), fluency = Languages.Fluency(id), off = off }
         end
     end
@@ -675,6 +676,9 @@ function Languages.AddFluency(id, amount, capped)
     persona.tongues[id] = math.min(100, now + amount)
     -- Only a new whole percent is news (the list, the menu).
     if math.floor(persona.tongues[id]) ~= before then
+        if before == 0 then
+            RPF.Print("you've picked up a few words of " .. Languages.Name(id) .. " (Profile > Languages).")
+        end
         RPF.Profiles.PersonaChanged()
         RPF.Send("LANGUAGES_CHANGED")
     end
