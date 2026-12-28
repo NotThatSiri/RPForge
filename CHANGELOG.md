@@ -2,7 +2,7 @@
 
 All notable changes to RP Forge are listed here. Versions follow [Semantic Versioning](https://semver.org).
 
-## [0.10.4] - Unreleased
+## [0.10.4] - 2026-12-28
 
 Languages part 5: lessons.
 
@@ -17,7 +17,7 @@ Languages part 5: lessons.
 - **Limits**: up to 10% a day from each teacher in each language, and never past the teacher's own fluency.
   Either of you can end the lesson.
 
-## [0.10.3] - Unreleased
+## [0.10.3] - 2026-12-28
 
 Languages part 4: full immersion.
 
@@ -30,7 +30,7 @@ Languages part 4: full immersion.
 - *Actions* and (OOC) always stay readable, and in an emote only the "quoted" words are scrambled. Works in
   both the RP chat and the game's chat window. You still learn from what you hear while it's scrambled.
 
-## [0.10.2] - Unreleased
+## [0.10.2] - 2026-12-28
 
 Languages part 3: understanding and fluency.
 
@@ -50,7 +50,7 @@ Languages part 3: understanding and fluency.
 - Profile > Languages: the chats and switches now sit right under your languages instead of at the bottom,
   and the explanation no longer runs off the window.
 
-## [0.10.1] - Unreleased
+## [0.10.1] - 2026-12-28
 
 Languages part 2: speaking.
 
@@ -85,7 +85,7 @@ Languages part 2: speaking.
 - **The game's chat box** speaks your language too (say, yell, emote, party, raid, whispers). If Glyphic is
   still on, RP Forge leaves the game's chat box to it, so nothing is translated twice.
 
-## [0.10.0] - Unreleased
+## [0.10.0] - 2026-12-28
 
 Languages part 1: the engine and new accents. RP Forge's languages and accents are built on Glyphic by
 JesseMods (MIT licence, see CREDITS.md).
