@@ -618,7 +618,7 @@ end
 
 -- Languages tab ------------------------------------------------------------------------------------------
 
-local LANGUAGE_ROWS = 10
+local LANGUAGE_ROWS = 40
 
 local function FillLanguages()
     local L = RPF.Languages
@@ -651,6 +651,14 @@ local function FillLanguages()
     page.languagesMore:SetText(#known > LANGUAGE_ROWS and ("And " .. (#known - LANGUAGE_ROWS) .. " more: /rpf lang lists them all.") or "")
     page.languagesIC:SetText((L.Enabled() and not L.Active()) and ("You are not In Character, so you speak plainly. Set your status "
         .. (VoiceOnly() and "in Total RP 3." or "on the Status tab.")) or (not L.Enabled() and "Languages are off (turn them on in the language menu above the RP chat box)." or ""))
+    -- The scrolling area is as tall as what's in it (measured once the game has laid it out).
+    local content = page.languagesContent
+    if content and C_Timer then
+        C_Timer.After(0, function()
+            local top, bottom = content:GetTop(), page.languagesIC:GetBottom()
+            if top and bottom then content:SetHeight(math.max(1, top - bottom + 12)) end
+        end)
+    end
 end
 
 local function AddLanguageMenu(owner, showOthers)
@@ -659,7 +667,7 @@ local function AddLanguageMenu(owner, showOthers)
     local items = {}
     for _, l in ipairs(showOthers and others or peoples) do
         local id = l.id
-        items[#items + 1] = { l.name, function() L.SetFluency(id, 100) end }
+        items[#items + 1] = { l.name, function() L.SetFluency(id, 1) end }
     end
     if #items == 0 then items[#items + 1] = { "You know them all", nil, disabled = true } end
     items[#items + 1] = "-"
@@ -671,9 +679,19 @@ local function AddLanguageMenu(owner, showOthers)
     UI.ShowMenu(owner, items)
 end
 
-local function BuildLanguages(frame, width)
+local function BuildLanguages(tab, width)
     page.FillLanguages = FillLanguages
     local L = RPF.Languages
+    -- Everything scrolls, so a long list of languages stays inside the window.
+    local scroll = CreateFrame("ScrollFrame", nil, tab, "UIPanelScrollFrameTemplate")
+    scroll:SetPoint("TOPLEFT", 0, 0)
+    scroll:SetPoint("BOTTOMRIGHT", -22, 0)
+    UI.SkinScrollBar(scroll)
+    width = width - 26
+    local frame = CreateFrame("Frame", nil, scroll)
+    frame:SetSize(width, 600)
+    scroll:SetScrollChild(frame)
+    page.languagesContent = frame
     local label = UI.Text(frame, "YOUR LANGUAGES", 10, "muted")
     label:SetPoint("TOPLEFT", 0, 0)
     local add = UI.Button(frame, "+ Add a language", 150, 26, "primary")
@@ -855,8 +873,8 @@ local function BuildLanguages(frame, width)
     page.languagesIC:SetPoint("TOPLEFT", hint, "BOTTOMLEFT", 0, -10)
     page.languagesIC:SetWidth(width)
     page.languagesIC:SetJustifyH("LEFT")
-    frame:SetScript("OnShow", FillLanguages)
-    RPF.Listen("LANGUAGES_CHANGED", function() if frame:IsVisible() then FillLanguages() end end)
+    tab:SetScript("OnShow", FillLanguages)
+    RPF.Listen("LANGUAGES_CHANGED", function() if tab:IsVisible() then FillLanguages() end end)
     FillLanguages()
 end
 

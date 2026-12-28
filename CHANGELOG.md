@@ -2,6 +2,16 @@
 
 All notable changes to RP Forge are listed here. Versions follow [Semantic Versioning](https://semver.org).
 
+## [0.10.5] - 2026-12-28
+
+### Fixed
+- Profile > Languages scrolls: with many languages the list and the switches below it no longer run out of
+  the window. All your languages are listed there now (up to 40), not just the first 10.
+
+### Changed
+- **+ Add a language** (and `/rpf lang add <name>` without a number) adds it at 1% (A few words) instead of 100%: learn it by hearing or in lessons, or drag
+  its slider to set how well your character knows it.
+
 ## [0.10.4] - 2026-12-28
 
 Languages part 5: lessons.

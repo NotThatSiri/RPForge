@@ -997,7 +997,7 @@ RPF.AddCommand("lang", "Languages: /rpf lang (list), /rpf lang <name> (speak it)
         local name, value = more:match("^(.-)%s*(%d*)$")
         local id = Languages.Find(name)
         if not id then RPF.Print("no language called \"" .. (name or "") .. "\".") return end
-        Languages.SetFluency(id, verb == "remove" and 0 or (tonumber(value) or 100))
+        Languages.SetFluency(id, verb == "remove" and 0 or (tonumber(value) or 1))
         RPF.Print(Languages.Name(id) .. (verb == "remove" and " removed." or (": fluency " .. Languages.Fluency(id) .. "%.")))
         return
     end
