@@ -22,6 +22,48 @@ local function Chat() return RPF.GetModule("RPChat") end
 -- Newest first. id: stays the same forever (it remembers that you read it). action(): returns the button's
 -- label and what it does, or nil for no button.
 WhatsNew.NOTES = {
+    { id = "lessons", version = "0.10.4", title = "Language lessons",
+        body = "Teach a friend a language you're Fluent in (75% or more): right-click them and pick Teach "
+            .. "Thalassian, or use Teach my target on Profile > Languages. If they say yes, a 30-minute lesson "
+            .. "starts.\n\n"
+            .. "While it runs, what you say in that language teaches them more than usual, and you can give them "
+            .. "words to guess: they see the word in the language and pick its meaning from four. A right answer is "
+            .. "worth 1%. Up to 10% a day from each teacher, and never past the teacher's own fluency.",
+        action = function() return "Open Languages", function() UI.OpenProfile("languages") end end },
+    { id = "immersion", version = "0.10.3", title = "Full immersion",
+        body = "Turn on Full immersion on Profile > Languages and what others say in a language you don't fully "
+            .. "know is scrambled, the way the game scrambles a language you don't speak. That counts Common too: "
+            .. "a High Elf with 1% Common sees almost nothing, and reads more as they learn it.\n\n"
+            .. "Pick the chats it works in: Say, Yell and Emote at first, so party and raid chat stay readable. "
+            .. "*Actions* and (OOC) always stay readable.",
+        action = function() return "Open Languages", function() UI.OpenProfile("languages") end end },
+    { id = "language-fluency", version = "0.10.2", title = "Fluency and learning by hearing",
+        body = "Fluency now decides how much you understand: at 50% you read about half the words of a line in "
+            .. "that language, at 100% all of it. The same number says how much of it you speak.\n\n"
+            .. "You learn by hearing: every word you hear teaches you a little, at most 3% a day for each "
+            .. "language. That counts the game's own speech too, so a High Elf who doesn't know Common slowly "
+            .. "picks it up. Each language shows its rank (A few words, Basics, Conversational, Fluent, Native) "
+            .. "on Profile > Languages.",
+        action = function() return "Open Languages", function() UI.OpenProfile("languages") end end },
+    { id = "speak-languages", version = "0.10.1", title = "Speak a language",
+        body = "While In Character, what you say is spoken in your language: [Thalassian] Fandu lo neph'o. "
+            .. "RP Forge users who know it read your words; everyone else sees the language. *Actions*, (OOC) "
+            .. "and links stay as written, and long posts work too.\n\n"
+            .. "Your languages come from the race on your profile, not your game race, so a High Elf speaks "
+            .. "Thalassian and no Common. Choose what you speak above the RP chat box (\"Speaking: ...\"); add "
+            .. "languages, set their fluency and unlearn the ones you don't want in that list on Profile > "
+            .. "Languages.\n\n"
+            .. "The game's chat box speaks it too. If you still use Glyphic, RP Forge leaves the game's chat box "
+            .. "to it. Fluency, learning and lessons from your friends are coming next.",
+        action = function() return "Open Languages", function() UI.OpenProfile("languages") end end },
+    { id = "glyph-accents", version = "0.10.0", title = "New accents",
+        body = "Accents now come from Glyphic, an RP languages addon by JesseMods: Gilnean, Kul Tiran, Draenei, "
+            .. "Goblin, Vrykul and Pirate are new, and Dwarven, Orcish and Troll are Glyphic's, with the odd "
+            .. "flourish at the end of a line. If you picked Dwarven, Orcish or Trollish before, you have the new "
+            .. "one already. Gnomish, Kaldorei, Forsaken, Tauren and your own accents stay.\n\n"
+            .. "Pick yours on your profile's Voice tab (Light, Medium or Strong). Languages are coming next: "
+            .. "speaking Thalassian, Dwarven and more, with fluency and lessons from your friends.",
+        action = function() return "Open Voice", function() UI.OpenWindow("profile") end end },
     { id = "npcs", version = "0.9.3", title = "NPCs and Wanted bounties",
         body = "World > NPCs keeps the people of your stories, like places: target a game NPC and click + My "
             .. "target, or click + My own for a character you make up (target whoever plays them). Give them a "

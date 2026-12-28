@@ -275,6 +275,22 @@ end
 
 local function Body(msg, view)
     local text = msg.text or ""
+    -- A line in an RP language: its [Language] tag apart (put back in its colour at the end), and the words you
+    -- understand when RP Forge was told them.
+    local L, tongueTag = RPF.Languages, nil
+    if L and L.Enabled() then
+        if msg.decoded then
+            text, tongueTag = msg.decoded, msg.tongue
+        else
+            local body, tag = L.Untag(text)
+            if tag and L.TagLanguage(tag) then
+                text, tongueTag = body, tag
+            elseif not tag and msg.guid ~= UnitGUID("player") and type(msg.text) == "string" and not RPF.IsSecret(msg.text) then
+                -- A plain line in a language you don't fully know: scrambled with full immersion.
+                text = L.Immerse(text, msg.kind, msg.languageId) or text
+            end
+        end
+    end
     if msg.kind == "TEXT_EMOTE" then
         -- "Kiri waves at you." -> "waves at you." under Kiri's name.
         local short = ShortName(msg.sender)
@@ -291,6 +307,7 @@ local function Body(msg, view)
     text = Decorate(text, msg.kind, ooc)
     -- "[RP item: ...]" as a link (Links.lua).
     if RPF.Links then text = RPF.Links.Render(text, msg.sender) end
+    if tongueTag then text = L.ColourTag(tongueTag) .. " " .. text end
     -- Names in their colour; yours (not in your own messages or whispers) in the accent colour.
     local mentioned = false
     if Mentions.HighlightOn() then
@@ -882,8 +899,10 @@ local function TypingWhere(mode)
     if GROUP_MODES[mode] then return mode end
 end
 
--- Split text into posts of at most 255 letters, at spaces, each ending in " (1/3)" when there are several.
-function Chat.SplitPost(text)
+-- Split text into posts of at most 255 letters (or maxLength), at spaces, each ending in " (1/3)" when
+-- there are several.
+function Chat.SplitPost(text, maxLength)
+    local MAX_LENGTH = maxLength or MAX_LENGTH
     -- (In brackets: gsub also gives the count, and strtrim would take that as the letters to trim, so "15 sec"
     -- lost its 1.)
     text = strtrim(((text or ""):gsub("[\r\n]+", " "):gsub("%s+", " ")))
@@ -904,6 +923,28 @@ function Chat.SplitPost(text)
     end
     for i, part in ipairs(parts) do parts[i] = part .. " (" .. i .. "/" .. #parts .. ")" end
     return parts
+end
+
+-- What a post becomes, ready to send: the accent, and the language you speak (Languages.lua), split into
+-- posts. Each translated part is shared with RP Forge users who can hear it, so they can read it.
+local TAG_ROOM = 30 -- "[Thalassian] " in front of each part
+function Chat.SpeakParts(text, mode, target)
+    local L = RPF.Languages
+    local translating = L and L.Active() and L.SpeaksIn(mode) and L.Speaking() and not RPF.Accents.IsOOC(text)
+    if not translating then return Chat.SplitPost(RPF.Accents.Apply(text, mode)) end
+    local out = {}
+    local function Accent(piece) return RPF.Accents.Apply(piece, "SAY") end
+    for _, part in ipairs(Chat.SplitPost(text, MAX_LENGTH - TAG_ROOM)) do
+        local wire, reveals = L.TranslatePost(part, mode, Accent)
+        if wire then
+            wire = L.Fit(wire, MAX_LENGTH)
+            L.Share(wire, reveals, mode, target)
+            out[#out + 1] = wire
+        else
+            out[#out + 1] = L.Fit(RPF.Accents.Apply(part, mode), MAX_LENGTH)
+        end
+    end
+    return out
 end
 
 -- Send what's in the typing box. Called straight from the Enter key: outside instances the game only
@@ -1017,8 +1058,7 @@ local function SendFromBox(box)
         if window and window.ShowMode then window.ShowMode() end
     end
     local mode = CurrentMode()
-    text = RPF.Accents.Apply(text, mode)
-    for _, part in ipairs(Chat.SplitPost(text)) do
+    for _, part in ipairs(Chat.SpeakParts(text, mode)) do
         SendChatMessage(part, mode)
     end
     box:SetText("")
@@ -1423,8 +1463,28 @@ local function Build()
         GameTooltip:Hide()
     end)
     window.accentButton = accentButton
+    -- Left of it: the language you speak (click to change it).
+    local languageButton = CreateFrame("Button", nil, input)
+    languageButton:SetHeight(16)
+    languageButton:SetPoint("RIGHT", accentButton, "LEFT", -12, 0)
+    languageButton.label = UI.Text(languageButton, "", 11, "muted", "RIGHT")
+    languageButton.label:SetPoint("RIGHT", 0, 0)
+    languageButton:SetScript("OnClick", function(self) RPF.Languages.ShowMenu(self) end)
+    languageButton:SetScript("OnEnter", function(self)
+        UI.SetTextColor(self.label, "accent")
+        GameTooltip:SetOwner(self, "ANCHOR_TOP")
+        GameTooltip:AddLine("Language")
+        GameTooltip:AddLine("What you say is spoken in this language while In Character. RP Forge users who know it read "
+            .. "your words; others see the language. *Actions* and (OOC) stay as written. Click to choose.", 0.9, 0.9, 0.9, true)
+        GameTooltip:Show()
+    end)
+    languageButton:SetScript("OnLeave", function(self)
+        UI.SetTextColor(self.label, "muted")
+        GameTooltip:Hide()
+    end)
+    window.languageButton = languageButton
     window.parts = UI.Text(input, "", 10, "muted", "RIGHT")
-    window.parts:SetPoint("RIGHT", accentButton, "LEFT", -10, 0)
+    window.parts:SetPoint("RIGHT", languageButton, "LEFT", -10, 0)
     local box = CreateFrame("EditBox", nil, boxFrame)
     box:SetMultiLine(true)
     box:SetAutoFocus(false)
@@ -1461,6 +1521,17 @@ local function Build()
         local accent, active = RPF.Accents.Describe()
         window.accentButton.label:SetText("Accent: " .. (accent or "none") .. ((accent and not active) and " (off while not IC)" or ""))
         window.accentButton:SetWidth(window.accentButton.label:GetStringWidth() + 4)
+        local L = RPF.Languages
+        if L then
+            local speaking = L.Speaking()
+            if not L.Enabled() then
+                window.languageButton.label:SetText("Languages: off")
+            else
+                window.languageButton.label:SetText("Speaking: " .. (speaking and L.Name(speaking) or "plainly")
+                    .. ((speaking and not L.Active()) and " (off while not IC)" or ""))
+            end
+            window.languageButton:SetWidth(window.languageButton.label:GetStringWidth() + 4)
+        end
         window.parts:SetText(count > 1 and (count .. " posts") or "")
     end
     ShowMode()
@@ -1762,13 +1833,16 @@ end
 -- Receiving ----------------------------------------------------------------------------------------------
 
 local lastAsked = {}
-local function OnChat(event, text, sender, language, _, _, _, _, _, _, _, _, guid)
+local function OnChat(event, text, sender, language, _, _, _, _, _, _, languageId, _, guid)
     if not RPF.char then return end
     local kind = EVENTS[event]
     if kind == "WHISPER" and type(sender) == "string" and not RPF.IsSecret(sender) then lastWhisperFrom = sender end
     if kind == "WHISPER" or kind == "WHISPER_INFORM" then RememberWhisper(sender) end
     if KIND_SETTING[kind] and not RPF.db.settings[KIND_SETTING[kind]] then return end
-    local msg = { at = time(), kind = kind, sender = sender, guid = guid, text = text, language = language }
+    local msg = { at = time(), kind = kind, sender = sender, guid = guid, text = text, language = language,
+        languageId = (type(languageId) == "number" and not RPF.IsSecret(languageId)) and languageId or nil }
+    -- A line in an RP language: the words you understand (Languages.lua), when RP Forge was told them.
+    if RPF.Languages then msg.decoded, msg.tongue = RPF.Languages.Decode(text, guid == UnitGUID("player")) end
     if kind == "WHISPER_INFORM" then
         -- A whisper you sent: you are the speaker, the other person is who it went to.
         msg.sender, msg.guid = RPF.PlayerName("player") or UnitName("player"), UnitGUID("player")
@@ -1837,6 +1911,26 @@ function Chat.AddLocal(msg)
     end
     if RPF.ChatLog then RPF.ChatLog.OnMessage(msg) end
 end
+
+RPF.Listen("LANGUAGES_CHANGED", function()
+    if window and window.UpdateCorner then window.UpdateCorner() end
+    -- On or off, a tag colour, a language learned: the lines show it.
+    if window and window:IsShown() then Chat.Refresh() end
+end)
+
+-- The words of a line in an RP language came after the line: show them now.
+RPF.Listen("LANGUAGE_HEARD", function(key)
+    local L = RPF.Languages
+    local changed = false
+    for i = #messages, math.max(1, #messages - 30), -1 do
+        local m = messages[i]
+        if not m.decoded and type(m.text) == "string" and not RPF.IsSecret(m.text) and L.Key((L.Untag(m.text))) == key then
+            m.decoded, m.tongue = L.Decode(m.text, m.guid == UnitGUID("player"))
+            if m.decoded then changed = true end
+        end
+    end
+    if changed then Chat.Refresh() end
+end)
 
 -- Names arrive after the first message: show them as soon as they do.
 local refreshPending = false

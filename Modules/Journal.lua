@@ -452,6 +452,9 @@ function Journal.MenuItems(name, unit)
     else
         items[#items + 1] = { "Add to Journal", function() Journal.Add(name, unit) end }
     end
+    if RPF.Lessons then
+        for _, item in ipairs(RPF.Lessons.MenuItems(name)) do items[#items + 1] = item end
+    end
     return items
 end
 

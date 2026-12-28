@@ -2,7 +2,7 @@
 ## Title: RP Forge
 ## Notes: Roleplay tools for WoW Forever: character sheet, chat, places, items, quests and more. Works with Total RP 3.
 ## Author: NotThatSiri
-## Version: 0.9.4
+## Version: 0.10.4
 ## X-License: Apache-2.0
 ## SavedVariables: RPForgeDB
 ## SavedVariablesPerCharacter: RPForgeCharDB
@@ -23,6 +23,12 @@ Core\Data.lua
 Core\Slash.lua
 Core\Comm.lua
 
+Glyph\Glyph.lua
+Glyph\Language.lua
+Glyph\BlizzardWords.lua
+Glyph\Immersion.lua
+Glyph\Accent.lua
+
 UI\Theme.lua
 UI\Widgets.lua
 UI\MainWindow.lua
@@ -42,6 +48,8 @@ Modules\ChatSettings.lua
 Modules\Appearance.lua
 Modules\BugReport.lua
 Modules\Accents.lua
+Modules\Languages.lua
+Modules\Lessons.lua
 Modules\ProfilePage.lua
 Modules\BackgroundPage.lua
 Modules\AccentEditor.lua

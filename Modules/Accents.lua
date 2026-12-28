@@ -25,34 +25,6 @@ Accents.STRENGTH_NAMES = { "Light", "Medium", "Strong" }
 
 Accents.LIST = {
     -- Alliance -----------------------------------------------------------------------------------
-    -- Dwarven: how the game writes its dwarves (Falstad, Kurdran, quest text). Mostly plain English with
-    -- a few markers; no Scots words (ken, aboot, bairn) that players wouldn't recognise.
-    --   Light: ye, yer, me, aye, lad/lass, -in'.  Medium: fer, tae, wi', an', 'em, 'tis, wee.
-    --   Strong: th', o', nae, och, cannae, dinnae, laddie/lassie.
-    -- "friend", "mate", "buddy" and "pal" become lad or lass (laddie or lassie at Strong) from your
-    -- target's gender; with no target they stay.
-    { key = "dwarven", name = "Dwarven", side = "Alliance", races = { Dwarf = true },
-        words = { "dwarf", "dwarven", "wildhammer", "bronzebeard", "dark iron", "ironforge" }, ladLass = { friend = true, mate = true, buddy = true, pal = true },
-        rules = {
-        { 1, "you", "ye" }, { 1, "your", "yer" }, { 1, "yours", "yers" }, { 1, "yourself", "yerself" },
-        { 1, "yourselves", "yerselves" }, { 1, "you're", "ye're" }, { 1, "you've", "ye've" }, { 1, "you'll", "ye'll" },
-        { 1, "my", "me" }, { 1, "myself", "meself" }, { 1, "yes", "aye" }, { 1, "yeah", "aye" }, { 1, "yep", "aye" },
-        { 1, "boy", "lad" }, { 1, "boys", "lads" }, { 1, "girl", "lass" }, { 1, "girls", "lasses" }, { 1, "guys", "lads" },
-        { 1, "ing", "in'", "end" },
-        { 2, "for", "fer" }, { 2, "to", "tae" }, { 2, "with", "wi'" }, { 2, "and", "an'" }, { 2, "them", "'em" },
-        { 2, "it's", "'tis" }, { 2, "little", "wee" }, { 2, "small", "wee" }, { 2, "tiny", "wee" },
-        { 3, "the", "th'" }, { 3, "of", "o'" }, { 3, "no", "nae" }, { 3, "nope", "nae" }, { 3, "not", "nae" },
-        { 3, "oh", "och" },
-        { 3, "can't", "cannae" }, { 3, "cant", "cannae" }, { 3, "cannot", "cannae" },
-        { 3, "don't", "dinnae" }, { 3, "dont", "dinnae" }, { 3, "didn't", "didnae" }, { 3, "didnt", "didnae" },
-        { 3, "won't", "willnae" }, { 3, "wouldn't", "wouldnae" }, { 3, "wouldnt", "wouldnae" },
-        { 3, "couldn't", "couldnae" }, { 3, "couldnt", "couldnae" }, { 3, "shouldn't", "shouldnae" },
-        { 3, "shouldnt", "shouldnae" }, { 3, "isn't", "isnae" }, { 3, "isnt", "isnae" },
-        { 3, "wasn't", "wasnae" }, { 3, "wasnt", "wasnae" }, { 3, "doesn't", "doesnae" }, { 3, "doesnt", "doesnae" },
-        { 3, "haven't", "havenae" }, { 3, "havent", "havenae" }, { 3, "hasn't", "hasnae" }, { 3, "hasnt", "hasnae" },
-        { 3, "aren't", "arenae" }, { 3, "arent", "arenae" }, { 3, "weren't", "werenae" }, { 3, "werent", "werenae" },
-        { 3, "boy", "laddie" }, { 3, "girl", "lassie" },
-    } },
     { key = "gnomish", name = "Gnomish", side = "Alliance", races = { Gnome = true }, words = { "gnome", "gnomish" },
         rules = {
         { 1, "wow", "fascinating" }, { 1, "good", "splendid" }, { 1, "great", "marvellous" },
@@ -92,25 +64,6 @@ Accents.LIST = {
         { 3, "farewell", "Elune-adore" }, { 3, "teacher", "shan'do" },
     } },
     -- Horde --------------------------------------------------------------------------------------
-    { key = "orcish", name = "Orcish", side = "Horde", races = { Orc = true }, words = { "orc", "mag'har", "frostwolf" },
-        rules = {
-        { 1, "hello", "Throm-ka" }, { 1, "hi", "Throm-ka" }, { 1, "okay", "zug zug" }, { 1, "ok", "zug zug" },
-        { 1, "goodbye", "Lok'tar" }, { 1, "bye", "Lok'tar" },
-        { 2, "yes", "dabu" }, { 2, "weak", "puny" }, { 2, "small", "puny" }, { 2, "victory", "lok'tar" },
-        { 2, "friend", "brother" }, { 2, "friends", "brothers" },
-        { 3, "my", "me" }, { 3, "are", "be" }, { 3, "is", "be" }, { 3, "fight", "smash" },
-        { 3, "very", "much" },
-    } },
-    { key = "trollish", name = "Trollish", side = "Horde", races = { Troll = true }, words = { "troll", "darkspear" },
-        rules = {
-        { 1, "the", "da" }, { 1, "this", "dis" }, { 1, "that", "dat" }, { 1, "man", "mon" },
-        { 1, "you", "ya" }, { 1, "your", "ya" },
-        { 2, "these", "dese" }, { 2, "those", "dose" }, { 2, "them", "dem" }, { 2, "they", "dey" },
-        { 2, "there", "dere" }, { 2, "with", "wit'" }, { 2, "think", "t'ink" }, { 2, "thing", "ting" },
-        { 2, "things", "tings" }, { 2, "my", "me" }, { 2, "brother", "bruddah" }, { 2, "ing", "in'", "end" },
-        { 3, "is", "be" }, { 3, "are", "be" }, { 3, "am", "be" }, { 3, "nothing", "nuttin'" },
-        { 3, "something", "sometin'" }, { 3, "gods", "loa" }, { 3, "what", "wha'" }, { 3, "little", "likkle" },
-    } },
     { key = "forsaken", name = "Forsaken", side = "Horde", races = { Scourge = true, Undead = true },
         words = { "forsaken", "undead" }, rules = {
         { 1, "hello", "greetings" }, { 1, "goodbye", "Dark Lady watch over you" },
@@ -132,6 +85,36 @@ Accents.LIST = {
     } },
 }
 
+-- RP Forge 0.10: accents from Glyphic (Glyph/Accent.lua), applied by its engine. They replace RP Forge's
+-- own Dwarven, Orcish and Trollish; profiles that chose those move to Glyphic's (RENAMED). side nil: any
+-- faction.
+local GLYPH_ACCENTS = {
+    { key = "dwarf", side = "Alliance", races = { Dwarf = true, DarkIronDwarf = true },
+        words = { "dwarf", "dwarven", "wildhammer", "bronzebeard", "dark iron", "ironforge" } },
+    { key = "gilnean", side = "Alliance", races = { Worgen = true }, words = { "worgen", "gilnean", "gilneas" } },
+    { key = "kultiran", side = "Alliance", races = { KulTiran = true }, words = { "kul tiran", "kul'tiran", "kultiran" } },
+    { key = "draenei", side = "Alliance", races = { Draenei = true, LightforgedDraenei = true },
+        words = { "draenei", "lightforged" } },
+    { key = "orc", side = "Horde", races = { Orc = true, MagharOrc = true }, words = { "orc", "mag'har", "frostwolf" } },
+    { key = "troll", side = "Horde", races = { Troll = true, ZandalariTroll = true },
+        words = { "troll", "darkspear", "zandalari" } },
+    { key = "goblin", side = "Horde", races = { Goblin = true }, words = { "goblin" } },
+    { key = "vrykul", races = {}, words = { "vrykul" } },
+    { key = "pirate", races = {}, words = { "pirate", "sailor" } },
+}
+Accents.RENAMED = { dwarven = "dwarf", orcish = "orc", trollish = "troll" }
+
+local GlyphAccent = RPF.Glyph and RPF.Glyph.Accent
+if GlyphAccent then
+    for i, def in ipairs(GLYPH_ACCENTS) do
+        if GlyphAccent.IsValid(def.key) then
+            def.name = GlyphAccent.GetAccentName(def.key)
+            def.glyph = def.key
+            table.insert(Accents.LIST, i, def)
+        end
+    end
+end
+
 Accents.BY_KEY = {}
 for _, accent in ipairs(Accents.LIST) do Accents.BY_KEY[accent.key] = accent end
 
@@ -148,6 +131,7 @@ end
 -- A built-in accent or one of yours, by key.
 function Accents.Get(key)
     if type(key) ~= "string" then return nil end
+    key = Accents.RENAMED[key] or key
     return Accents.BY_KEY[key] or CustomStore()[key]
 end
 
@@ -188,10 +172,18 @@ local function PhrasePattern(phrase)
     return "%f[%a]" .. table.concat(out) .. "%f[^%a']"
 end
 
+-- Light, Medium and Strong as the share of words a Glyphic accent changes.
+local GLYPH_STRENGTH = { 35, 70, 100 }
+
 local function Compile(accent, strength)
     local id = accent.key .. strength
     if compiled[id] then return compiled[id] end
     local c = { words = {}, phrases = {}, ends = {}, starts = {}, beginnings = {}, longest = 0 }
+    if accent.glyph then
+        c.glyph, c.percent = accent.glyph, GLYPH_STRENGTH[strength] or 100
+        compiled[id] = c
+        return c
+    end
     for _, rule in ipairs(accent.rules or {}) do
         local level, from, to, where = tonumber(rule[1]) or 1, rule[2] or "", rule[3] or "", rule[4]
         -- (A change you haven't filled in yet does nothing.)
@@ -287,6 +279,8 @@ end
 
 -- Plain words only (nothing protected inside).
 local function ApplyPlain(c, text)
+    -- A Glyphic accent: its engine, with no flourish at the end (Accents.Apply adds one to the whole line).
+    if c.glyph then return GlyphAccent.Apply(text, c.glyph, c.percent, true, false, nil, true) end
     -- Phrases first; their results are parked so the word rules don't change them again.
     local parked = {}
     for _, rule in ipairs(c.phrases) do
@@ -328,13 +322,22 @@ end
 
 local function Persona()
     local Profiles = RPF.Profiles
-    return Profiles and Profiles.GetActive() and Profiles.GetPersona() or nil
+    return Profiles and Profiles.Voice() or nil
 end
 
--- Is the active profile In Character? Accents only change your words then.
+-- Are you In Character (or Looking for RP)? Accents and languages only change your words then. With "Keep
+-- Total RP 3", its status counts: the one others see.
 function Accents.IsIC()
-    local profile = RPF.Profiles and RPF.Profiles.GetActive()
-    return profile ~= nil and profile.fields ~= nil and profile.fields.status == "ic"
+    local status
+    local Link = RPF.TRP3Link
+    if Link and Link.UsingTRP3 and Link.UsingTRP3() then
+        local fields = Link.CurrentTRP3Fields()
+        status = fields and fields.status
+    else
+        local profile = RPF.Profiles and RPF.Profiles.GetActive()
+        status = profile and profile.fields and profile.fields.status
+    end
+    return status == "ic" or status == "lfrp"
 end
 
 -- Is this accent for your race: the game's race, or the race written on your profile?
@@ -348,6 +351,10 @@ function Accents.MatchesRace(accent)
     end
     local profile = RPF.Profiles and RPF.Profiles.GetActive()
     local race = profile and profile.fields and profile.fields.race
+    if not profile and RPF.TRP3Link and RPF.TRP3Link.CurrentTRP3Fields then
+        local fields = RPF.TRP3Link.CurrentTRP3Fields()
+        race = fields and fields.race
+    end
     if type(race) == "string" and race ~= "" then
         race = race:lower()
         for _, word in ipairs(accent.words) do
@@ -378,7 +385,7 @@ end
 function Accents.Available(accent)
     if accent.custom then return true end
     local faction = type(UnitFactionGroup) == "function" and UnitFactionGroup("player") or nil
-    if faction and accent.side ~= faction then return false end
+    if faction and accent.side and accent.side ~= faction then return false end
     return Accents.ShowAllRaces() or Accents.MatchesRace(accent)
 end
 
@@ -407,8 +414,8 @@ end
 -- Choose the active profile's accent (nil = none), keeping the strength.
 function Accents.Set(key)
     local Profiles = RPF.Profiles
-    if not Profiles.GetActive() then return end
-    local persona = Profiles.GetPersona()
+    local persona = Profiles.Voice()
+    if not persona then return end
     local old = persona.accent
     persona.accent = key and { key = key, strength = old and old.strength or 1 } or nil
     Profiles.PersonaChanged()
@@ -534,7 +541,7 @@ end
 -- Change text with an accent. mode: "SAY", "YELL" or "EMOTE" (emotes: only "quoted" words).
 -- accent and strength default to the active profile's, and then only while In Character.
 -- who ("lad" or "lass") stands in for your target's gender, for trying the accent out.
-function Accents.Apply(text, mode, accent, strength, who)
+function Accents.Apply(text, mode, accent, strength, who, typing)
     if not accent then accent, strength = Accents.Current() end
     if not accent or not text or text == "" or Accents.IsOOC(text) then return text end
     local c = Compile(accent, strength or 1)
@@ -551,7 +558,10 @@ function Accents.Apply(text, mode, accent, strength, who)
         text = text:gsub("(\226\128\156)(.-)(\226\128\157)", function(a, inner, b) return a .. ApplyProtected(c, inner) .. b end)
         return text
     end
-    return ApplyProtected(c, text)
+    local out = ApplyProtected(c, text)
+    -- A Glyphic accent's flourish ("...aye.", "Lok'tar!") goes on the finished line, never while typing.
+    if c.glyph and not typing and GlyphAccent.AddTail then out = GlyphAccent.AddTail(text, out, c.glyph, c.percent, who == nil) end
+    return out
 end
 
 -- While typing: once a word is finished (the character before the cursor is not part of a word), change
@@ -579,7 +589,7 @@ function Accents.ApplyTyping(text, cursor, mode, accent, strength, who)
         end
     end
     local head = before:sub(1, cut - 1)
-    local changed = Accents.Apply(head, mode, accent, strength, who)
+    local changed = Accents.Apply(head, mode, accent, strength, who, true)
     if changed == head then return nil end
     return changed .. text:sub(cut), cursor + #changed - #head
 end

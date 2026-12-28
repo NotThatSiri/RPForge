@@ -2,6 +2,105 @@
 
 All notable changes to RP Forge are listed here. Versions follow [Semantic Versioning](https://semver.org).
 
+## [0.10.4] - Unreleased
+
+Languages part 5: lessons.
+
+### Added
+- **Teach a language.** If you're Fluent (75%+) in a language, offer your target a 30-minute lesson: right-click
+  a player and pick "Teach Thalassian", click **Teach my target...** on Profile > Languages, or type
+  `/rpf teach <language>`. They get a window to say yes or not now.
+- **During a lesson** a small window shows who you're with and the time left:
+  - what the teacher says in the language counts about four times as much as ordinary hearing;
+  - the teacher can **give a word to guess**: the student sees it in the language and picks its meaning from
+    four. A right answer gives 1%, and the teacher sees how they did.
+- **Limits**: up to 10% a day from each teacher in each language, and never past the teacher's own fluency.
+  Either of you can end the lesson.
+
+## [0.10.3] - Unreleased
+
+Languages part 4: full immersion.
+
+### Added
+- **Full immersion** (off at first; Profile > Languages): what other players say in a language you don't
+  fully know is scrambled, the way the game scrambles a language you don't speak. That includes Common, so a
+  High Elf with 1% Common sees almost nothing of it, and reads more as fluency grows. At 100% it's untouched.
+- **Choose the chats it works in**: Say, Yell and Emote at first, so party and raid chat stay readable. It's
+  separate from the chats you speak your language in.
+- *Actions* and (OOC) always stay readable, and in an emote only the "quoted" words are scrambled. Works in
+  both the RP chat and the game's chat window. You still learn from what you hear while it's scrambled.
+
+## [0.10.2] - Unreleased
+
+Languages part 3: understanding and fluency.
+
+### Added
+- **Fluency decides how much you understand.** At 50% you read about half the words of a line in that
+  language, the rest stays in the language; always the same words at the same fluency, and more as it grows.
+  At 100% you read all of it. One number for each language, on each profile, decides both how much you
+  understand and how much of it you speak.
+- **Ranks**: Unknown, A few words, Basics, Conversational, Fluent, Native, shown next to each language on
+  Profile > Languages (point at one for what it means).
+- **Learn by hearing**: every word you hear in a language teaches you a little, at most 3% a day for each
+  language. RP Forge and Glyphic languages count, and so does the game's own speech: plain lines from other
+  players are in their everyday tongue, so a High Elf who doesn't know Common slowly learns it. Turn it off on
+  Profile > Languages.
+
+### Fixed
+- Profile > Languages: the chats and switches now sit right under your languages instead of at the bottom,
+  and the explanation no longer runs off the window.
+
+## [0.10.1] - Unreleased
+
+Languages part 2: speaking.
+
+### Added
+- **Speak a language.** While In Character, what you say in the RP chat box is spoken in your language:
+  "[Thalassian] Fandu lo neph'o". *Actions*, (OOC) and links stay as you wrote them; in an emote only the
+  "quoted" words change. Pick the language above the RP chat box ("Speaking: ..."), or /rpf lang.
+- **Your languages come from your profile's race**, not your game race: a High Elf profile speaks Thalassian
+  (and no Common) even on a Skyborne. Each profile has its own.
+- **Profile > Languages**, a new tab: add languages (the peoples' first, then creatures and other tongues),
+  set each one's fluency, choose your mother tongue, or go back to your race's. **Unlearn** keeps a language
+  with its fluency but takes it out of the list you speak from; **Learn** brings it back. /rpf lang does the
+  same from chat.
+- **Languages on/off**: one switch for the whole system, at the top of the language menu above the RP chat box
+  (or /rpf lang on|off). Off, you speak plainly and others' lines show just as they were sent.
+- **Coloured language tags**: [Thalassian], [Dwarven]... show in their own colour in the RP chat and the game's
+  chat window, whether or not you understand them (Glyphic's palette). Change a colour with the swatch on
+  Profile > Languages (right-click for the default), or turn colours off there. Only you see your colours.
+- **Choose where you speak it**: Profile > Languages, "Speak your language in": Say, Yell, Emote, Party, Raid,
+  Whispers and Guild (off at first). In a chat you untick, what you write stays plain.
+
+### Changed
+- Accents and languages work while you are In Character **or Looking for RP**, and with **Keep Total RP 3**
+  they follow your Total RP 3 status (before, only RP Forge's own status counted).
+- **Total RP 3 users** (no RP Forge profile, their profile is in Total RP 3) get accents and languages too: the
+  profile page shows the Voice and Languages tabs, kept for each character, and the languages come from the
+  race in Total RP 3. Before, accents couldn't be chosen without an RP Forge profile.
+- **RP Forge users who know the language read your words**, in the RP chat and the game's chat window; others
+  see the language. **Long lines work**: the words go along in parts, so a post of any length can be read
+  (Glyphic loses lines over about 110 letters). Glyphic users can read your short lines, and you
+  can read theirs.
+- **The game's chat box** speaks your language too (say, yell, emote, party, raid, whispers). If Glyphic is
+  still on, RP Forge leaves the game's chat box to it, so nothing is translated twice.
+
+## [0.10.0] - Unreleased
+
+Languages part 1: the engine and new accents. RP Forge's languages and accents are built on Glyphic by
+JesseMods (MIT licence, see CREDITS.md).
+
+### Added
+- **New accents** from Glyphic: Gilnean, Kul Tiran, Draenei, Goblin, Vrykul and Pirate, and Glyphic's Dwarven,
+  Orcish and Troll, which now add the odd flourish at the end of a line ("...aye", "Lok'tar!").
+- The language engine behind the coming languages: 66 languages, with Blizzard's own word lists for the
+  playable races. Nothing uses it yet; speaking languages comes next.
+
+### Changed
+- Dwarven, Orcish and Trollish are now Glyphic's. If you chose one, your profile moves to it by itself.
+  Gnomish, Kaldorei, Forsaken, Tauren and the accents you made yourself stay as they are.
+- Accents never change `*actions*`, (OOC) or links, as before; Vrykul and Pirate can be chosen by anyone.
+
 ## [0.9.4] - 2026-12-28
 
 ### Fixed

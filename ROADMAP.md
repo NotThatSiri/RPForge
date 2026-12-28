@@ -32,10 +32,11 @@ RP Forge uses [Semantic Versioning](https://semver.org): `MAJOR.MINOR.PATCH`.
 | 0.7 | Items & Coins | Item maker and bag; RP gear with stats and an equipment window; bags and containers; giving items and RP coins; vendors |
 | 0.8 | Blueprints | A node editor: connect starts, checks, logic (If, And, Or, Not, chance, wait) and actions; the one engine behind items, places, rules and everything after |
 | 0.9 | Packs & Quests | Share items, effects, places, rules and blueprints in packs; quests with objectives that complete themselves; bounties and contracts using the same checks |
-| 0.10 | Professions & Business | Professions trained by doing; gathering in places; crafting; player businesses |
-| 0.11 | Progression & Houses | Renown, achievements and seasons from visible rules with caps and a log; surname Houses; guild companies with automatic membership |
-| 0.12 | Campaigns | Tools for storytellers: run campaigns, hand out quests and items, follow the party |
-| 0.13 | Sessions | IC session manager: automatic sessions with who, where, how long and the transcript, part of a campaign when there is one; linked from the Journal |
+| 0.10 | Languages | RP languages in your speech and the game's chat: fluency, broken speech, learning by hearing, lessons from a friend, full immersion per channel, accents (built on Glyphic, MIT) |
+| 0.11 | Professions & Business | Professions trained by doing; gathering in places; crafting; player businesses |
+| 0.12 | Progression & Houses | Renown, achievements and seasons from visible rules with caps and a log; surname Houses; guild companies with automatic membership |
+| 0.13 | Campaigns | Tools for storytellers: run campaigns, hand out quests and items, follow the party |
+| 0.14 | Sessions | IC session manager: automatic sessions with who, where, how long and the transcript, part of a campaign when there is one; linked from the Journal |
 | 1.0 | Release | Feature freeze, group testing, polish, guide, public release |
 
 The session log comes after Campaigns so a session can say which campaign it belongs to. Campaigns and
@@ -106,12 +107,12 @@ able to grow towards full 5e later.
 | 1 | Dice roller | Dice by expression (2d20+3) with a reason; a button for each die (d4 to d20), + and - for the number added; hidden rolls; a log. Normal rolls use the game's own /roll, so the results can't be faked; the total shows in the RP chat for you and RP Forge users with you |
 | 2 | Character sheet | The six abilities and their modifiers, a handful of RP-friendly skills, and notes; roll a check straight from the sheet |
 | 3 | Health | Your character's health, shared with RP Forge users (on your tooltip and profile) so roleplay fights read the same for everyone |
-| 4 | Effects | Timed effects you put on yourself (Bleeding, Blessed...) that change your sheet or your health. A storyteller giving effects to others comes with Campaigns (0.11), places giving them with Places & Triggers (0.6) |
+| 4 | Effects | Timed effects you put on yourself (Bleeding, Blessed...) that change your sheet or your health. A storyteller giving effects to others comes with Campaigns (0.13), places giving them with Places & Triggers (0.6) |
 
 ## 0.6 Places & Triggers in detail
 
 Places you save in the world, and simple rules that make things happen there, for your own character.
-Rules a storyteller runs for a group come with Campaigns (0.11); sharing places comes with packs (0.7).
+Rules a storyteller runs for a group come with Campaigns (0.13); sharing places comes with packs (0.7).
 
 | Order | Part | Contents |
 |---|---|---|
@@ -169,6 +170,19 @@ Effects on other players (with their consent) wait for Campaigns.
 | 2 | Quests (0.9.1) | Forge > Quest maker: a name, words and up to six steps, each built from the quest's own blueprints; give a quest to your target; Character > Quests, the quest log |
 | 3 | Bounties and contracts (0.9.2) | A quest offered as a bounty with a reward in RP coins (set aside while it runs) and, for a contract, a deadline; stays linked, so steps come back and the reward is offered on completion |
 | 4 | NPCs and Wanted (0.9.3) | World > NPCs: game NPCs you target and NPCs of your own (played by someone); Wanted bounties on an NPC or a player (find, defeat, bring in); Meet someone, Defeat someone (a kill while targeted, a duel won), Reported done and Ask them to confirm; a wanted player is told and can say no |
+
+## 0.10 Languages in detail
+
+Built on Glyphic by JesseMods (MIT licence, credited in CREDITS.md): its languages, Blizzard's word lists, its
+accents and its full immersion, with these changes.
+
+| Order | Part | Contents |
+|---|---|---|
+| 1 | Engine (0.10.0) | Glyphic's language engine, word lists and accents in RP Forge, replacing RP Forge's accents; `*actions*`, (OOC) and links are never translated |
+| 2 | Speaking (0.10.1) | A language picker on the RP chat box; the game's chat box translated too; translations sent through RP Forge's messaging (only the real words, in parts when long), so long lines decode; your languages come from your RP profile's race, not your game race |
+| 3 | Understanding and fluency (0.10.2) | One fluency per language (0-100%) that alone decides how much you understand and how well you speak; ranks that say what each level does; learning by hearing, from tagged lines and the game's own languages alike |
+| 4 | Full immersion (0.10.3) | Languages you don't know stay unreadable, Common included; its own channel list, separate from the one for translating, so /p can stay readable |
+| 5 | Lessons (0.10.4) | Someone fluent teaches you: right-click > Teach a language; their words count more while it lasts, and a quiz card (one of their words, four meanings) gives fluency for right answers; a daily limit for each pair |
 
 ## Principles
 
