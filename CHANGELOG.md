@@ -10,6 +10,9 @@ All notable changes to RP Forge are listed here. Versions follow [Semantic Versi
   the four meanings they're choosing from, and the right answer in green. Then both see what was picked and
   whether it was right, and the last few words of the lesson.
 
+### Fixed
+- The lesson window's End lesson button sat on top of the word choices. The window is taller now.
+
 ## [0.10.8] - 2026-12-28
 
 ### Fixed

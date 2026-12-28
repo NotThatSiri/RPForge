@@ -399,7 +399,7 @@ local GREEN, RED = "|cff7fd17f", "|cffe07a7a"
 
 local function Build()
     local UI = RPF.UI
-    local w = Window("RPForgeLesson", 330, 290)
+    local w = Window("RPForgeLesson", 330, 320)
     window = w
     w:SetPoint("TOP", 0, -140)
     w.title = UI.Text(w, "", 14, "accent")
