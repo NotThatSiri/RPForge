@@ -357,7 +357,8 @@ local CHANNEL_OF = { PARTY_LEADER = "PARTY", RAID_LEADER = "RAID", RAID_WARNING 
 function Languages.SpeaksIn(mode)
     mode = CHANNEL_OF[mode] or mode
     local chosen = RPF.db.settings.languageChannels
-    local value = type(chosen) == "table" and chosen[mode]
+    local value
+    if type(chosen) == "table" then value = chosen[mode] end
     if value == nil then value = CHANNEL_DEFAULT[mode] end
     return value == true
 end
