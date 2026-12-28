@@ -326,8 +326,6 @@ function UI.ShowMenu(owner, items)
         end
         row:SetBackdrop(nil)
         row:ClearAllPoints()
-        row:SetPoint("TOPLEFT", 1, y)
-        row:SetPoint("TOPRIGHT", -1, y)
         if item == "-" then
             row.item = nil
             row:SetHeight(9)
@@ -349,7 +347,23 @@ function UI.ShowMenu(owner, items)
         end
         row:Show()
     end
-    local height = -y + 4
+    -- Placed once the width is known: in columns when there are more items than fit on the screen.
+    local maxHeight = math.max(200, (UIParent:GetHeight() or 768) - 60)
+    local column, height, colTop = 0, 0, -4
+    y = colTop
+    for i, item in ipairs(items) do
+        local row = menu.rows[i]
+        local h = (item == "-") and 9 or 24
+        if -(y - h) + 4 > maxHeight and y ~= colTop then
+            column, y = column + 1, colTop
+        end
+        local x = 1 + column * width
+        row:SetPoint("TOPLEFT", x, y)
+        row:SetWidth(width - 2)
+        y = y - h
+        height = math.max(height, -y + 4)
+    end
+    width = width * (column + 1)
     menu:SetSize(width, height)
     menu:ClearAllPoints()
     menu:SetClampedToScreen(true)

@@ -2,6 +2,13 @@
 
 All notable changes to RP Forge are listed here. Versions follow [Semantic Versioning](https://semver.org).
 
+## [0.10.7] - Unreleased
+
+### Fixed
+- **+ Add a language** could miss languages near the end of the alphabet, such as Thalassian: the list was
+  taller than the screen. Long menus now wrap into columns.
+- A language you'd only just started to pick up by hearing (under 1%) was on neither list. It can be added now.
+
 ## [0.10.6] - 2026-12-28
 
 ### Changed
