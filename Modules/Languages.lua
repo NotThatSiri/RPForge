@@ -666,8 +666,15 @@ Languages.IMMERSION_CHANNELS = {
 local IMMERSION_DEFAULT = { SAY = true, YELL = true, EMOTE = true }
 
 function Languages.ImmersionOn() return Languages.Enabled() and RPF.db.settings.immersion == true end
+-- The choice itself (shown on its switch), whether or not Languages are on.
+function Languages.ImmersionChosen() return RPF.db.settings.immersion == true end
 function Languages.SetImmersion(on)
     RPF.db.settings.immersion = on and true or false
+    -- Full immersion needs Languages: turning it on turns them on too.
+    if on and RPF.db.settings.languages == false then
+        RPF.db.settings.languages = true
+        RPF.Print("Languages are on again, for full immersion.")
+    end
     RPF.Send("LANGUAGES_CHANGED")
 end
 
