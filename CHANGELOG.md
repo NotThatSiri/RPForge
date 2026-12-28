@@ -2,7 +2,7 @@
 
 All notable changes to RP Forge are listed here. Versions follow [Semantic Versioning](https://semver.org).
 
-## [0.10.5] - Unreleased
+## [0.10.5] - 2026-12-28
 
 ### Fixed
 - Profile > Languages scrolls: with many languages the list and the switches below it no longer run out of
