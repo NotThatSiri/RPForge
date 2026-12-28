@@ -2,7 +2,7 @@
 
 All notable changes to RP Forge are listed here. Versions follow [Semantic Versioning](https://semver.org).
 
-## [0.10.9] - Unreleased
+## [0.10.9] - 2026-12-28
 
 ### Changed
 - **Lessons feel like teaching.** The teacher picks the word to guess from a few, each shown with what it is in
