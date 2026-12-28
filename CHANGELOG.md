@@ -2,7 +2,7 @@
 
 All notable changes to RP Forge are listed here. Versions follow [Semantic Versioning](https://semver.org).
 
-## [0.10.7] - Unreleased
+## [0.10.7] - 2026-12-28
 
 ### Fixed
 - **+ Add a language** could miss languages near the end of the alphabet, such as Thalassian: the list was
