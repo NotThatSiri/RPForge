@@ -376,6 +376,8 @@ end
 -- how: "near" or "group". seen/where: when and where you saw them before this.
 local function Toast(name, how, seen, where, added)
     if not Journal.ToastsOn() or GetTime() < quietUntil then return end
+    -- In your group already: they're with you, not news.
+    if how ~= "group" and inGroup[name] then return end
     if lastToast[name] and GetTime() - lastToast[name] < TOAST_GAP then return end
     -- Seen moments ago (a /reload, a short walk away): not news.
     if seen and time() - seen < 5 * 60 and how ~= "group" then
@@ -401,9 +403,10 @@ local function Seen(unit, how)
 end
 Journal.Seen = Seen
 
--- inGroup (above): names in your group, to tell who just joined.
-local function GroupChanged()
-    local now = {}
+-- inGroup (above): names in your group, to tell who just joined. silent: only learn who is there (after a
+-- login or /reload, when everyone "joins" again). A member whose name the game can't tell yet stays in.
+local function GroupChanged(silent)
+    local now, unknown = {}, false
     local units = {}
     if IsInRaid and IsInRaid() then
         for i = 1, (GetNumGroupMembers and GetNumGroupMembers() or 0) do units[#units + 1] = "raid" .. i end
@@ -414,9 +417,12 @@ local function GroupChanged()
         local name = Journal.NameOfUnit(unit)
         if name then
             now[name] = true
-            if not inGroup[name] then Seen(unit, "group") end
+            if not inGroup[name] and not silent then Seen(unit, "group") end
+        elseif UnitExists(unit) and not RPF.IsSecret(unit) and not Plain(UnitName(unit)) then
+            unknown = true
         end
     end
+    if unknown then for name in pairs(inGroup) do now[name] = true end end
     inGroup = now
 end
 
@@ -431,7 +437,8 @@ RPF.OnEvent("GUILD_ROSTER_UPDATE", function() RPF.Send("JOURNAL_CONNECTIONS") en
 RPF.OnEvent("FRIENDLIST_UPDATE", function() RPF.Send("JOURNAL_CONNECTIONS") end)
 RPF.OnEvent("PLAYER_ENTERING_WORLD", function()
     quietUntil = GetTime() + QUIET_AFTER_LOGIN
-    C_Timer.After(QUIET_AFTER_LOGIN, GroupChanged)
+    GroupChanged(true)
+    C_Timer.After(QUIET_AFTER_LOGIN, function() GroupChanged(true) end)
 end)
 
 -- The menu items: Inspect, and Add to (or Remove from) the Journal ---------------------------------------

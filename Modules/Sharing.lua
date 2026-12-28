@@ -231,9 +231,29 @@ function Sharing.RequestTooltip(name)
     end
 end
 
+-- Ask for the name card and the glances (first impressions): for your target, whose status frame shows them.
+function Sharing.RequestTarget(name)
+    if CanLookUp(name) and name ~= MergedName("player") then
+        RPF.SafeCall("request target", msp.Request, msp, name, { "TT", "PE" })
+    end
+end
+
+-- Your own fields: your RP Forge profile, or, when Total RP 3 keeps your profile, the Total RP 3 one (what
+-- Home shows and what others get: its status and glances).
+local function MyFields()
+    local Link = RPF.TRP3Link
+    if Link and Link.UsingTRP3 and Link.UsingTRP3() then
+        local fields = Link.CurrentTRP3Fields()
+        if fields then
+            return Sharing.BuildFields({ fields = fields, persona = Link.CurrentTRP3Persona() or { impressions = {}, traits = {} } })
+        end
+    end
+    return Sharing.BuildFields()
+end
+
 -- Someone's profile fields: what we just heard, or what was kept from before.
 function Sharing.GetProfile(name)
-    if name == MergedName("player") then return Sharing.BuildFields() end
+    if name == MergedName("player") then return MyFields() end
     local char = MspChar(name)
     local live = char and char.field
     if live and live.NA and live.NA ~= "" then return live end
