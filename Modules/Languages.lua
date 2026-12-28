@@ -249,9 +249,20 @@ end
 
 -- Speaking ----------------------------------------------------------------------------------------------
 
+-- The switch for the whole system (the RP chat box's language menu, /rpf lang on|off). Off: nothing you say is
+-- translated and lines arrive as they were sent.
+function Languages.Enabled()
+    return Lang ~= nil and RPF.db.settings.languages ~= false
+end
+
+function Languages.SetEnabled(on)
+    RPF.db.settings.languages = on and true or false
+    RPF.Send("LANGUAGES_CHANGED")
+end
+
 -- Is speaking languages on now? Only In Character, like accents.
 function Languages.Active()
-    if not Lang or RPF.db.settings.languages == false then return false end
+    if not Languages.Enabled() then return false end
     return RPF.Accents == nil or RPF.Accents.IsIC()
 end
 
@@ -444,7 +455,7 @@ end
 -- The line in the words you understand, and the tag, or nil when RP Forge knows nothing of it.
 -- mine: your own line (you always know what you said).
 function Languages.Decode(text, mine)
-    if type(text) ~= "string" or RPF.IsSecret(text) then return nil end
+    if not Languages.Enabled() or type(text) ~= "string" or RPF.IsSecret(text) then return nil end
     local body, tag = Untag(text)
     local entry = heard[Key(body)]
     if not entry then return nil end
@@ -574,13 +585,20 @@ function Languages.ShowMenu(owner)
     local UI = RPF.UI
     local speaking = Languages.Speaking()
     local items = {}
-    for _, l in ipairs(Languages.Known()) do
+    local on = Languages.Enabled()
+    items[#items + 1] = { "Languages on", function() Languages.SetEnabled(not on) end, checked = on }
+    items[#items + 1] = "-"
+    for _, l in ipairs(on and Languages.Known() or {}) do
         local id = l.id
         items[#items + 1] = { l.name .. "  |cff999999" .. l.fluency .. "%" .. (id == Languages.Mother() and ", mother tongue" or "") .. "|r",
             function() Languages.SetSpeaking(id) end, checked = speaking == id }
     end
-    items[#items + 1] = "-"
-    items[#items + 1] = { "Plainly (no language)", function() Languages.SetSpeaking(nil) end, checked = speaking == nil }
+    if on then
+        items[#items + 1] = "-"
+        items[#items + 1] = { "Plainly (no language)", function() Languages.SetSpeaking(nil) end, checked = speaking == nil }
+    else
+        items[#items + 1] = { "Off: you speak plainly, and others' lines show as they were sent", nil, disabled = true }
+    end
     items[#items + 1] = "-"
     items[#items + 1] = { "Your languages...", function() RPF.UI.OpenProfile("languages") end }
     UI.ShowMenu(owner, items)
@@ -588,7 +606,7 @@ end
 
 -- Slash command ---------------------------------------------------------------------------------------
 
-RPF.AddCommand("lang", "Languages: /rpf lang (list), /rpf lang <name> (speak it), /rpf lang add|remove <name> [fluency]", function(rest)
+RPF.AddCommand("lang", "Languages: /rpf lang (list), /rpf lang <name> (speak it), /rpf lang add|remove <name> [fluency], /rpf lang on|off", function(rest)
     rest = strtrim(rest or "")
     local verb, more = rest:match("^(%S+)%s*(.*)$")
     verb = verb and verb:lower()
@@ -600,8 +618,13 @@ RPF.AddCommand("lang", "Languages: /rpf lang (list), /rpf lang <name> (speak it)
         RPF.Print(Languages.Name(id) .. (verb == "remove" and " removed." or (": fluency " .. Languages.Fluency(id) .. "%.")))
         return
     end
+    if verb == "on" or verb == "off" then
+        Languages.SetEnabled(verb == "on")
+        RPF.Print("languages " .. verb .. ".")
+        return
+    end
     if rest ~= "" then
-        if rest:lower() == "none" or rest:lower() == "off" then
+        if rest:lower() == "none" or rest:lower() == "plain" then
             Languages.SetSpeaking(nil)
             RPF.Print("speaking plainly.")
             return

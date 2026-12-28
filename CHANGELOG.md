@@ -16,6 +16,8 @@ Languages part 2: speaking.
   set each one's fluency, choose your mother tongue, or go back to your race's. **Unlearn** keeps a language
   with its fluency but takes it out of the list you speak from; **Learn** brings it back. /rpf lang does the
   same from chat.
+- **Languages on/off**: one switch for the whole system, at the top of the language menu above the RP chat box
+  (or /rpf lang on|off). Off, you speak plainly and others' lines show just as they were sent.
 - **RP Forge users who know the language read your words**, in the RP chat and the game's chat window; others
   see the language. **Long lines work**: the words go along in parts, so a post of any length can be read
   (Glyphic loses lines over about 110 letters). Glyphic users can read your short lines, and you

@@ -275,7 +275,7 @@ end
 
 local function Body(msg, view)
     local text = msg.text or ""
-    if msg.decoded then text = (msg.tongue and ("[" .. msg.tongue .. "] ") or "") .. msg.decoded end
+    if msg.decoded and RPF.Languages.Enabled() then text = (msg.tongue and ("[" .. msg.tongue .. "] ") or "") .. msg.decoded end
     if msg.kind == "TEXT_EMOTE" then
         -- "Kiri waves at you." -> "waves at you." under Kiri's name.
         local short = ShortName(msg.sender)
@@ -1508,8 +1508,12 @@ local function Build()
         local L = RPF.Languages
         if L then
             local speaking = L.Speaking()
-            window.languageButton.label:SetText("Speaking: " .. (speaking and L.Name(speaking) or "plainly")
-                .. ((speaking and not L.Active()) and " (off while not IC)" or ""))
+            if not L.Enabled() then
+                window.languageButton.label:SetText("Languages: off")
+            else
+                window.languageButton.label:SetText("Speaking: " .. (speaking and L.Name(speaking) or "plainly")
+                    .. ((speaking and not L.Active()) and " (off while not IC)" or ""))
+            end
             window.languageButton:SetWidth(window.languageButton.label:GetStringWidth() + 4)
         end
         window.parts:SetText(count > 1 and (count .. " posts") or "")
@@ -1891,7 +1895,14 @@ function Chat.AddLocal(msg)
     if RPF.ChatLog then RPF.ChatLog.OnMessage(msg) end
 end
 
-RPF.Listen("LANGUAGES_CHANGED", function() if window and window.UpdateCorner then window.UpdateCorner() end end)
+local languagesWereOn
+RPF.Listen("LANGUAGES_CHANGED", function()
+    if window and window.UpdateCorner then window.UpdateCorner() end
+    -- Switched on or off: lines show in the words you understand again, or as they were sent.
+    local on = RPF.Languages.Enabled()
+    if languagesWereOn ~= nil and on ~= languagesWereOn then Chat.Refresh() end
+    languagesWereOn = on
+end)
 
 -- The words of a line in an RP language came after the line: show them now.
 RPF.Listen("LANGUAGE_HEARD", function(key)
