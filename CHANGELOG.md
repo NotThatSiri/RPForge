@@ -18,6 +18,10 @@ Languages part 2: speaking.
   same from chat.
 - **Languages on/off**: one switch for the whole system, at the top of the language menu above the RP chat box
   (or /rpf lang on|off). Off, you speak plainly and others' lines show just as they were sent.
+
+### Changed
+- Accents and languages work while you are In Character **or Looking for RP**, and with **Keep Total RP 3**
+  they follow your Total RP 3 status (before, only RP Forge's own status counted).
 - **RP Forge users who know the language read your words**, in the RP chat and the game's chat window; others
   see the language. **Long lines work**: the words go along in parts, so a post of any length can be read
   (Glyphic loses lines over about 110 letters). Glyphic users can read your short lines, and you

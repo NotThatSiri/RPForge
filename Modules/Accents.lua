@@ -325,10 +325,19 @@ local function Persona()
     return Profiles and Profiles.GetActive() and Profiles.GetPersona() or nil
 end
 
--- Is the active profile In Character? Accents only change your words then.
+-- Are you In Character (or Looking for RP)? Accents and languages only change your words then. With "Keep
+-- Total RP 3", its status counts: the one others see.
 function Accents.IsIC()
-    local profile = RPF.Profiles and RPF.Profiles.GetActive()
-    return profile ~= nil and profile.fields ~= nil and profile.fields.status == "ic"
+    local status
+    local Link = RPF.TRP3Link
+    if Link and Link.UsingTRP3 and Link.UsingTRP3() then
+        local fields = Link.CurrentTRP3Fields()
+        status = fields and fields.status
+    else
+        local profile = RPF.Profiles and RPF.Profiles.GetActive()
+        status = profile and profile.fields and profile.fields.status
+    end
+    return status == "ic" or status == "lfrp"
 end
 
 -- Is this accent for your race: the game's race, or the race written on your profile?
