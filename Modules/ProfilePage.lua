@@ -635,7 +635,7 @@ local function FillLanguages()
             row.slider.quiet = true
             row.slider:SetValue(l.fluency)
             row.slider.quiet = false
-            row.value:SetText(l.fluency .. "%")
+            row.value:SetText(l.fluency .. "%  " .. UI.ColorCode("muted") .. L.Rank(l.fluency) .. "|r")
             local r, g, b = HexToRGB(L.Hex(l.id))
             row.swatch.fill:SetVertexColor(r or 1, g or 1, b or 1, 1)
             row.mother:SetShown(l.id ~= mother)
@@ -645,6 +645,9 @@ local function FillLanguages()
             row.learn.label:SetText(l.off and "Learn" or "Unlearn")
         end
     end
+    local last = page.languageRows[math.min(#known, LANGUAGE_ROWS)] or page.languagesAdd
+    page.languagesMore:ClearAllPoints()
+    page.languagesMore:SetPoint("TOPLEFT", last, "BOTTOMLEFT", 0, -6)
     page.languagesMore:SetText(#known > LANGUAGE_ROWS and ("And " .. (#known - LANGUAGE_ROWS) .. " more: /rpf lang lists them all.") or "")
     page.languagesIC:SetText((L.Enabled() and not L.Active()) and ("You are not In Character, so you speak plainly. Set your status "
         .. (VoiceOnly() and "in Total RP 3." or "on the Status tab.")) or (not L.Enabled() and "Languages are off (turn them on in the language menu above the RP chat box)." or ""))
@@ -676,6 +679,7 @@ local function BuildLanguages(frame, width)
     local add = UI.Button(frame, "+ Add a language", 150, 26, "primary")
     add:SetPoint("TOPLEFT", label, "BOTTOMLEFT", 0, -8)
     add:SetScript("OnClick", function(self) AddLanguageMenu(self, false) end)
+    page.languagesAdd = add
     local reset = UI.Button(frame, "Back to my race's", 150, 26)
     reset:SetPoint("LEFT", add, "RIGHT", 8, 0)
     reset:SetScript("OnClick", function() L.Reset() end)
@@ -687,15 +691,6 @@ local function BuildLanguages(frame, width)
         GameTooltip:Show()
     end)
     reset:SetScript("OnLeave", function() GameTooltip:Hide() end)
-    local colours = UI.Toggle(frame, "Colour language tags",
-        "[Thalassian], [Dwarven]... in their own colour in your chat, whether or not you understand them.",
-        function() return RPF.db.settings.languageColours ~= false end,
-        function(on)
-            RPF.db.settings.languageColours = on and true or false
-            RPF.Send("LANGUAGES_CHANGED")
-        end)
-    colours:SetPoint("LEFT", reset, "RIGHT", 20, 0)
-    colours:SetWidth(260)
 
     page.languageRows = {}
     local previous = add
@@ -733,9 +728,10 @@ local function BuildLanguages(frame, width)
         row.name:SetJustifyH("LEFT")
         row.slider = UI.Slider(row, 0, 100, function(value)
             if row.slider.quiet or not row.id then return end
-            row.value:SetText(math.floor(value + 0.5) .. "%")
+            local f = math.floor(value + 0.5)
+            row.value:SetText(f .. "%  " .. UI.ColorCode("muted") .. L.Rank(f) .. "|r")
         end)
-        row.slider:SetWidth(200)
+        row.slider:SetWidth(160)
         row.slider:SetPoint("LEFT", 210, 0)
         -- Saved when you let go (each change would redraw the list under your mouse).
         row.slider:HookScript("OnMouseUp", function(self)
@@ -743,8 +739,21 @@ local function BuildLanguages(frame, width)
         end)
         row.value = UI.Text(row, "", 12, "muted")
         row.value:SetPoint("LEFT", row.slider, "RIGHT", 10, 0)
-        row.value:SetWidth(44)
+        row.value:SetWidth(130)
         row.value:SetJustifyH("LEFT")
+        -- What the level means, on the fluency.
+        local tip = CreateFrame("Frame", nil, row)
+        tip:SetAllPoints(row.value)
+        tip:SetScript("OnEnter", function(self)
+            if not row.id then return end
+            local name, meaning = L.Rank(L.Fluency(row.id))
+            GameTooltip:SetOwner(self, "ANCHOR_TOP")
+            GameTooltip:AddLine(L.Name(row.id) .. ": " .. name)
+            GameTooltip:AddLine(meaning, 0.9, 0.9, 0.9, true)
+            GameTooltip:AddLine("Fluency grows as you hear it spoken, a little each day, and faster in lessons.", 0.7, 0.7, 0.7, true)
+            GameTooltip:Show()
+        end)
+        tip:SetScript("OnLeave", function() GameTooltip:Hide() end)
         row.mother = UI.Button(row, "Mother tongue", 120, 22)
         row.mother:SetPoint("LEFT", row.value, "RIGHT", 6, 0)
         row.mother:SetScript("OnClick", function() if row.id then L.SetMother(row.id) end end)
@@ -777,12 +786,22 @@ local function BuildLanguages(frame, width)
         lastToggle = toggle
     end
     page.languagesWhere = whereLabel
-    local hint = UI.Text(frame, "While you are In Character, what you say is spoken in the language you pick above the RP "
-        .. "chat box. Fluency is how much of it you speak: words you don't know fall back to your mother tongue. "
-        .. "Unlearn keeps a language here but takes it out of the list you speak from; fluency 0 removes it. "
-        .. "In a chat you untick, what you write stays plain (your accent still applies). "
-        .. "RP Forge users who know a language read it; others see the language. Each profile has its own.", 11, "muted")
-    hint:SetPoint("TOPLEFT", whereLabel, "BOTTOMLEFT", 0, -40)
+    local hearing = UI.Toggle(frame, "Learn by hearing (a little each day)", nil,
+        function() return L.LearnsByHearing() end,
+        function(on) L.SetLearnsByHearing(on) end)
+    hearing:SetPoint("TOPLEFT", whereLabel, "BOTTOMLEFT", 0, -36)
+    hearing:SetWidth(300)
+    local colours = UI.Toggle(frame, "Colour [Language] tags in chat", nil,
+        function() return RPF.db.settings.languageColours ~= false end,
+        function(on)
+            RPF.db.settings.languageColours = on and true or false
+            RPF.Send("LANGUAGES_CHANGED")
+        end)
+    colours:SetPoint("LEFT", hearing, "RIGHT", 20, 0)
+    colours:SetWidth(300)
+    local hint = UI.Text(frame, "In Character, you speak the language picked above the RP chat box. Fluency is how much of "
+        .. "it you understand and speak. Unlearn takes a language out of that list; fluency 0 removes it.", 11, "muted")
+    hint:SetPoint("TOPLEFT", hearing, "BOTTOMLEFT", 0, -8)
     hint:SetWidth(width)
     hint:SetJustifyH("LEFT")
     page.languagesIC = UI.Text(frame, "", 11, "accent")
@@ -891,7 +910,7 @@ UI.RegisterPage({
                 if shown then x = x + 106 end
             end
             if voiceOnly then
-                page.fullTitle:SetText("Your profile is in Total RP 3. Your accent and languages are kept here, for this character.")
+                page.fullTitle:SetText("Profile in Total RP 3: accent and languages are kept here")
                 ShowTab(page.currentTab or "voice")
             elseif isNone then
                 for _, tab in pairs(page.tabs) do tab:Hide() end

@@ -2,6 +2,26 @@
 
 All notable changes to RP Forge are listed here. Versions follow [Semantic Versioning](https://semver.org).
 
+## [0.10.2] - Unreleased
+
+Languages part 3: understanding and fluency.
+
+### Added
+- **Fluency decides how much you understand.** At 50% you read about half the words of a line in that
+  language, the rest stays in the language; always the same words at the same fluency, and more as it grows.
+  At 100% you read all of it. One number for each language, on each profile, decides both how much you
+  understand and how much of it you speak.
+- **Ranks**: Unknown, A few words, Basics, Conversational, Fluent, Native, shown next to each language on
+  Profile > Languages (point at one for what it means).
+- **Learn by hearing**: every word you hear in a language teaches you a little, at most 3% a day for each
+  language. RP Forge and Glyphic languages count, and so does the game's own speech: plain lines from other
+  players are in their everyday tongue, so a High Elf who doesn't know Common slowly learns it. Turn it off on
+  Profile > Languages.
+
+### Fixed
+- Profile > Languages: the chats and switches now sit right under your languages instead of at the bottom,
+  and the explanation no longer runs off the window.
+
 ## [0.10.1] - Unreleased
 
 Languages part 2: speaking.

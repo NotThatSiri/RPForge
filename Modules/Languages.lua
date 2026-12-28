@@ -127,11 +127,28 @@ function Languages.Name(id)
     return Lang.GetLanguageName(id) or id
 end
 
--- Fluency in a language, 0..100.
+-- Fluency in a language, 0..100 (whole numbers; learning keeps the parts in between).
 function Languages.Fluency(id)
     local persona = Mine()
     if not persona or not id then return 0 end
-    return math.max(0, math.min(100, tonumber(persona.tongues[id]) or 0))
+    return math.floor(math.max(0, math.min(100, tonumber(persona.tongues[id]) or 0)))
+end
+
+-- What each level of fluency means. One number decides both how much you understand and how much of a line
+-- you speak in the language (the rest falls back to your mother tongue).
+Languages.RANKS = {
+    { 100, "Native", "Understands and speaks it perfectly." },
+    { 75, "Fluent", "Understands nearly every word, and speaks it with a slip now and then." },
+    { 50, "Conversational", "Understands about half of what is said, and gets by speaking it." },
+    { 25, "Basics", "Catches a word here and there, and speaks it brokenly." },
+    { 1, "A few words", "Picks out the odd word; anything said in it is mostly lost." },
+    { 0, "Unknown", "Doesn't understand it at all." },
+}
+function Languages.Rank(fluency)
+    fluency = tonumber(fluency) or 0
+    for _, rank in ipairs(Languages.RANKS) do
+        if fluency >= rank[1] then return rank[2], rank[3] end
+    end
 end
 
 function Languages.SetFluency(id, value)
@@ -525,7 +542,17 @@ end
 
 -- Understanding -----------------------------------------------------------------------------------------
 
--- Do you understand this language? (Fluency rules come in 0.10.2: for now, fully at 100.)
+-- Which words of a language you understand: at fluency f, about f in 100 of them, always the same ones (so
+-- a word you know stays known, and more come as you learn).
+local LISTEN_SALT = "\1rpf-listen"
+function Languages.KnowsWord(id, word)
+    local f = Languages.Fluency(id)
+    if f >= 100 then return true end
+    if f <= 0 or not Lang then return false end
+    return Lang.WordTranslates(word, f, LISTEN_SALT .. id)
+end
+
+-- Do you understand the whole of this language?
 function Languages.Understands(id)
     return Languages.Fluency(id) >= 100
 end
@@ -564,6 +591,35 @@ end
 
 -- The line in the words you understand, and the tag, or nil when RP Forge knows nothing of it.
 -- mine: your own line (you always know what you said).
+-- A reveal cut down to the words you know: each word the language changed comes back in English only if you
+-- know it (Languages.KnowsWord). Lines that can't be lined up word for word: all of it from Fluent, none below.
+local function Partial(body, reveal, id)
+    local f = Languages.Fluency(id)
+    if f >= 100 then return reveal end
+    if f <= 0 then return nil end
+    local function Words(s)
+        local out, last = {}, 1
+        for first, word, after in s:gmatch("()(" .. WORD .. ")()") do
+            out[#out + 1] = { gap = s:sub(last, first - 1), word = word }
+            last = after
+        end
+        return out, s:sub(last)
+    end
+    local said, tail = Words(body)
+    local meant = Words(reveal)
+    if #said ~= #meant then return f >= 75 and reveal or nil end
+    local out, any = {}, false
+    for i = 1, #said do
+        local word = said[i].word
+        if meant[i].word ~= word and Languages.KnowsWord(id, meant[i].word) then
+            word, any = meant[i].word, true
+        end
+        out[#out + 1] = said[i].gap .. word
+    end
+    if not any then return nil end
+    return table.concat(out) .. tail
+end
+
 function Languages.Decode(text, mine)
     if not Languages.Enabled() or type(text) ~= "string" or RPF.IsSecret(text) then return nil end
     local body, tag = Untag(text)
@@ -571,11 +627,103 @@ function Languages.Decode(text, mine)
     if not entry then return nil end
     local known = {}
     for id, reveal in pairs(entry.reveals) do
-        if mine or entry.mine or Languages.Understands(id) then known[#known + 1] = reveal end
+        local part = (mine or entry.mine) and reveal or Partial(body, reveal, id)
+        if part then known[#known + 1] = part end
+    end
+    -- Hearing it teaches you a little (once a line).
+    if not (mine or entry.mine) and not entry.taught then
+        entry.taught = true
+        for id, reveal in pairs(entry.reveals) do Languages.Heard(id, reveal) end
     end
     local decoded = Merge(body, known)
     if not decoded or decoded == body then return nil, tag end
     return decoded, tag
+end
+
+-- Learning by hearing -----------------------------------------------------------------------------------
+--
+-- Each word you hear in a language you don't speak perfectly teaches you a little: HEAR_PER_WORD of a
+-- percent, at most HEAR_PER_DAY percent a day for each language, so it grows over weeks of roleplay and not in
+-- one evening. Lines in RP Forge or Glyphic languages count, and so do the game's own: plain speech from other
+-- players is in their everyday tongue (Common for the Alliance, Orcish for the Horde) or the language the game
+-- says it's in. Lessons (0.10.4) teach faster. Off with "Learn by hearing" on Profile > Languages.
+local HEAR_PER_WORD = 0.04
+local HEAR_PER_DAY = 3
+
+function Languages.LearnsByHearing() return RPF.db.settings.languageHearing ~= false end
+function Languages.SetLearnsByHearing(on)
+    RPF.db.settings.languageHearing = on and true or false
+    RPF.Send("LANGUAGES_CHANGED")
+end
+
+-- Add learning to a language (can go past the daily limit when capped is false: lessons, and the like).
+function Languages.AddFluency(id, amount, capped)
+    local persona = Mine()
+    if not persona or not Valid(id) or (tonumber(amount) or 0) <= 0 then return 0 end
+    local now = tonumber(persona.tongues[id]) or 0
+    if now >= 100 then return 0 end
+    if capped ~= false then
+        local today = date("%Y-%m-%d")
+        persona.heardToday = (type(persona.heardToday) == "table" and persona.heardToday.day == today)
+            and persona.heardToday or { day = today }
+        local room = HEAR_PER_DAY - (persona.heardToday[id] or 0)
+        if room <= 0 then return 0 end
+        amount = math.min(amount, room)
+        persona.heardToday[id] = (persona.heardToday[id] or 0) + amount
+    end
+    local before = math.floor(now)
+    persona.tongues[id] = math.min(100, now + amount)
+    -- Only a new whole percent is news (the list, the menu).
+    if math.floor(persona.tongues[id]) ~= before then
+        RPF.Profiles.PersonaChanged()
+        RPF.Send("LANGUAGES_CHANGED")
+    end
+    return amount
+end
+
+-- Words of speech in a text: not *actions*, (OOC) or links.
+local function SpokenWords(text)
+    text = text:gsub("|H.-|h.-|h", " "):gsub("%b()", " "):gsub("%*[^%*]*%*", " ")
+    local n = 0
+    for _ in text:gmatch(WORD) do n = n + 1 end
+    return n
+end
+
+-- Heard some words in a language.
+function Languages.Heard(id, text)
+    if not Languages.Enabled() or not Languages.LearnsByHearing() or not Valid(id) or type(text) ~= "string" then return end
+    if Languages.Fluency(id) >= 100 then return end
+    local words = SpokenWords(text)
+    if words > 0 then Languages.AddFluency(id, words * HEAR_PER_WORD) end
+end
+
+-- The game's own speech from players: plain lines (no RP language tag) are in their everyday tongue.
+local HEARD_EVENTS = {
+    CHAT_MSG_SAY = true, CHAT_MSG_YELL = true, CHAT_MSG_EMOTE = true, CHAT_MSG_PARTY = true,
+    CHAT_MSG_PARTY_LEADER = true, CHAT_MSG_RAID = true, CHAT_MSG_RAID_LEADER = true,
+}
+local function GameLanguage(languageName)
+    if type(languageName) == "string" and languageName ~= "" then
+        local id = Languages.Find(languageName)
+        if id then return id end
+    end
+    local faction = type(UnitFactionGroup) == "function" and UnitFactionGroup("player") or nil
+    return faction == "Horde" and "orcish" or "common"
+end
+for event in pairs(HEARD_EVENTS) do
+    RPF.OnEvent(event, function(text, sender, languageName)
+        if RPF.IsSecret(text) or RPF.IsSecret(sender) or Comm.IsSelf(sender) then return end
+        if type(text) ~= "string" or text == "" or (RPF.Accents and RPF.Accents.IsOOC(text)) then return end
+        local body, tag = Untag(text)
+        if (tag and Languages.TagLanguage(tag)) or heard[Key(body)] then return end -- an RP language: Decode counts it
+        if event == "CHAT_MSG_EMOTE" then
+            -- Only the "quoted" words of an emote are speech.
+            local spoken = {}
+            for quote in text:gmatch('"([^"]*)"') do spoken[#spoken + 1] = quote end
+            text = table.concat(spoken, " ")
+        end
+        Languages.Heard(GameLanguage(RPF.IsSecret(languageName) and nil or languageName), text)
+    end)
 end
 
 -- What RP Forge users tell us their lines say.

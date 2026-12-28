@@ -22,6 +22,14 @@ local function Chat() return RPF.GetModule("RPChat") end
 -- Newest first. id: stays the same forever (it remembers that you read it). action(): returns the button's
 -- label and what it does, or nil for no button.
 WhatsNew.NOTES = {
+    { id = "language-fluency", version = "0.10.2", title = "Fluency and learning by hearing",
+        body = "Fluency now decides how much you understand: at 50% you read about half the words of a line in "
+            .. "that language, at 100% all of it. The same number says how much of it you speak.\n\n"
+            .. "You learn by hearing: every word you hear teaches you a little, at most 3% a day for each "
+            .. "language. That counts the game's own speech too, so a High Elf who doesn't know Common slowly "
+            .. "picks it up. Each language shows its rank (A few words, Basics, Conversational, Fluent, Native) "
+            .. "on Profile > Languages.",
+        action = function() return "Open Languages", function() UI.OpenProfile("languages") end end },
     { id = "speak-languages", version = "0.10.1", title = "Speak a language",
         body = "While In Character, what you say is spoken in your language: [Thalassian] Fandu lo neph'o. "
             .. "RP Forge users who know it read your words; everyone else sees the language. *Actions*, (OOC) "
