@@ -650,7 +650,7 @@ local function FillLanguages()
     page.languagesMore:SetPoint("TOPLEFT", last, "BOTTOMLEFT", 0, -6)
     page.languagesMore:SetText(#known > LANGUAGE_ROWS and ("And " .. (#known - LANGUAGE_ROWS) .. " more: /rpf lang lists them all.") or "")
     page.languagesIC:SetText((L.Enabled() and not L.Active()) and ("You are not In Character, so you speak plainly. Set your status "
-        .. (VoiceOnly() and "in Total RP 3." or "on the Status tab.")) or (not L.Enabled() and "Languages are off (turn them on in the language menu above the RP chat box)." or ""))
+        .. (VoiceOnly() and "in Total RP 3." or "on the Status tab.")) or (not L.Enabled() and "Languages are off (turn them on in Settings > IC languages, or the language menu above the RP chat box)." or ""))
     -- The scrolling area is as tall as what's in it (measured once the game has laid it out).
     local content = page.languagesContent
     if content and C_Timer then
@@ -733,6 +733,9 @@ local function BuildLanguages(tab, width)
         GameTooltip:Show()
     end)
     teach:SetScript("OnLeave", function(self) self:Refresh() GameTooltip:Hide() end)
+    local settings = UI.Button(frame, "Settings...", 110, 26)
+    settings:SetPoint("LEFT", teach, "RIGHT", 8, 0)
+    settings:SetScript("OnClick", function() UI.OpenSettings("languages") end)
 
     page.languageRows = {}
     local previous = add
@@ -766,22 +769,22 @@ local function BuildLanguages(tab, width)
         row.swatch:SetScript("OnLeave", function() GameTooltip:Hide() end)
         row.name = UI.Text(row, "", 12, "text")
         row.name:SetPoint("LEFT", row.swatch, "RIGHT", 8, 0)
-        row.name:SetWidth(176)
+        row.name:SetWidth(150)
         row.name:SetJustifyH("LEFT")
         row.slider = UI.Slider(row, 0, 100, function(value)
             if row.slider.quiet or not row.id then return end
             local f = math.floor(value + 0.5)
             row.value:SetText(f .. "%  " .. UI.ColorCode("muted") .. L.Rank(f) .. "|r")
         end)
-        row.slider:SetWidth(160)
-        row.slider:SetPoint("LEFT", 210, 0)
+        row.slider:SetWidth(140)
+        row.slider:SetPoint("LEFT", 182, 0)
         -- Saved when you let go (each change would redraw the list under your mouse).
         row.slider:HookScript("OnMouseUp", function(self)
             if row.id then L.SetFluency(row.id, self:GetValue()) end
         end)
         row.value = UI.Text(row, "", 12, "muted")
         row.value:SetPoint("LEFT", row.slider, "RIGHT", 10, 0)
-        row.value:SetWidth(130)
+        row.value:SetWidth(122)
         row.value:SetJustifyH("LEFT")
         -- What the level means, on the fluency.
         local tip = CreateFrame("Frame", nil, row)
@@ -796,7 +799,7 @@ local function BuildLanguages(tab, width)
             GameTooltip:Show()
         end)
         tip:SetScript("OnLeave", function() GameTooltip:Hide() end)
-        row.mother = UI.Button(row, "Mother tongue", 120, 22)
+        row.mother = UI.Button(row, "Mother tongue", 116, 22)
         row.mother:SetPoint("LEFT", row.value, "RIGHT", 6, 0)
         row.mother:SetScript("OnClick", function() if row.id then L.SetMother(row.id) end end)
         row.motherText = UI.Text(row, "Mother tongue", 11, "accent")
@@ -810,63 +813,10 @@ local function BuildLanguages(tab, width)
     end
     page.languagesMore = UI.Text(frame, "", 11, "muted")
     page.languagesMore:SetPoint("TOPLEFT", previous, "BOTTOMLEFT", 0, -6)
-    -- Where you speak it: one tick for each chat (the RP chat box and the game's chat box alike).
-    local whereLabel = UI.Text(frame, "SPEAK YOUR LANGUAGE IN", 10, "muted")
-    whereLabel:SetPoint("TOPLEFT", page.languagesMore, "BOTTOMLEFT", 0, -14)
-    local lastToggle
-    for i, spec in ipairs(L.CHANNELS) do
-        local mode, name = spec[1], spec[2]
-        local toggle = UI.Toggle(frame, name, nil,
-            function() return L.SpeaksIn(mode) end,
-            function(on) L.SetSpeaksIn(mode, on) end)
-        toggle:SetWidth(104)
-        if i == 1 then
-            toggle:SetPoint("TOPLEFT", whereLabel, "BOTTOMLEFT", 0, -6)
-        else
-            toggle:SetPoint("LEFT", lastToggle, "RIGHT", 4, 0)
-        end
-        lastToggle = toggle
-    end
-    page.languagesWhere = whereLabel
-    local hearing = UI.Toggle(frame, "Learn by hearing (a little each day)", nil,
-        function() return L.LearnsByHearing() end,
-        function(on) L.SetLearnsByHearing(on) end)
-    hearing:SetPoint("TOPLEFT", whereLabel, "BOTTOMLEFT", 0, -36)
-    hearing:SetWidth(300)
-    local colours = UI.Toggle(frame, "Colour [Language] tags in chat", nil,
-        function() return RPF.db.settings.languageColours ~= false end,
-        function(on)
-            RPF.db.settings.languageColours = on and true or false
-            RPF.Send("LANGUAGES_CHANGED")
-        end)
-    colours:SetPoint("LEFT", hearing, "RIGHT", 20, 0)
-    colours:SetWidth(300)
-
-    -- Full immersion: what others say in a language you don't fully know is scrambled, in the chats ticked.
-    local immersion = UI.Toggle(frame, "Full immersion: scramble what you don't understand (Common too)", nil,
-        function() return L.ImmersionOn() end,
-        function(on) L.SetImmersion(on) end)
-    immersion:SetPoint("TOPLEFT", hearing, "BOTTOMLEFT", 0, -16)
-    immersion:SetWidth(width)
-    local scrambleLabel = UI.Text(frame, "SCRAMBLE IN", 10, "muted")
-    scrambleLabel:SetPoint("TOPLEFT", immersion, "BOTTOMLEFT", 0, -10)
-    local lastScramble
-    for i, spec in ipairs(L.IMMERSION_CHANNELS) do
-        local mode, name = spec[1], spec[2]
-        local toggle = UI.Toggle(frame, name, nil,
-            function() return L.ImmersesIn(mode) end,
-            function(on) L.SetImmersesIn(mode, on) end)
-        toggle:SetWidth(104)
-        if i == 1 then
-            toggle:SetPoint("TOPLEFT", scrambleLabel, "BOTTOMLEFT", 0, -6)
-        else
-            toggle:SetPoint("LEFT", lastScramble, "RIGHT", 4, 0)
-        end
-        lastScramble = toggle
-    end
     local hint = UI.Text(frame, "In Character, you speak the language picked above the RP chat box. Fluency is how much of "
-        .. "it you understand and speak. Unlearn takes a language out of that list; fluency 0 removes it.", 11, "muted")
-    hint:SetPoint("TOPLEFT", scrambleLabel, "BOTTOMLEFT", 0, -36)
+        .. "it you understand and speak. Unlearn takes a language out of that list; fluency 0 removes it. Chats, "
+        .. "learning by hearing and full immersion: Settings > IC languages.", 11, "muted")
+    hint:SetPoint("TOPLEFT", page.languagesMore, "BOTTOMLEFT", 0, -14)
     hint:SetWidth(width)
     hint:SetJustifyH("LEFT")
     page.languagesIC = UI.Text(frame, "", 11, "accent")
