@@ -2,6 +2,12 @@
 
 All notable changes to RP Forge are listed here. Versions follow [Semantic Versioning](https://semver.org).
 
+## [0.10.5] - Unreleased
+
+### Fixed
+- Profile > Languages scrolls: with many languages the list and the switches below it no longer run out of
+  the window. All your languages are listed there now (up to 40), not just the first 10.
+
 ## [0.10.4] - 2026-12-28
 
 Languages part 5: lessons.
