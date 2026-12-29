@@ -22,6 +22,14 @@ local function Chat() return RPF.GetModule("RPChat") end
 -- Newest first. id: stays the same forever (it remembers that you read it). action(): returns the button's
 -- label and what it does, or nil for no button.
 WhatsNew.NOTES = {
+    { id = "writing", version = "0.10.10", title = "Letters, books and maps you can read",
+        body = "Items of the Letter, Book, Document, Poster and Map kinds can be read now: right-click one in your "
+            .. "bag. On your own, Write on it (in the bag's menu or Forge > Items) to write its pages: a book "
+            .. "has up to 8.\n\n"
+            .. "Write it in one of your languages and readers see only the words they know. Seal a letter for "
+            .. "someone and only they can break the seal. Mark a spot on a map, and it shows on the game's map "
+            .. "of that zone. Whatever you write goes along when you give it.",
+        action = function() return "Open my bag", function() RPF.Items.OpenBag() end end },
     { id = "lessons", version = "0.10.4", title = "Language lessons",
         body = "Teach a friend a language you're Fluent in (75% or more): right-click them and pick Teach "
             .. "Thalassian, or use Teach my target on Profile > Languages. If they say yes, a 30-minute lesson "

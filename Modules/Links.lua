@@ -109,7 +109,7 @@ RPF.Comm.On("IQ", function(payload, sender)
     local item = MineNamed(tostring(payload))
     if not item then return end
     local send = RPF.Comm.SendLong or RPF.Comm.Send
-    send("IT", item.name .. SEP .. RPF.Giving.Encode(RPF.Giving.Pack(item)), "WHISPER", sender)
+    send("IT", item.name .. SEP .. RPF.Giving.Encode(RPF.Giving.Pack(item, false, true)), "WHISPER", sender)
 end)
 
 -- The answer: kept, the chat recoloured, and the tooltip shown if you're still pointing at it.

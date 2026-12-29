@@ -641,6 +641,20 @@ function Languages.Decode(text, mine)
     return decoded, tag
 end
 
+-- Writing in a language (Writing.lua): what a reader sees of text written in language id. The words they know
+-- (at their fluency, the same ones as in speech) in English, the rest in the language. Returns the text and
+-- whether any of it is in the language. Reading teaches a little, like hearing (once a text, see Writing).
+function Languages.ReadWritten(text, id)
+    if type(text) ~= "string" or text == "" or not Valid(id) or not Languages.Enabled() then return text, false end
+    if Lang.IsNoTongue(id) or Languages.Fluency(id) >= 100 then return text, false end
+    local marked, marks, meta = Lang.TranslateMarked(text, 100, id, nil, 100, "common")
+    if not marks then return text, false end
+    local foreign = Lang.RestoreMarked(marked, marks)
+    local reveal = Lang.RevealMarked(marked, marks, meta, id)
+    if not foreign or foreign == text then return text, false end
+    return Partial(foreign, reveal or text, id) or foreign, true
+end
+
 -- Full immersion ---------------------------------------------------------------------------------------
 --
 -- The game shows you your own faction's speech in plain words, Common or Orcish, whatever your character

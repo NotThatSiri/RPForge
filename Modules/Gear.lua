@@ -518,7 +518,7 @@ RPF.Comm.On("WQ", function(_, sender)
     local parts = { tostring(Gear.Armor()) }
     for _, p in ipairs(Gear.POSITIONS) do
         local item = Gear.At(p[1])
-        if item then parts[#parts + 1] = p[1] .. "=" .. RPF.Giving.Encode(RPF.Giving.Pack(item)) end
+        if item then parts[#parts + 1] = p[1] .. "=" .. RPF.Giving.Encode(RPF.Giving.Pack(item, false, true)) end
     end
     local send = RPF.Comm.SendLong or RPF.Comm.Send
     send("WE", table.concat(parts, ITEM_SEP), "WHISPER", sender)

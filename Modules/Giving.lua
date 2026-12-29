@@ -74,7 +74,7 @@ end
 -- Tables of strings, numbers and true, as text: { key = value; ... }. Read back without running anything.
 
 local function Escape(text)
-    return (tostring(text):gsub("[~{}=;]", function(ch) return "~" .. string.format("%02x", ch:byte()) end))
+    return (tostring(text):gsub("[~{}=;\n\r|]", function(ch) return "~" .. string.format("%02x", ch:byte()) end))
 end
 local function Unescape(text)
     return (text:gsub("~(%x%x)", function(hex) return string.char(tonumber(hex, 16)) end))
@@ -137,15 +137,17 @@ end
 
 -- The parts of an item that travel (its design; never what's inside a container).
 local FIELDS = { "uid", "name", "icon", "quality", "kind", "kindText", "text", "stack", "slot", "gearType", "worn",
-    "use", "consume", "price", "madeBy" }
+    "use", "consume", "price", "madeBy", "pages", "writtenIn", "sealFor", "sealBroken", "map" }
 
 -- withBlueprints: the blueprints that start with it go along (giving, trading, selling); without, only that it
 -- has one (for links and gear, to keep the messages small).
-function Giving.Pack(item, withBlueprints)
+function Giving.Pack(item, withBlueprints, light)
     local out = {}
     for _, key in ipairs(FIELDS) do out[key] = item[key] end
     out.madeBy = item.madeBy or item.from or (RPF.PlayerName and RPF.PlayerName("player")) or UnitName("player")
     -- An effect it gives: the effect's details too, so it does the same for them.
+    -- (Links and worn gear only show the tooltip: no pages, to keep those messages small.)
+    if light then out.pages = nil end
     if item.use and item.use.effect and RPF.Rules then
         out.useSpec = RPF.Rules.EffectSpec(item.use.effect)
     end
@@ -207,6 +209,23 @@ function Giving.Apply(item, d, quiet)
     item.price = Clean(d.price, "number", 0, MAX_COINS)
     item.madeBy = Clean(d.madeBy, "string", 0, 60)
     item.hasBlueprint = d.hasBlueprint == true or nil
+    -- What's written on it (Writing.lua).
+    local pages
+    if type(d.pages) == "table" then
+        pages = {}
+        local max = RPF.Writing and RPF.Writing.MaxPages(item) or 8
+        local size = RPF.Writing and RPF.Writing.PAGE_MAX or 1000
+        for i = 1, math.min(#d.pages, max) do pages[i] = type(d.pages[i]) == "string" and d.pages[i]:sub(1, size) or "" end
+    end
+    item.pages = pages
+    item.writtenIn = Clean(d.writtenIn, "string", 0, 30)
+    item.sealFor = Clean(d.sealFor, "string", 0, 60)
+    item.sealBroken = d.sealBroken == true or nil
+    if type(d.map) == "table" and type(d.map.map) == "number" then
+        item.map = { map = d.map.map, x = Clean(d.map.x, "number", 0, 1), y = Clean(d.map.y, "number", 0, 1) }
+    else
+        item.map = nil
+    end
     if type(d.container) == "table" and (d.container.kind == "bag" or d.container.kind == "box") then
         item.container = { kind = d.container.kind, size = Clean(d.container.size, "number", 1, 20) or 8,
             holds = Clean(d.container.holds, "string", 0, 30), keyUid = Clean(d.container.keyUid, "string", 0, 60),
