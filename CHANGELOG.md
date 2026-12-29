@@ -2,7 +2,7 @@
 
 All notable changes to RP Forge are listed here. Versions follow [Semantic Versioning](https://semver.org).
 
-## [0.10.10] - Unreleased
+## [0.10.10] - 2026-12-29
 
 ### Added
 - **Letters, books, documents, posters and maps can be read.** Right-click one in your bag (or pick Read) to
