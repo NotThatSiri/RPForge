@@ -1836,16 +1836,26 @@ local lastAsked = {}
 local function OnChat(event, text, sender, language, _, _, _, _, _, _, languageId, _, guid)
     if not RPF.char then return end
     local kind = EVENTS[event]
+    -- In some places (dungeons, raids) the game hides who is speaking: their character id, sometimes their name,
+    -- are secret values, which can't be compared or used as keys. A hidden id: the line shows without it.
+    if RPF.IsSecret(guid) or type(guid) ~= "string" then guid = nil end
+    local known = type(sender) == "string" and not RPF.IsSecret(sender)
+    local secretText = RPF.IsSecret(text)
+    local me = RPF.UnitGUID("player")
+    local mine = guid ~= nil and guid == me
+    -- A hidden name or text: the game's chat window still shows the line; the RP chat can't (it needs the name
+    -- for colours, highlights and menus).
+    if not known or secretText then return end
     if kind == "WHISPER" and type(sender) == "string" and not RPF.IsSecret(sender) then lastWhisperFrom = sender end
     if kind == "WHISPER" or kind == "WHISPER_INFORM" then RememberWhisper(sender) end
     if KIND_SETTING[kind] and not RPF.db.settings[KIND_SETTING[kind]] then return end
     local msg = { at = time(), kind = kind, sender = sender, guid = guid, text = text, language = language,
         languageId = (type(languageId) == "number" and not RPF.IsSecret(languageId)) and languageId or nil }
     -- A line in an RP language: the words you understand (Languages.lua), when RP Forge was told them.
-    if RPF.Languages then msg.decoded, msg.tongue = RPF.Languages.Decode(text, guid == UnitGUID("player")) end
+    if RPF.Languages and not secretText then msg.decoded, msg.tongue = RPF.Languages.Decode(text, mine) end
     if kind == "WHISPER_INFORM" then
         -- A whisper you sent: you are the speaker, the other person is who it went to.
-        msg.sender, msg.guid = RPF.PlayerName("player") or UnitName("player"), UnitGUID("player")
+        msg.sender, msg.guid = RPF.PlayerName("player") or UnitName("player"), me
         msg.target, msg.targetGuid = sender, guid
     elseif kind ~= "WHISPER" then
         -- Whom were they speaking to? Only known when the game can see the speaker (you, your target,
@@ -1858,25 +1868,25 @@ local function OnChat(event, text, sender, language, _, _, _, _, _, _, languageI
             msg.targetGuid = targetGuid
         end
     end
-    if kind ~= "WHISPER_INFORM" and typists[ShortName(sender)] then SomeoneTyping(sender, false) end
+    if kind ~= "WHISPER_INFORM" and known and typists[ShortName(sender)] then SomeoneTyping(sender, false) end
     -- Ask new speakers for their name card, at most once a minute each.
-    if guid ~= UnitGUID("player") and (GetTime() - (lastAsked[sender] or -100)) > 60 then
+    if known and not mine and (GetTime() - (lastAsked[sender] or -100)) > 60 then
         lastAsked[sender] = GetTime()
         Sharing.RequestTooltip(sender)
     end
     -- Whispers have their own window, one tab per person (sender is the other person either way).
     if kind == "WHISPER" or kind == "WHISPER_INFORM" then
-        if RPF.Whispers then RPF.Whispers.Add(msg, sender) end
+        if RPF.Whispers and known then RPF.Whispers.Add(msg, sender) end
         return
     end
     -- Someone new: their name can be highlighted from now on.
-    local speakerKey = ShortName(sender):lower()
-    if not seenSpeakers[speakerKey] then
+    local speakerKey = known and ShortName(sender):lower()
+    if speakerKey and not seenSpeakers[speakerKey] then
         seenSpeakers[speakerKey] = true
         NamesChanged()
     end
     -- Mentioned you: a sound, and a dot on the RP button while the RP chat is closed.
-    if guid ~= UnitGUID("player") and Mentions.MentionsMe(text) then
+    if not mine and not secretText and Mentions.MentionsMe(text) then
         -- Kept for /rpf mentions: why the last ping happened.
         Chat.lastPing = { at = time(), sender = sender, text = text, why = Mentions.Why(text) }
         Mentions.PlaySound()
