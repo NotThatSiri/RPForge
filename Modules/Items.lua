@@ -200,6 +200,10 @@ function Items.ShowTooltip(owner, item, count, stack)
         GameTooltip:AddLine("Use: does something special (a blueprint)", 0.12, 1, 0, true)
     end
     if item.text and item.text ~= "" then GameTooltip:AddLine("\"" .. item.text .. "\"", 1, 0.82, 0, true) end
+    -- Letters, books, maps: its language, seal, pages (Writing.lua).
+    for _, line in ipairs(RPF.Writing and RPF.Writing.TooltipLines(item) or {}) do
+        GameTooltip:AddLine(line[1], line[2], line[3], line[4], true)
+    end
     -- Like a crafted item's: who made it (items you were given).
     local maker = item.madeBy or item.from
     if maker then GameTooltip:AddLine("<Made by " .. maker .. ">", 0.12, 1, 0) end
@@ -385,6 +389,10 @@ local function SlotMenu(button)
     if RPF.Gear and item.slot then
         items[#items + 1] = { "Wear it", function() local ok, p = RPF.Gear.Equip(s); if not ok then RPF.Print(p) end end }
     end
+    if RPF.Writing and RPF.Writing.Readable(item) then
+        items[#items + 1] = { "Read", function() RPF.Writing.Open(item.id) end }
+        if RPF.Writing.Mine(item) then items[#items + 1] = { "Write on it", function() RPF.Writing.Open(item.id, true) end } end
+    end
     if Items.Usable(item) then items[#items + 1] = { "Use", function() Items.Use(s) end } end
     if RPF.Containers and item.container then
         for _, entry in ipairs(RPF.Containers.MenuItems(s)) do items[#items + 1] = entry end
@@ -442,6 +450,8 @@ local function SlotButton(s)
             elseif item and item.slot and RPF.Gear and not IsShiftKeyDown() then
                 local ok, problem = RPF.Gear.Equip(self.index)
                 if not ok then RPF.Print(problem) end
+            elseif item and RPF.Writing and RPF.Writing.Readable(item) and not IsShiftKeyDown() then
+                RPF.Writing.Open(item.id)
             elseif item and Items.Usable(item) and not IsShiftKeyDown() then
                 Items.Use(self.index)
             else
@@ -746,6 +756,11 @@ local function BuildEditor(frame)
     end)
     e.text:SetPoint("TOPLEFT", 0, 0)
     e.text:SetPoint("RIGHT", u, "RIGHT", 0, 0)
+    -- Letters, books, maps: what's written on it, in the reading window (Writing.lua).
+    e.write = UI.Button(u, "Write on it...", 110, 18)
+    e.write:SetPoint("TOPRIGHT", u, "TOPRIGHT", 0, 2)
+    e.write:SetScript("OnClick", function() if selected and RPF.Writing then RPF.Writing.Open(selected, true) end end)
+    UI.Tooltip(e.write, "Write on it", "Letters, books, documents, posters and maps: write their pages, the language they're in, a seal or a spot on the map. People you give it to can read it.")
 
     -- When used.
     local useLabel = UI.Text(u, "WHEN USED: AN EFFECT", 10, "muted")
@@ -1193,6 +1208,7 @@ Render = function()
     e.boxText:SetText(not box and (UI.ColorCode("muted") .. "A bag goes in one of the four bag slots of your bag and adds its slots. A container you open (a lockbox, a letter case, a quiver) holds its own things.|r")
         or table.concat(boxLines, "\n"))
     if not (e.text.edit and e.text.edit:HasFocus()) then e.text:SetValue(item.text or "") end
+    e.write:SetShown(RPF.Writing ~= nil and RPF.Writing.IsWriting(item) and RPF.Writing.Mine(item))
     -- When worn.
     local w = item.worn or {}
     e.slot.label:SetText(RPF.Gear and item.slot and RPF.Gear.TypeLabel(item.slot) or (UI.ColorCode("muted") .. "Not worn|r"))

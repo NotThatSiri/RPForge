@@ -2,6 +2,22 @@
 
 All notable changes to RP Forge are listed here. Versions follow [Semantic Versioning](https://semver.org).
 
+## [0.10.10] - 2026-12-29
+
+### Added
+- **Letters, books, documents, posters and maps can be read.** Right-click one in your bag (or pick Read) to
+  open it on a page. On your own, **Write on it** (in the bag's menu, or in Forge > Items) to write its pages:
+  a book has up to 8 pages, letters and documents 2, posters and maps 1, each up to 1000 letters.
+- **Written in a language.** Pick one of your languages for it: readers see the words they know (at their
+  fluency, the same ones as in speech) and the rest in the language, and reading it teaches them a little.
+  You always read your own.
+- **Sealed letters.** Write a character's name under Sealed for: only they can break the wax seal and read it.
+  Once broken, it stays broken, and the tooltip says so.
+- **Maps with a spot.** Mark where you stand or pick the spot on the map, add a note, and the map shows that
+  zone with your mark. Click it to open it large.
+- What's written goes along when you give, trade, sell or pack the item. Giving a long book takes a little
+  while (up to about a minute), and players need this version to receive one.
+
 ## [0.10.9] - 2026-12-28
 
 ### Changed

@@ -275,10 +275,11 @@ end
 -- other side, then handled as kind. Whispers only (one person: an item, a long answer).
 local longSerial = 0
 local PIECE = 190
+local MAX_PIECES = 100 -- (40 before 0.10.10; a book's pages need more)
 function Comm.SendLong(kind, payload, channel, target)
     payload = tostring(payload or "")
     local count = math.max(1, math.ceil(#payload / PIECE))
-    if count > 40 then
+    if count > MAX_PIECES then
         RPF.LogError("comm", "message too long even in parts (" .. #payload .. "): " .. kind)
         return false
     end
@@ -333,7 +334,7 @@ Comm.On("ML", function(payload, sender, channel, protocol)
     local id, i, count, kind, piece = tostring(payload):match("^([^\030]+)\030(%d+)\030(%d+)\030([^\030]+)\030(.*)$")
     if not id then return end
     i, count = tonumber(i), tonumber(count)
-    if count < 1 or count > 40 or i < 1 or i > count then return end
+    if count < 1 or count > MAX_PIECES or i < 1 or i > count then return end
     local now = GetTime()
     for key, entry in pairs(parts) do if now - entry.at > 60 then parts[key] = nil end end
     local key = tostring(sender) .. "#" .. id
