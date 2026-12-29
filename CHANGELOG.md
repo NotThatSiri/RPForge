@@ -2,7 +2,7 @@
 
 All notable changes to RP Forge are listed here. Versions follow [Semantic Versioning](https://semver.org).
 
-## [0.10.11] - Unreleased
+## [0.10.11] - 2026-12-29
 
 ### Fixed
 - Errors in party, raid and whisper chat during boss fights and in instances, where the game hides who is
