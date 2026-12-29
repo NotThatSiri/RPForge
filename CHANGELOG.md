@@ -2,6 +2,13 @@
 
 All notable changes to RP Forge are listed here. Versions follow [Semantic Versioning](https://semver.org).
 
+## [0.10.11] - 2026-12-29
+
+### Fixed
+- Errors in party, raid and whisper chat during boss fights and in instances, where the game hides who is
+  speaking. Those lines now show in the RP chat when only the speaker's character is hidden; when their name or
+  words are hidden too, the line stays in the game's own chat window only.
+
 ## [0.10.10] - 2026-12-29
 
 ### Added
